@@ -51,6 +51,13 @@ another OTP. After deletion, progress must return to 0%. Logout is followed by
 a second process restart that must stay on the login screen. Both platforms
 execute both restart checks; iOS restoration has no skip or login fallback.
 
+Before logout, the runner supplies a synthetic debit/credit CSV in Android
+Downloads or in Files under On My iPhone. Maestro picks it through the system
+document picker. Selecting just the salary raises goal progress from 0% to
+10%. Picking the same file again must mark the salary as already imported
+and allow only groceries. Confirming that debit brings progress to 8%.
+The runner removes its file after each attempt.
+
 It uses visible development OTP, so it does **not** require a
 Twilio or Termii account. It requires a disposable API database schema and
 `SMS_PROVIDER=dev`, `DEV_EXPOSE_OTP=true`; never use a real customer account or

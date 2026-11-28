@@ -6,6 +6,7 @@ import {
   readFileSync,
   writeFileSync,
   copyFileSync,
+  unlinkSync,
 } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
@@ -367,7 +368,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
   const metroUrl = `http://127.0.0.1:${options.metroPort}`;
   mkdirSync(directory, { recursive: true });
   return withOwnedSchema(pool, schema, async () => {
-    let api, metro;
+    let api, metro, removeStatementFixture;
     const reverse = [];
     const animations = [];
     const adb = (args, config = {}) =>
@@ -493,6 +494,41 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
       }
       const device =
         platform === 'android' ? tools.device : tools.simulator.udid;
+      const statementArgs = [];
+      if ((options.scenario ?? 'journey') === 'journey') {
+        // Use a fresh name even when the picker remembers a previous run.
+        const stem = `stead-${randomBytes(5).toString('hex')}`;
+        const source = join(MOBILE, '.maestro', 'fixtures', 'statement.csv');
+        if (platform === 'android') {
+          const file = `/sdcard/Download/${stem}.csv`;
+          removeStatementFixture = () => adb(['shell', 'rm', '-f', file]);
+          await adb(['push', source, file], { signal: options.signal });
+        } else {
+          // Files owns this simulator app group. Stage outside Stead's sandbox
+          // so the customer journey must grant access through the real picker.
+          const container = (
+            await runCommand(
+              'xcrun',
+              [
+                'simctl',
+                'get_app_container',
+                device,
+                'com.apple.DocumentsApp',
+                'group.com.apple.FileProvider.LocalStorage',
+              ],
+              { env, signal: options.signal, quiet: true, stdoutOnly: true },
+            )
+          ).trim();
+          if (!container.startsWith('/'))
+            throw new Error('Could not locate the simulator Files container.');
+          const storage = join(container, 'File Provider Storage');
+          mkdirSync(storage, { recursive: true });
+          const file = join(storage, `${stem}.csv`);
+          copyFileSync(source, file);
+          removeStatementFixture = () => unlinkSync(file);
+        }
+        statementArgs.push('-e', `STATEMENT_STEM=${stem}`);
+      }
       const maestroDebugOutput = join(directory, 'maestro');
       const maestro = await runMaestroWithBootstrapRecovery(
         (invocation) =>
@@ -513,6 +549,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
               join(maestroDebugOutput, `invocation-${invocation}`),
               '-e',
               `TEST_PHONE_DISPLAY=${phoneDisplay(options.phone)}`,
+              ...statementArgs,
               join(
                 MOBILE,
                 '.maestro',
@@ -576,6 +613,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
           : {}),
       };
     }, [
+      () => removeStatementFixture?.(),
       () => stopOwned(metro),
       () => stopOwned(api),
       async () => {

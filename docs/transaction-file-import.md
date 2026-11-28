@@ -101,6 +101,15 @@ This means:
 ## Remaining discovery
 
 - Validate the canonical CSV template with launch customers.
+- For a pilot walkthrough, first ask which formats the customer can actually
+  export. If they can export CSV and agree to share a sample, ask for headers
+  and a few anonymized or invented rows that retain the original delimiter,
+  quoting, date format, and debit/credit conventions. Omit names, account
+  numbers, references, and real balances. Keep customer files out of Git and CI.
+  Compare the customer's expected rows, directions, and amounts with the
+  preview, then confirm a selection and check the goal total and repeat import.
+  Record the bank/export variant and outcome. If only PDF or Excel is
+  available, record that finding before asking anyone to convert a file.
 - Validate the provisional debit/credit adapter against consented customer
   samples before labeling any institution-specific export as supported.
 - Collect representative exports from target Nigerian banks with explicit

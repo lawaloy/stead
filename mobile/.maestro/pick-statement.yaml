@@ -1,0 +1,36 @@
+appId: com.lawaloy.stead
+---
+- tapOn:
+    id: nav-activity
+- tapOn: Import CSV statement
+- tapOn: Choose transaction CSV file
+# A second pick can open in the last directory. Navigate only when needed.
+- runFlow:
+    when:
+      platform: Android
+      notVisible: '${STATEMENT_STEM}\.csv'
+    commands:
+      - tapOn: Show roots
+      - tapOn: Downloads
+- runFlow:
+    when:
+      platform: iOS
+      notVisible: '${STATEMENT_STEM}.*'
+    commands:
+      - runFlow:
+          when:
+            notVisible: On My iPhone
+          commands:
+            - tapOn: Browse
+      - tapOn: On My iPhone
+# Files can hide the extension and append accessibility metadata.
+- tapOn: '${STATEMENT_STEM}.*'
+- runFlow:
+    when:
+      platform: iOS
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible: Review before importing
+    timeout: 60000
