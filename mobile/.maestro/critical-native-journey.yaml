@@ -284,6 +284,8 @@ env:
     timeout: 60000
 - assertVisible: Safe To Spend
 
+- runFlow: import-statement.yaml
+
 # Logout must also survive a process restart on both platforms.
 - tapOn:
     id: app-logout
