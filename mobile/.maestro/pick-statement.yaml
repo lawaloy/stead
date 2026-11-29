@@ -22,9 +22,26 @@ appId: com.lawaloy.stead
             notVisible: On My iPhone
           commands:
             - tapOn: Browse
-      - tapOn: On My iPhone
-# Files can hide the extension and append accessibility metadata.
-- tapOn: '${STATEMENT_STEM}.*'
+      - runFlow:
+          when:
+            notVisible:
+              id: '${STATEMENT_STEM}, csv'
+          commands:
+            - tapOn: On My iPhone
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: '${STATEMENT_STEM}\.csv'
+# In iOS Files icon view the filename is a separate caption. Open the icon
+# inside the matching file tile, above its caption and metadata.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: '${STATEMENT_STEM}, csv'
+          point: 50%,25%
 - runFlow:
     when:
       platform: iOS
