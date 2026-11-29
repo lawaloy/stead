@@ -35,7 +35,7 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
 | API/mobile contracts               | OpenAPI generation for mobile-consumed routes and shared HTTP headers implemented                                                                                                           | Generated types, Zod response validation, route builders, and header constants used                                                                | CI regeneration/drift check and schema/runtime contract tests                                                                                                                            | Add every newly consumed route before mobile integration; inspection routes remain intentionally internal                                                                                 |
 | Application observability          | Structured stdout logs, validated levels, sensitive-key redaction, safe request logs, and request-to-notification correlation implemented                                                   | Optional Sentry reporting with request IDs, allowlisted context, and PII scrubbing                                                                 | Logger/mobile unit tests plus a real built-process log contract in the existing live API journey                                                                                         | Complete the prioritized [production observability gaps](observability.md#remaining-production-gaps)                                                                                      |
 | User profile and account lifecycle | Profile, append-only optional consent history, sanitized JSON export, and transactional deletion implemented                                                                                | Account/privacy screen with profile, consent, export/share, configured support, guarded permanent deletion, and cached-data fallback               | API unit and PostgreSQL e2e; generated contracts; mobile API-client and resilience screen journeys                                                                                       | Configure and staff production support; validate native share/email behavior and enforce backup expiry                                                                                    |
-| Automatic financial data           | Canonical CSV preview and idempotent confirmed import implemented                                                                                                                           | Native/web file picker, row review/selection, optional active-goal linking, and result feedback                                                    | Parser/DTO/service/controller tests; PostgreSQL ownership and deduplication e2e; generated contracts; mobile file, API-client, and screen-journey tests                                  | Validate the format with customers; add adapters for agreed Nigerian bank exports; decide separately whether direct bank connectivity justifies its consent and reconciliation complexity |
+| Automatic financial data           | Canonical and provisional debit/credit CSV preview and idempotent confirmed import implemented                                                                                              | Native/web file picker, row review/selection, optional active-goal linking, and result feedback                                                    | Parser, contract, service and mobile tests, PostgreSQL ownership and deduplication e2e, and Android/iOS simulator import journeys                                                        | Validate the format with customers; add adapters for agreed Nigerian bank exports; decide separately whether direct bank connectivity justifies its consent and reconciliation complexity |
 | Multiple simultaneous goals        | Intentionally unsupported; only one active goal is allowed                                                                                                                                  | Not supported                                                                                                                                      | Unit tests plus a schema/migration invariant test                                                                                                                                        | Revisit the product rule before implementing multi-goal planning                                                                                                                          |
 
 ## Test Coverage Boundaries
@@ -85,8 +85,11 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
 - Android and iOS Maestro jobs install cached native builds and drive the app
   through dev-provider OTP, goal setup, transaction creation, amount/note
   correction, dashboard recalculation, and deletion against the running API
-  and PostgreSQL. Both platforms must reload the corrected data after a
-  signed-in cold start and remain signed out after a logout and second cold
+  and PostgreSQL. Both platforms also passed a [statement import journey](https://github.com/lawaloy/stead/actions/runs/46262302438)
+  that selects a CSV in the system picker, confirms selected rows, reopens the
+  file to check duplicates, and verifies the goal balance after each import.
+  Both platforms must reload the corrected data after a signed-in cold start
+  and remain signed out after a logout and second cold
   start. Earlier native passes omitted editing and signed-in iOS restoration;
   the expanded flow's CI results provide evidence for those cases. The workflow
   reports on every PR and `main` push, runs native jobs for relevant paths, and
@@ -150,8 +153,8 @@ before the score or alerts are treated as financial guidance.
 1. Validate OTP delivery and verification with the chosen live SMS provider on
    real Android and iOS devices.
 2. Run physical-device acceptance for the simulator-covered authentication,
-   goal, transaction, dashboard, session-restore, and logout journey, including
-   TalkBack and VoiceOver.
+   goal, transaction, statement import, dashboard, session-restore, and logout
+   journey, including TalkBack and VoiceOver.
 3. Validate session expiry/revocation behavior on physical devices and keep the
    rotation/revocation incident response runbooks current.
 4. Complete the canonical
@@ -159,9 +162,8 @@ before the score or alerts are treated as financial guidance.
    Establish deployment and backup/restore; configure production support and
    enforce the documented privacy, deletion, and 30-day backup-expiry
    procedures.
-5. Expand native acceptance to account/privacy, notification preferences, and
-   transaction import, then run TalkBack and VoiceOver checks for those flows on
-   physical devices.
+5. Expand native acceptance to account/privacy and notification preferences,
+   then run TalkBack and VoiceOver checks for those flows on physical devices.
 
 ### Later platform expansion
 
