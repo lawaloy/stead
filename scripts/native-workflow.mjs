@@ -506,21 +506,28 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
         } else {
           // Files owns this simulator app group. Stage outside Stead's sandbox
           // so the customer journey must grant access through the real picker.
-          const container = (
-            await runCommand(
-              'xcrun',
-              [
-                'simctl',
-                'get_app_container',
-                device,
-                'com.apple.DocumentsApp',
-                'group.com.apple.FileProvider.LocalStorage',
-              ],
-              { env, signal: options.signal, quiet: true, stdoutOnly: true },
-            )
-          ).trim();
-          if (!container.startsWith('/'))
-            throw new Error('Could not locate the simulator Files container.');
+          const filesApp = 'com.apple.DocumentsApp';
+          const simctl = (args) =>
+            runCommand('xcrun', ['simctl', ...args], {
+              env,
+              signal: options.signal,
+              stdoutOnly: true,
+            });
+          // A fresh simulator initializes the local provider when Files opens.
+          await simctl(['launch', device, filesApp]);
+          const groups = await simctl([
+            'get_app_container',
+            device,
+            filesApp,
+            'groups',
+          ]);
+          const container = groups.match(
+            /^group\.com\.apple\.FileProvider\.LocalStorage\s+(\/[^\r\n]+)$/m,
+          )?.[1];
+          if (!container || !existsSync(container))
+            throw new Error(
+              'Files did not report a local storage container on the simulator.',
+            );
           const storage = join(container, 'File Provider Storage');
           mkdirSync(storage, { recursive: true });
           const file = join(storage, `${stem}.csv`);
