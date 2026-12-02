@@ -38,7 +38,7 @@
     "verify:full": "npm run verify && npm run test:e2e:local && npm run test:journey:local"
   },
   "devDependencies": {
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.0",
     "prettier": "3.9.6"
   }
 }
