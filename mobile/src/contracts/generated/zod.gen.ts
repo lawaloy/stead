@@ -191,6 +191,10 @@ export const zGoal = z.object({
   createdAt: z.iso.datetime(),
 });
 
+export const zExtractedStatement = z.object({
+  csv: z.string().min(1).max(200000),
+});
+
 export const zPreviewTransactionImportRequest = z.object({
   csv: z.string().min(1).max(200000),
   goalId: z.string().min(1).optional(),
@@ -486,6 +490,15 @@ export const zCreateTransactionBody = zCreateTransactionRequest;
  * Transaction created.
  */
 export const zCreateTransactionResponse = zTransaction;
+
+export const zExtractStatementPdfBody = z.object({
+  file: z.string(),
+});
+
+/**
+ * Extracted transaction table accepted by the existing preview and confirm endpoints.
+ */
+export const zExtractStatementPdfResponse = zExtractedStatement;
 
 export const zPreviewTransactionImportBody = zPreviewTransactionImportRequest;
 

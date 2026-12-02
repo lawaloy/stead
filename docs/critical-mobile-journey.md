@@ -56,7 +56,10 @@ Downloads or in Files under On My iPhone. Maestro picks it through the system
 document picker. Selecting just the salary raises goal progress from 0% to
 10%. Picking the same file again must mark the salary as already imported
 and allow only groceries. Confirming that debit brings progress to 8%.
-The runner removes its file after each attempt.
+The journey then picks a two-page PDF containing the same salary and groceries
+plus a transport debit. It must identify both duplicates and lower progress to
+7% after the transport debit is confirmed. The runner removes both synthetic
+files after each attempt.
 
 It uses visible development OTP, so it does **not** require a
 Twilio or Termii account. It requires a disposable API database schema and

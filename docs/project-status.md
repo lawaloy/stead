@@ -35,7 +35,7 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
 | API/mobile contracts               | OpenAPI generation for mobile-consumed routes and shared HTTP headers implemented                                                                                                           | Generated types, Zod response validation, route builders, and header constants used                                                                | CI regeneration/drift check and schema/runtime contract tests                                                                                                                            | Add every newly consumed route before mobile integration; inspection routes remain intentionally internal                                                                                 |
 | Application observability          | Structured stdout logs, validated levels, sensitive-key redaction, safe request logs, and request-to-notification correlation implemented                                                   | Optional Sentry reporting with request IDs, allowlisted context, and PII scrubbing                                                                 | Logger/mobile unit tests plus a real built-process log contract in the existing live API journey                                                                                         | Complete the prioritized [production observability gaps](observability.md#remaining-production-gaps)                                                                                      |
 | User profile and account lifecycle | Profile, append-only optional consent history, sanitized JSON export, and transactional deletion implemented                                                                                | Account/privacy screen with profile, consent, export/share, configured support, guarded permanent deletion, and cached-data fallback               | API unit and PostgreSQL e2e; generated contracts; mobile API-client and resilience screen journeys                                                                                       | Configure and staff production support; validate native share/email behavior and enforce backup expiry                                                                                    |
-| Automatic financial data           | Canonical and provisional debit/credit CSV preview and idempotent confirmed import implemented                                                                                              | Native/web file picker, row review/selection, optional active-goal linking, and result feedback                                                    | Parser, contract, service and mobile tests, PostgreSQL ownership and deduplication e2e, and Android/iOS simulator import journeys                                                        | Validate the format with customers; add adapters for agreed Nigerian bank exports; decide separately whether direct bank connectivity justifies its consent and reconciliation complexity |
+| Automatic financial data           | CSV preview, text-based PDF table extraction and idempotent import                                                                                                                          | Native/web file picker, row review/selection, optional active-goal linking, and result feedback                                                    | Parser, contract, service and mobile tests, PostgreSQL ownership and deduplication e2e, and Android/iOS simulator CSV journeys                                                           | Validate the format with customers; add adapters for agreed Nigerian bank exports; decide separately whether direct bank connectivity justifies its consent and reconciliation complexity |
 | Multiple simultaneous goals        | Intentionally unsupported; only one active goal is allowed                                                                                                                                  | Not supported                                                                                                                                      | Unit tests plus a schema/migration invariant test                                                                                                                                        | Revisit the product rule before implementing multi-goal planning                                                                                                                          |
 
 ## Test Coverage Boundaries
@@ -88,6 +88,8 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
   and PostgreSQL. Both platforms also passed a [statement import journey](https://github.com/lawaloy/stead/actions/runs/46262302438)
   that selects a CSV in the system picker, confirms selected rows, reopens the
   file to check duplicates, and verifies the goal balance after each import.
+  PostgreSQL end-to-end tests cover overlapping CSV and PDF statements.
+  Android and iOS simulator acceptance of the PDF picker is still pending.
   Both platforms must reload the corrected data after a signed-in cold start
   and remain signed out after a logout and second cold
   start. Earlier native passes omitted editing and signed-in iOS restoration;
@@ -133,14 +135,15 @@ the product milestone.
 
 ### Active product milestone
 
-| Priority | Milestone                          | Customer outcome                                                                            | Current state                    | Next scope                                                                                                                                                        |
-| -------- | ---------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current  | Automatic financial-data ingestion | Customers can reduce manual entry through an agreed bank, import, or other ingestion source | Canonical CSV import implemented | Validate the template with customers, add adapters for agreed bank exports, and decide whether direct connectivity warrants its consent and reconciliation scope. |
+| Priority | Milestone                          | Customer outcome                                                                            | Current state                        | Next scope                                                                                                                                                                 |
+| -------- | ---------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current  | Automatic financial-data ingestion | Customers can reduce manual entry through an agreed bank, import, or other ingestion source | CSV and pilot PDF import implemented | Test PDF and CSV exports with pilot customers, add adapters for agreed bank exports, and decide whether direct connectivity warrants its consent and reconciliation scope. |
 
 The active product milestone is **Automatic financial-data ingestion**. Its
 first bounded slice is the canonical CSV import documented in
-[Transaction File Import](transaction-file-import.md). Next, validate that
-format with customers and select the first Nigerian bank-export adapter. Direct
+[Transaction File Import](transaction-file-import.md). The PDF pilot uses the
+same review and confirmation flow. Validate both with customer exports and
+select the first Nigerian bank layout from those results. Direct
 bank connectivity remains a separate decision because its consent,
 reconciliation, and failure-handling requirements are materially different.
 Stability-model and alert-copy user validation should run alongside discovery
@@ -168,7 +171,7 @@ before the score or alerts are treated as financial guidance.
 ### Later platform expansion
 
 - Bank-specific export adapters and a separate direct-connectivity decision
-  after customer validation of the canonical CSV import.
+  after customer validation of PDF and CSV imports.
 - Multiple concurrent obligations and richer planning scenarios.
 - Internal support tooling.
 - Marketing website, web product, internal admin tools, and the service

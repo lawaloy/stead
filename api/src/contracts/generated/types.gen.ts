@@ -242,6 +242,10 @@ export type CreateTransactionRequest = {
   note?: string;
 };
 
+export type ExtractedStatement = {
+  csv: string;
+};
+
 export type PreviewTransactionImportRequest = {
   csv: string;
   goalId?: string;
@@ -753,6 +757,50 @@ export type CreateTransactionResponses = {
 
 export type CreateTransactionResponse =
   CreateTransactionResponses[keyof CreateTransactionResponses];
+
+export type ExtractStatementPdfData = {
+  body: {
+    /**
+     * Unencrypted PDF, up to 4 MiB and 20 pages.
+     */
+    file: Blob | File;
+  };
+  path?: never;
+  query?: never;
+  url: '/transactions/import/pdf';
+};
+
+export type ExtractStatementPdfErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * PDF exceeds the upload limit.
+   */
+  413: unknown;
+  /**
+   * PDF extraction is busy. Try again later.
+   */
+  503: unknown;
+};
+
+export type ExtractStatementPdfError =
+  ExtractStatementPdfErrors[keyof ExtractStatementPdfErrors];
+
+export type ExtractStatementPdfResponses = {
+  /**
+   * Extracted transaction table accepted by the existing preview and confirm endpoints.
+   */
+  201: ExtractedStatement;
+};
+
+export type ExtractStatementPdfResponse =
+  ExtractStatementPdfResponses[keyof ExtractStatementPdfResponses];
 
 export type PreviewTransactionImportData = {
   body: PreviewTransactionImportRequest;

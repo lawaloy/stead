@@ -13,13 +13,13 @@
     "build": "node ./node_modules/@typescript/native/bin/tsc -p tsconfig.build.json",
     "contracts:generate": "node scripts/generate-contracts.mjs",
     "contracts:check": "npm run contracts:generate && git diff --exit-code -- src/contracts/generated ../mobile/src/contracts/generated ../contracts/generated",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format": "prettier --write \"{src,test}/**/*.{ts,mts}\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"{src,test}/**/*.ts\"",
-    "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix",
+    "lint": "eslint \"{src,test}/**/*.{ts,mts}\"",
+    "lint:fix": "eslint \"{src,test}/**/*.{ts,mts}\" --fix",
     "pretest": "prisma generate",
     "test": "node --experimental-vm-modules --max-old-space-size=6144 node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
@@ -52,7 +52,8 @@
     "pg": "^8.23.1",
     "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "unpdf": "2.2.3"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",

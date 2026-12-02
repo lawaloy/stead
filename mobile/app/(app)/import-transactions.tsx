@@ -10,6 +10,7 @@ import { ScreenShell } from '../../src/components/screen-shell';
 import {
   ApiError,
   confirmTransactionImport,
+  extractStatementPdf,
   getActiveGoal,
   previewTransactionImport,
 } from '../../src/lib/api';
@@ -20,7 +21,10 @@ import {
   formatConfirmImportError,
   formatImportPreviewSummary,
 } from '../../src/lib/transaction-import-feedback';
-import { pickTransactionCsv } from '../../src/lib/transaction-import-file';
+import {
+  pickTransactionCsv,
+  pickTransactionPdf,
+} from '../../src/lib/transaction-import-file';
 import {
   formatKoboAsNaira,
   formatTransactionDate,
@@ -34,6 +38,7 @@ export default function ImportTransactionsScreen() {
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
   const [tagGoal, setTagGoal] = useState(false);
   const [fileError, setFileError] = useState('');
+  const [reading, setReading] = useState(false);
   const [result, setResult] = useState<TransactionImportResult | null>(null);
 
   const activeGoalQuery = useQuery({
@@ -86,13 +91,17 @@ export default function ImportTransactionsScreen() {
     [preview, selectedRows],
   );
 
-  const chooseFile = async () => {
+  const chooseFile = async (format: 'CSV' | 'PDF') => {
+    setReading(true);
     setFileError('');
     setResult(null);
     previewMutation.reset();
     confirmMutation.reset();
     try {
-      const picked = await pickTransactionCsv();
+      const picked =
+        format === 'PDF'
+          ? await pickTransactionPdf(extractStatementPdf)
+          : await pickTransactionCsv();
       if (!picked) return;
       setPreview(null);
       setSelectedRows(new Set());
@@ -100,11 +109,17 @@ export default function ImportTransactionsScreen() {
       setCsv(picked.csv);
       previewMutation.mutate({ csv: picked.csv });
     } catch (error) {
+      setPreview(null);
+      setSelectedRows(new Set());
+      setFileName('');
+      setCsv('');
       setFileError(
         error instanceof Error
           ? error.message
-          : 'Unable to read that CSV file.',
+          : `Unable to read that ${format} file.`,
       );
+    } finally {
+      setReading(false);
     }
   };
 
@@ -128,21 +143,27 @@ export default function ImportTransactionsScreen() {
 
   const previewError = previewMutation.error as ApiError | null;
   const confirmError = confirmMutation.error as ApiError | null;
-  const busy = previewMutation.isPending || confirmMutation.isPending;
+  const busy =
+    reading || previewMutation.isPending || confirmMutation.isPending;
+  const fileFormat = fileName.toLowerCase().endsWith('.pdf') ? 'PDF' : 'CSV';
   const busyStatus = previewMutation.isPending
-    ? 'Checking your CSV…'
+    ? `Checking your ${fileFormat}…`
     : confirmMutation.isPending
       ? 'Importing selected rows…'
-      : '';
+      : reading
+        ? 'Opening statement…'
+        : '';
 
   return (
     <ScreenShell title="Import activity">
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Import a CSV statement</Text>
+        <Text style={styles.sectionTitle}>Import a statement</Text>
         <Text style={styles.muted}>
-          Use columns date, description, amount, and type. Dates use YYYY-MM-DD;
-          type can be income, expense, credit, or debit. Nothing is saved until
-          you review and confirm.
+          Choose a naira statement. CSV supports date, description, amount and
+          type, or separate debit and credit columns. For PDF, use an unlocked,
+          text-based statement with date, description, debit and credit columns.
+          Stead processes the selected file for review. Confirm the rows you
+          want to save.
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -151,12 +172,24 @@ export default function ImportTransactionsScreen() {
             disabled: busy,
           }}
           disabled={busy}
-          onPress={() => void chooseFile()}
+          onPress={() => void chooseFile('CSV')}
           style={styles.primaryButton}
         >
           <Text style={styles.primaryButtonText}>
-            {previewMutation.isPending ? 'Checking file…' : 'Choose CSV file'}
+            {previewMutation.isPending && fileFormat === 'CSV'
+              ? 'Checking file…'
+              : 'Choose CSV file'}
           </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose transaction PDF file"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          onPress={() => void chooseFile('PDF')}
+          style={styles.primaryButton}
+        >
+          <Text style={styles.primaryButtonText}>Choose PDF file</Text>
         </Pressable>
         {fileName ? <Text style={styles.fileName}>{fileName}</Text> : null}
         {busyStatus ? (
@@ -231,7 +264,7 @@ export default function ImportTransactionsScreen() {
                   checked: selectedRows.has(row.rowNumber),
                   disabled: unavailable || confirmMutation.isPending,
                 }}
-                accessibilityLabel={`CSV row ${row.rowNumber}${
+                accessibilityLabel={`${fileFormat} row ${row.rowNumber}${
                   row.note ? ` ${row.note}` : ''
                 }`}
                 disabled={unavailable || confirmMutation.isPending}

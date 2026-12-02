@@ -368,7 +368,8 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
   const metroUrl = `http://127.0.0.1:${options.metroPort}`;
   mkdirSync(directory, { recursive: true });
   return withOwnedSchema(pool, schema, async () => {
-    let api, metro, removeStatementFixture;
+    let api, metro;
+    const removeStatementFixtures = [];
     const reverse = [];
     const animations = [];
     const adb = (args, config = {}) =>
@@ -498,12 +499,8 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
       if ((options.scenario ?? 'journey') === 'journey') {
         // Use a fresh name even when the picker remembers a previous run.
         const stem = `stead-${randomBytes(5).toString('hex')}`;
-        const source = join(MOBILE, '.maestro', 'fixtures', 'statement.csv');
-        if (platform === 'android') {
-          const file = `/sdcard/Download/${stem}.csv`;
-          removeStatementFixture = () => adb(['shell', 'rm', '-f', file]);
-          await adb(['push', source, file], { signal: options.signal });
-        } else {
+        let storage = '/sdcard/Download';
+        if (platform === 'ios') {
           // Files owns this simulator app group. Stage outside Stead's sandbox
           // so the customer journey must grant access through the real picker.
           const filesApp = 'com.apple.DocumentsApp';
@@ -528,11 +525,26 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
             throw new Error(
               'Files did not report a local storage container on the simulator.',
             );
-          const storage = join(container, 'File Provider Storage');
+          storage = join(container, 'File Provider Storage');
           mkdirSync(storage, { recursive: true });
-          const file = join(storage, `${stem}.csv`);
-          copyFileSync(source, file);
-          removeStatementFixture = () => unlinkSync(file);
+        }
+        for (const ext of ['csv', 'pdf']) {
+          const source = join(
+            MOBILE,
+            '.maestro',
+            'fixtures',
+            `statement.${ext}`,
+          );
+          const file = `${storage}/${stem}-${ext}.${ext}`;
+          if (platform === 'android') {
+            removeStatementFixtures.push(() =>
+              adb(['shell', 'rm', '-f', file]),
+            );
+            await adb(['push', source, file], { signal: options.signal });
+          } else {
+            copyFileSync(source, file);
+            removeStatementFixtures.push(() => unlinkSync(file));
+          }
         }
         statementArgs.push('-e', `STATEMENT_STEM=${stem}`);
       }
@@ -620,7 +632,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
           : {}),
       };
     }, [
-      () => removeStatementFixture?.(),
+      () => withCleanup(async () => {}, removeStatementFixtures),
       () => stopOwned(metro),
       () => stopOwned(api),
       async () => {
