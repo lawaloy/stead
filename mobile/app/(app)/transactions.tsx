@@ -210,7 +210,7 @@ export default function TransactionsScreen() {
         </Link>
         <Link href="/(app)/import-transactions" asChild>
           <Pressable style={styles.importButton} accessibilityRole="button">
-            <Text style={styles.importButtonText}>Import CSV statement</Text>
+            <Text style={styles.importButtonText}>Import statement</Text>
           </Pressable>
         </Link>
       </View>

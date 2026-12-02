@@ -19,6 +19,7 @@ export const API_ROUTES = {
   endGoal: (id: string) => `/goals/${encodeURIComponent(id)}/end`,
   listTransactions: '/transactions',
   createTransaction: '/transactions',
+  extractStatementPdf: '/transactions/import/pdf',
   previewTransactionImport: '/transactions/import/preview',
   confirmTransactionImport: '/transactions/import',
   updateTransaction: (id: string) => `/transactions/${encodeURIComponent(id)}`,

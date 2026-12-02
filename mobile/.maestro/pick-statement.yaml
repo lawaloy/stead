@@ -2,20 +2,20 @@ appId: com.lawaloy.stead
 ---
 - tapOn:
     id: nav-activity
-- tapOn: Import CSV statement
-- tapOn: Choose transaction CSV file
+- tapOn: Import statement
+- tapOn: 'Choose transaction ${FORMAT} file'
 # A second pick can open in the last directory. Navigate only when needed.
 - runFlow:
     when:
       platform: Android
-      notVisible: '${STATEMENT_STEM}\.csv'
+      notVisible: '${STATEMENT_STEM}-${EXT}\.${EXT}'
     commands:
       - tapOn: Show roots
       - tapOn: Downloads
 - runFlow:
     when:
       platform: iOS
-      notVisible: '${STATEMENT_STEM}.*'
+      notVisible: '${STATEMENT_STEM}-${EXT}.*'
     commands:
       - runFlow:
           when:
@@ -25,14 +25,14 @@ appId: com.lawaloy.stead
       - runFlow:
           when:
             notVisible:
-              id: '${STATEMENT_STEM}, csv'
+              id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           commands:
             - tapOn: On My iPhone
 - runFlow:
     when:
       platform: Android
     commands:
-      - tapOn: '${STATEMENT_STEM}\.csv'
+      - tapOn: '${STATEMENT_STEM}-${EXT}\.${EXT}'
 # In iOS Files icon view the filename is a separate caption. Open the icon
 # inside the matching file tile, above its caption and metadata.
 - runFlow:
@@ -40,7 +40,7 @@ appId: com.lawaloy.stead
       platform: iOS
     commands:
       - tapOn:
-          id: '${STATEMENT_STEM}, csv'
+          id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           point: 50%,25%
 - runFlow:
     when:

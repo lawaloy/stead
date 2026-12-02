@@ -38,8 +38,8 @@ maintaining multiple copies.
   consent, export, deletion, retention, and support policy.
 - [Weekly Readiness and Risk Alerts](readiness-alerts.md): customer preferences,
   schedules, trigger rules, cooldown, delivery, and validation boundaries.
-- [Transaction File Import](transaction-file-import.md): supported CSV formats,
-  customer flow, deduplication, and data boundaries.
+- [Transaction File Import](transaction-file-import.md) covers CSV formats,
+  the pilot PDF layout, row review, duplicate detection, and data handling.
 - [Auth Hardening](auth-hardening.md): authentication security controls,
   session design, validation evidence, and live-provider acceptance criteria.
 
