@@ -11,9 +11,11 @@ credentials or depend on a bank-connectivity provider.
 
 This first release accepts a bounded Stead CSV format. A provisional
 debit/credit statement layout is also accepted when the Stead columns are
-absent (see below). Branded Nigerian bank adapters remain discovery work until
-consented customer samples validate institution-specific exports. The pilot
-also accepts text-based PDF statements with the table layout below.
+absent (see below). A few branded Nigerian bank layouts that were confirmed from
+real, publicly available statements are also accepted (see Supported bank
+layouts). Other banks remain discovery work until consented customer samples
+validate their exports. The pilot also accepts text-based PDF statements with
+the table layout below.
 
 ## PDF pilot
 
@@ -24,12 +26,63 @@ directions and amounts before confirming. Stead applies the same row selection,
 goal linking and duplicate checks to both formats.
 
 The pilot supports up to 4 MiB, 20 pages and 500 transactions per PDF. Each
-page must have a transaction table with a date column followed by a description
+page must have a transaction table with a date column followed by an optional Value Date column, a description
 or narration, separate debit and credit columns, and an optional balance.
+Every page must print the same kind of table.
 Each transaction must occupy one line, with amounts aligned to their column
 headings. Running balances are excluded from the imported amounts. A page
 with an unsupported layout rejects the entire file. Scans, rotated tables,
 wrapped rows and password-protected statements are outside the pilot layout.
+
+## Supported bank layouts
+
+A bank layout is accepted only when every column it needs is present and its
+dates match the format seen in real statements. Anything else falls through to
+the provisional adapter or is rejected. Dates that do not match the layout
+reject only that row. Confidence: **verified** means seen in real statements or
+exports published by customers; **unverified** means only third-party
+descriptions or synthetic fixtures were found, so no adapter exists.
+
+| Bank        | Accepted file             | Columns                                                                                                                                                                | Dates and amounts                                                                    | Status               | Confidence      |
+| ----------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------- | --------------- |
+| Access Bank | PDF; same table as CSV    | Posted Date, Value Date, Description, Debit (NGN) or Debit, Credit (NGN) or Credit, Balance                                                                            | `DD-MMM-YY`; unused cell is `-` or `----`                                            | Supported            | Verified        |
+| GTBank      | CSV or spreadsheet export | Trans. Date, Value. Date, Reference, Debits, Credits, Balance, Originating Branch, Remarks (older: Trans Date, Reference, Value Date, Debit, Credit, Balance, Remarks) | `DD-Mon-YY` (also `DD-Mon-YYYY`); unused cell empty; remarks may wrap                | Supported (CSV only) | Verified        |
+| Kuda        | Excel export saved as CSV | Date/Time, Money In, Money out, Category, To / From, Description, Balance                                                                                              | `DD/MM/YY HH:MM:SS`; amounts like `₦160,000.00`; table sits below an account summary | Supported (CSV only) | Verified        |
+| Opay        | PDF                       | Trans. Time, Value Date, Description, Debit/Credit(₦), Balance(₦), Channel, Transaction Reference, Counterparty                                                        | `05 Aug 2025`; one signed amount such as `+5,472.00` or `-5,472.00`                  | Not supported yet    | Layout verified |
+| Zenith      | PDF                       | Date Posted, Value Date, Description, Debit, Credit, Balance                                                                                                           | Row format not seen                                                                  | Not supported        | Unverified      |
+| UBA         | PDF                       | Trans Date, Value Date, Narration, Chq. No, Debit, Credit, Balance                                                                                                     | Row format not seen in a real statement                                              | Not supported        | Unverified      |
+| First Bank  | PDF                       | Tran Date, Value Date, Narration, Chq. No, Debit, Credit, Balance                                                                                                      | Not seen                                                                             | Not supported        | Unverified      |
+| Moniepoint  | PDF                       | Date, Narration, Reference, Debit, Credit, Balance                                                                                                                     | `DD/MM/YYYY` only from a snippet                                                     | Not supported        | Unverified      |
+| PalmPay     | PDF                       | No published sample found                                                                                                                                              | -                                                                                    | Not supported        | Unverified      |
+
+Why some verified layouts are CSV only: GTBank prints Remarks after Balance and
+wraps references, Kuda wraps rows and splits dates across lines, and Opay wraps
+almost every description and needs a signed single amount column. The PDF
+reader rejects those files instead of guessing. Access Bank rows that wrap onto
+a second line are rejected the same way. For bank layouts, preview row numbers
+count transaction rows after the header; blank rows and rows with no date and
+no amount (wrapped remarks) are skipped.
+
+Sources (checked December 2026):
+
+- Access Bank: Verified against 3 publicly available Access Bank customer
+  statements (not linked to protect account holders).
+- GTBank: a real 1,396-row CSV statement,
+  [azeezat123/Bank-statement-Analysis](https://github.com/azeezat123/Bank-statement-Analysis),
+  and a 2017 statement header verified against a publicly available customer
+  statement (not linked to protect the account holder). The four-digit year
+  follows [statement-kit](https://github.com/Ahdeyyy/statement-kit) fixtures,
+  which are synthetic copies of real layouts.
+- Kuda: Verified against 3 publicly available Kuda customer statements (not
+  linked to protect account holders), and a script that reads the Excel export,
+  [prettyirrelevant gist](https://gist.github.com/prettyirrelevant/5e554d033e0c34079c8eb0b3f95600ae).
+- Opay: Layout verified against 2 publicly available OPay customer statements
+  (not linked to protect account holders).
+- Zenith, UBA, First Bank, Moniepoint: only third-party converter pages and
+  open-source synthetic fixtures, for example
+  [StatementEasy Zenith](https://statementeasy.com/banks/zenith-bank),
+  [StatementEasy UBA](https://statementeasy.com/banks/uba) and
+  [StatementEasy Moniepoint](https://statementeasy.com/banks/moniepoint).
 
 ## CSV format
 
@@ -119,6 +172,31 @@ This means:
 - The API never accepts a client-supplied amount, direction, date, or
   fingerprint during confirmation; it derives them again from the CSV.
 
+## Pilot walkthrough checklist
+
+Run each session on the customer's own device with their own export. Export
+menus change, so the steps below are starting points that have not been
+confirmed with the banks; note what the customer actually clicks.
+
+| Bank        | Export to ask for                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| Access Bank | PDF statement from internet banking or the AccessMore app, emailed or downloaded. Not a scan or photo.        |
+| GTBank      | Spreadsheet or CSV statement from internet banking or the app; save spreadsheets as CSV. Keep the header row. |
+| Kuda        | Excel statement from the app or web, then Save As CSV. The account summary above the table can stay.          |
+| Others      | Ask what they can export, record the format and headings, and do not promise support.                         |
+
+For each session:
+
+1. Open **Import statement** and pick the file. Record the bank, device, export
+   channel and format.
+2. Compare the preview with the original: count of rows, the first and last
+   dates, and three amounts with their directions.
+3. Record any rejection message exactly as shown and whether the customer
+   understood it.
+4. Confirm a selection, check the goal total and repeat the import to see that
+   duplicates are skipped.
+5. Ask for a redacted layout example for follow-up only with consent.
+
 ## Remaining discovery
 
 - Validate the canonical CSV template with launch customers.
@@ -136,6 +214,8 @@ This means:
   example for follow-up only with consent. Record Excel-only exports for future discovery.
 - Validate the provisional debit/credit adapter against consented customer
   samples before labeling any institution-specific export as supported.
+- Confirm the supported bank layouts above on customers' own devices, and
+  re-check them when a bank changes its export.
 - Collect representative exports from target Nigerian banks with explicit
   customer consent and build branded adapters only for validated formats.
 - Decide whether direct bank connectivity provides enough additional value to
