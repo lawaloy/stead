@@ -16,15 +16,15 @@ dependency findings into a successful reporting step. Workflows must not use
 
 ## November 2026 alert remediation
 
-API and mobile override vulnerable `glob` 9–14.0.1 releases to 14.0.4 for
+API and mobile override vulnerable `glob` 9–14.0.5 releases to 14.0.7 for
 [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4),
-and vulnerable `minimatch` 7–11.0.0 releases to 11.0.5 for
+and vulnerable `minimatch` 7–11.0.7 releases to 11.0.10 for
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-The selectors leave legacy `minimatch` 3 consumers on their compatible API.
+The selectors (extended in December 2026 for the later glob and minimatch advisories) leave legacy `minimatch` 3 consumers on their compatible API.
 Lockfile guards check every resolved copy, and compatibility checks exercise
 the glob and instrumentation APIs used by the tooling.
 
-Prisma 7.10.1 exact-pins `effect` 3.20.0 through `@prisma/config`. Stead
+API also overrides `cross-spawn` to 7.1.2 because `@hey-api/shared` exact-pins 7.0.6\n(GHSA-ghv9-86vm-4v8m).\n\nPrisma 7.10.1 exact-pins `effect` 3.20.0 through `@prisma/config`. Stead
 overrides it to the same-major 3.22.5 release, which includes the fix for
 [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw).
 The API lockfile test keeps this pin synchronized. Remove the override when a
@@ -91,9 +91,9 @@ only (pod install), is not shipped in the app, and is not reachable from
 customer input. Remove the limitation when CocoaPods allows Active
 Support 8 or when a patched 7.2 release exists.
 
-Mobile pins the CocoaPods `addressable` dependency to 2.9.2, which
+Mobile pins the CocoaPods `addressable` dependency to 2.10.0, which
 patches [GHSA-8gmh-2hhj-2hv9](https://github.com/advisories/GHSA-8gmh-2hhj-2hv9)
-and the related Addressable advisories. The `~> 2.8` range from CocoaPods
+and every Addressable advisory affecting 2.9.2 and earlier. The `~> 2.8` range from CocoaPods
 allows that release.
 
 </details>
