@@ -31,37 +31,49 @@ export async function extractStatementPdf(
     execArgv: [],
   });
   activeReaders++;
-  const timeout = AbortSignal.timeout(15_000);
   try {
     return await new Promise<ExtractedStatement>((resolve, reject) => {
-      timeout.addEventListener(
-        'abort',
+      let settled = false;
+      const finish = (action: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        worker.removeAllListeners();
+        action();
+      };
+      const timer = setTimeout(
         () =>
-          reject(
-            new BadRequestException(
-              'This PDF took too long to read. Export a shorter date range.',
+          finish(() =>
+            reject(
+              new BadRequestException(
+                'This PDF took too long to read. Export a shorter date range.',
+              ),
             ),
           ),
-        { once: true },
+        15_000,
       );
-      worker.once(
-        'message',
-        (result: ExtractedStatement | { error: string }) =>
+      worker.once('message', (result: ExtractedStatement | { error: string }) =>
+        finish(() =>
           'error' in result
             ? reject(new BadRequestException(result.error))
             : resolve(result),
+        ),
       );
       worker.once('error', () =>
-        reject(
-          new BadRequestException(
-            'Unable to process this PDF. Try a smaller statement.',
+        finish(() =>
+          reject(
+            new BadRequestException(
+              'Unable to process this PDF. Try a smaller statement.',
+            ),
           ),
         ),
       );
       worker.once('exit', () =>
-        reject(
-          new BadRequestException(
-            'The PDF reader stopped before completing the statement.',
+        finish(() =>
+          reject(
+            new BadRequestException(
+              'The PDF reader stopped before completing the statement.',
+            ),
           ),
         ),
       );
