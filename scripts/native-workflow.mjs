@@ -6,7 +6,6 @@ import {
   readFileSync,
   writeFileSync,
   copyFileSync,
-  unlinkSync,
 } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
@@ -499,52 +498,28 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
       if ((options.scenario ?? 'journey') === 'journey') {
         // Use a fresh name even when the picker remembers a previous run.
         const stem = `stead-${randomBytes(5).toString('hex')}`;
-        let storage = '/sdcard/Download';
-        if (platform === 'ios') {
-          // Files owns this simulator app group. Stage outside Stead's sandbox
-          // so the customer journey must grant access through the real picker.
-          const filesApp = 'com.apple.DocumentsApp';
-          const simctl = (args) =>
-            runCommand('xcrun', ['simctl', ...args], {
-              env,
-              signal: options.signal,
-              stdoutOnly: true,
-            });
-          // A fresh simulator initializes the local provider when Files opens.
-          await simctl(['launch', device, filesApp]);
-          const groups = await simctl([
-            'get_app_container',
-            device,
-            filesApp,
-            'groups',
-          ]);
-          const container = groups.match(
-            /^group\.com\.apple\.FileProvider\.LocalStorage\s+(\/[^\r\n]+)$/m,
-          )?.[1];
-          if (!container || !existsSync(container))
-            throw new Error(
-              'Files did not report a local storage container on the simulator.',
-            );
-          storage = join(container, 'File Provider Storage');
-          mkdirSync(storage, { recursive: true });
-        }
-        for (const ext of ['csv', 'pdf']) {
-          const source = join(
-            MOBILE,
-            '.maestro',
-            'fixtures',
-            `statement.${ext}`,
-          );
-          const file = `${storage}/${stem}-${ext}.${ext}`;
-          if (platform === 'android') {
+        const fixtures = join(MOBILE, '.maestro', 'fixtures');
+        if (platform === 'android') {
+          for (const ext of ['csv', 'pdf']) {
+            const source = join(fixtures, `statement.${ext}`);
+            const file = `/sdcard/Download/${stem}-${ext}.${ext}`;
             removeStatementFixtures.push(() =>
               adb(['shell', 'rm', '-f', file]),
             );
             await adb(['push', source, file], { signal: options.signal });
-          } else {
-            copyFileSync(source, file);
-            removeStatementFixtures.push(() => unlinkSync(file));
           }
+        } else {
+          const sourceApp = `com.lawaloy.stead.test.${stem}`;
+          await runCommand(
+            'bash',
+            [join(fixtures, 'ios', 'stage.sh'), device, sourceApp, stem],
+            { env, signal: options.signal },
+          );
+          removeStatementFixtures.push(() =>
+            runCommand('xcrun', ['simctl', 'uninstall', device, sourceApp], {
+              env,
+            }),
+          );
         }
         statementArgs.push('-e', `STATEMENT_STEM=${stem}`);
       }
