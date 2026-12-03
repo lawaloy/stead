@@ -72,16 +72,16 @@ describe('Access Bank PDF layout', () => {
       '06-MAR-26',
       'Cash deposit',
       '-',
-      '2,000.00',
-      '2,000.00',
+      '5,000.00',
+      '5,000.00',
     ]),
     ...accessRow(410, [
       '07-MAR-26',
       '06-MAR-26',
       'Transfer to Ada Test',
-      '1,521.50',
+      '1,250.00',
       '----',
-      '478.50',
+      '3,750.00',
     ]),
   ];
   const page2: Text[] = [
@@ -90,9 +90,9 @@ describe('Access Bank PDF layout', () => {
       '29-MAR-26',
       '29-MAR-26',
       'SMS Alert Fee',
-      '7.00',
+      '10.00',
       '-',
-      '471.50',
+      '3,740.00',
     ]),
   ];
 
@@ -102,20 +102,20 @@ describe('Access Bank PDF layout', () => {
       expect.objectContaining({
         occurredAt: '2026-03-06T12:00:00.000Z',
         direction: 'in',
-        amountKobo: 200_000,
+        amountKobo: 500_000,
         note: 'Cash deposit',
         error: null,
       }),
       expect.objectContaining({
         occurredAt: '2026-03-07T12:00:00.000Z',
         direction: 'out',
-        amountKobo: 152_150,
+        amountKobo: 125_000,
         error: null,
       }),
       expect.objectContaining({
         occurredAt: '2026-03-29T12:00:00.000Z',
         direction: 'out',
-        amountKobo: 700,
+        amountKobo: 1_000,
         error: null,
       }),
     ]);
@@ -131,15 +131,15 @@ describe('Access Bank PDF layout', () => {
             '25-OCT-24',
             'Transfer in',
             '----',
-            '40,700.00',
-            '40,700.05',
+            '12,500.00',
+            '12,500.05',
           ]),
         ],
       ]),
     );
     expect(rows[0]).toMatchObject({
       direction: 'in',
-      amountKobo: 4_070_000,
+      amountKobo: 1_250_000,
       error: null,
     });
   });
@@ -149,7 +149,7 @@ describe('Access Bank PDF layout', () => {
     const [csvRow] = parseTransactionImport(
       [
         'Posted Date,Value Date,Description,Debit (NGN),Credit (NGN),Balance (NGN)',
-        '06-MAR-26,06-MAR-26,Cash deposit,-,"2,000.00","2,000.00"',
+        '06-MAR-26,06-MAR-26,Cash deposit,-,"5,000.00","5,000.00"',
       ].join('\n'),
     );
     expect(pdfRow).toEqual(csvRow);
@@ -166,7 +166,7 @@ describe('Access Bank PDF layout', () => {
         ...accessHeader(),
         ['06-MAR-26', 30, 430],
         ['Cash deposit', 180, 430],
-        ['2,000.00', 450, 430],
+        ['5,000.00', 450, 430],
       ] as Text[],
     ],
     [

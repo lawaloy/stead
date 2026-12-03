@@ -63,28 +63,21 @@ a second line are rejected the same way. For bank layouts, preview row numbers
 count transaction rows after the header; blank rows and rows with no date and
 no amount (wrapped remarks) are skipped.
 
-Sources (all public, checked December 2026):
+Sources (checked December 2026):
 
-- Access Bank: real statements on Scribd,
-  [1074008384](https://www.scribd.com/document/1074008384/Statement-1970774458-20260724210400),
-  [814590460](https://www.scribd.com/document/814590460/EMMANUEL-EKENE-ZERGIUS-1888039746-20241028091831) and
-  [927124969](https://www.scribd.com/document/927124969/BALASTATEMENT-1).
+- Access Bank: Verified against 3 publicly available Access Bank customer
+  statements (not linked to protect account holders).
 - GTBank: a real 1,396-row CSV statement,
   [azeezat123/Bank-statement-Analysis](https://github.com/azeezat123/Bank-statement-Analysis),
-  and a real 2017 statement header,
-  [Scribd 696832116](https://www.scribd.com/document/696832116/customer-bank-statement-template).
-  The four-digit year follows
-  [statement-kit](https://github.com/Ahdeyyy/statement-kit) fixtures, which
-  are synthetic copies of real layouts.
-- Kuda: real statements on Scribd,
-  [878529181](https://www.scribd.com/document/878529181/Customer-Statement),
-  [1001624317](https://www.scribd.com/document/1001624317/Kuda) and
-  [983301097](https://www.scribd.com/document/983301097/Customer-Statement),
-  and a script that reads the Excel export,
+  and a 2017 statement header verified against a publicly available customer
+  statement (not linked to protect the account holder). The four-digit year
+  follows [statement-kit](https://github.com/Ahdeyyy/statement-kit) fixtures,
+  which are synthetic copies of real layouts.
+- Kuda: Verified against 3 publicly available Kuda customer statements (not
+  linked to protect account holders), and a script that reads the Excel export,
   [prettyirrelevant gist](https://gist.github.com/prettyirrelevant/5e554d033e0c34079c8eb0b3f95600ae).
-- Opay: real statements on Scribd,
-  [947802053](https://www.scribd.com/document/947802053/JOSEPHINE-OCHANYA-AGBO-9077049508-20251002124934)
-  and [866899051](https://www.scribd.com/document/866899051/OLUSEGUN-BAYODE-SOKUNBI-8166190252-20250421163535).
+- Opay: Layout verified against 2 publicly available OPay customer statements
+  (not linked to protect account holders).
 - Zenith, UBA, First Bank, Moniepoint: only third-party converter pages and
   open-source synthetic fixtures, for example
   [StatementEasy Zenith](https://statementeasy.com/banks/zenith-bank),
