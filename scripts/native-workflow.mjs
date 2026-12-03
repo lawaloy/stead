@@ -368,6 +368,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
   mkdirSync(directory, { recursive: true });
   return withOwnedSchema(pool, schema, async () => {
     let api, metro;
+    const removeStatementFixtures = [];
     const reverse = [];
     const animations = [];
     const adb = (args, config = {}) =>
@@ -493,6 +494,35 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
       }
       const device =
         platform === 'android' ? tools.device : tools.simulator.udid;
+      const statementArgs = [];
+      if ((options.scenario ?? 'journey') === 'journey') {
+        // Use a fresh name even when the picker remembers a previous run.
+        const stem = `stead-${randomBytes(5).toString('hex')}`;
+        const fixtures = join(MOBILE, '.maestro', 'fixtures');
+        if (platform === 'android') {
+          for (const ext of ['csv', 'pdf']) {
+            const source = join(fixtures, `statement.${ext}`);
+            const file = `/sdcard/Download/${stem}-${ext}.${ext}`;
+            removeStatementFixtures.push(() =>
+              adb(['shell', 'rm', '-f', file]),
+            );
+            await adb(['push', source, file], { signal: options.signal });
+          }
+        } else {
+          const sourceApp = `com.lawaloy.stead.test.${stem}`;
+          await runCommand(
+            'bash',
+            [join(fixtures, 'ios', 'stage.sh'), device, sourceApp, stem],
+            { env, signal: options.signal },
+          );
+          removeStatementFixtures.push(() =>
+            runCommand('xcrun', ['simctl', 'uninstall', device, sourceApp], {
+              env,
+            }),
+          );
+        }
+        statementArgs.push('-e', `STATEMENT_STEM=${stem}`);
+      }
       const maestroDebugOutput = join(directory, 'maestro');
       const maestro = await runMaestroWithBootstrapRecovery(
         (invocation) =>
@@ -513,6 +543,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
               join(maestroDebugOutput, `invocation-${invocation}`),
               '-e',
               `TEST_PHONE_DISPLAY=${phoneDisplay(options.phone)}`,
+              ...statementArgs,
               join(
                 MOBILE,
                 '.maestro',
@@ -576,6 +607,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
           : {}),
       };
     }, [
+      () => withCleanup(async () => {}, removeStatementFixtures),
       () => stopOwned(metro),
       () => stopOwned(api),
       async () => {

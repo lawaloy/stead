@@ -13,7 +13,10 @@ import {
   previewTransactionImport,
 } from '../lib/api';
 import { queryClient } from '../lib/query-client';
-import { pickTransactionCsv } from '../lib/transaction-import-file';
+import {
+  pickTransactionCsv,
+  pickTransactionPdf,
+} from '../lib/transaction-import-file';
 
 jest.mock('expo-router', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -34,6 +37,7 @@ jest.mock('../lib/auth-state', () => ({
 }));
 jest.mock('../lib/transaction-import-file', () => ({
   pickTransactionCsv: jest.fn(),
+  pickTransactionPdf: jest.fn(),
 }));
 jest.mock('../lib/api', () => {
   const { ApiError } = jest.requireActual('../lib/api-error');
@@ -113,59 +117,106 @@ describe('transaction import screen', () => {
     mockConfirm.mockResolvedValue({ importedCount: 1, duplicateCount: 0 });
   });
 
-  it('previews, selects, optionally goal-links, and confirms valid rows', async () => {
+  it.each(['CSV', 'PDF'])(
+    'previews, selects, optionally goal-links, and confirms valid %s rows',
+    async (format) => {
+      jest
+        .mocked(pickTransactionPdf)
+        .mockResolvedValue({ name: 'statement.pdf', csv });
+      await render(
+        <QueryClientProvider client={queryClient}>
+          <ImportTransactionsScreen />
+        </QueryClientProvider>,
+      );
+
+      await fireEvent.press(
+        screen.getByRole('button', {
+          name: `Choose transaction ${format} file`,
+        }),
+      );
+      expect(
+        await screen.findByText('Review before importing'),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          '1 ready to import · 1 already imported · 1 needs fixing',
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByRole('checkbox', { name: `${format} row 2 Salary` }),
+      ).toBeChecked();
+      expect(
+        screen.getByRole('checkbox', { name: `${format} row 3 Duplicate` }),
+      ).toBeDisabled();
+      expect(screen.getByText('Already imported')).toBeOnTheScreen();
+      expect(screen.getByText('Date must use YYYY-MM-DD')).toBeOnTheScreen();
+
+      await fireEvent.press(
+        await screen.findByRole('checkbox', {
+          name: 'Link imported transactions to Rent',
+        }),
+      );
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Import 1 selected' }),
+      );
+
+      await waitFor(() =>
+        expect(mockConfirm).toHaveBeenCalledWith(
+          {
+            csv,
+            rowNumbers: [2],
+            goalId: 'goal_1',
+          },
+          expect.any(Object),
+        ),
+      );
+      expect(await screen.findByText('Import complete')).toBeOnTheScreen();
+      expect(
+        screen.getByText('1 imported; 0 already existed and were skipped.'),
+      ).toBeOnTheScreen();
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    },
+  );
+
+  it('shows why a PDF could not be read and keeps the CSV option available', async () => {
+    jest
+      .mocked(pickTransactionPdf)
+      .mockRejectedValueOnce(new Error('This PDF is password-protected.'));
     await render(
       <QueryClientProvider client={queryClient}>
         <ImportTransactionsScreen />
       </QueryClientProvider>,
     );
-
     await fireEvent.press(
+      screen.getByRole('button', { name: 'Choose transaction PDF file' }),
+    );
+    expect(
+      await screen.findByText('This PDF is password-protected.'),
+    ).toBeOnTheScreen();
+    expect(mockPreview).not.toHaveBeenCalled();
+    expect(
       screen.getByRole('button', { name: 'Choose transaction CSV file' }),
-    );
-    expect(
-      await screen.findByText('Review before importing'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText(
-        '1 ready to import · 1 already imported · 1 needs fixing',
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByRole('checkbox', { name: 'CSV row 2 Salary' }),
-    ).toBeChecked();
-    expect(
-      screen.getByRole('checkbox', { name: 'CSV row 3 Duplicate' }),
-    ).toBeDisabled();
-    expect(screen.getByText('Already imported')).toBeOnTheScreen();
-    expect(screen.getByText('Date must use YYYY-MM-DD')).toBeOnTheScreen();
-
-    await fireEvent.press(
-      await screen.findByRole('checkbox', {
-        name: 'Link imported transactions to Rent',
-      }),
-    );
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Import 1 selected' }),
-    );
-
-    await waitFor(() =>
-      expect(mockConfirm).toHaveBeenCalledWith(
-        {
-          csv,
-          rowNumbers: [2],
-          goalId: 'goal_1',
-        },
-        expect.any(Object),
-      ),
-    );
-    expect(await screen.findByText('Import complete')).toBeOnTheScreen();
-    expect(
-      screen.getByText('1 imported; 0 already existed and were skipped.'),
-    ).toBeOnTheScreen();
-    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    ).toBeEnabled();
   });
 
+  it('does nothing when the PDF picker is cancelled', async () => {
+    jest.mocked(pickTransactionPdf).mockResolvedValueOnce(null);
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <ImportTransactionsScreen />
+      </QueryClientProvider>,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Choose transaction PDF file' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Choose transaction PDF file' }),
+      ).toBeEnabled(),
+    );
+    expect(mockPreview).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('lets the customer exclude a ready row before confirmation', async () => {
     await render(
       <QueryClientProvider client={queryClient}>

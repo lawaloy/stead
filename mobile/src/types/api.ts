@@ -1,4 +1,5 @@
 export {
+  zExtractedStatement as ExtractedStatementSchema,
   zAccountDataExport as AccountDataExportSchema,
   zAccountResponse as AccountResponseSchema,
   zDeleteAccountResponse as DeleteAccountResponseSchema,

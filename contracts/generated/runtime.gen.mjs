@@ -19,6 +19,7 @@ export const API_ROUTES = Object.freeze({
   endGoal: (id) => `/goals/${encodeURIComponent(id)}/end`,
   listTransactions: '/transactions',
   createTransaction: '/transactions',
+  extractStatementPdf: '/transactions/import/pdf',
   previewTransactionImport: '/transactions/import/preview',
   confirmTransactionImport: '/transactions/import',
   updateTransaction: (id) => `/transactions/${encodeURIComponent(id)}`,

@@ -11,6 +11,7 @@ import { ApiError } from './api-error';
 import { installationIdStore } from './installation-id-store';
 import {
   AuthCountriesResponseSchema,
+  ExtractedStatementSchema,
   AuthRequestOtpResponseSchema,
   AuthVerifyOtpResponseSchema,
   AlertPreferencesSchema,
@@ -413,6 +414,15 @@ export const updateTransaction = async (
 export const deleteTransaction = async (id: string) => {
   const response = await apiClient.delete(API_ROUTES.deleteTransaction(id));
   return OkResponseSchema.parse(response.data);
+};
+
+export const extractStatementPdf = async (form: FormData) => {
+  // Leave Content-Type unset so the networking layer adds the multipart boundary.
+  // Wait slightly longer than the API's 15 second PDF limit to show its message.
+  const response = await apiClient.post(API_ROUTES.extractStatementPdf, form, {
+    timeout: Math.max(appConfig.api.timeoutMs, 20_000),
+  });
+  return ExtractedStatementSchema.parse(response.data);
 };
 
 export const previewTransactionImport = async (

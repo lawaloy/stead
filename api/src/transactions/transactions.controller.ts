@@ -9,7 +9,11 @@ import {
   Query,
   Req,
   UseGuards,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { extractStatementPdf, MAX_STATEMENT_PDF_BYTES } from './statement-pdf';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { JwtUser } from '../auth/jwt-user.interface';
@@ -33,6 +37,21 @@ export class TransactionsController {
     @Body() dto: CreateTransactionDto,
   ) {
     return this.transactions.create(req.user.userId, dto);
+  }
+
+  @Post('import/pdf')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: MAX_STATEMENT_PDF_BYTES,
+        files: 1,
+        fields: 0,
+        parts: 2,
+      },
+    }),
+  )
+  extractPdf(@UploadedFile() file?: { buffer: Buffer }) {
+    return extractStatementPdf(file?.buffer);
   }
 
   @Post('import/preview')

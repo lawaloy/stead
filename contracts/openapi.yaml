@@ -271,6 +271,39 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /transactions/import/pdf:
+    post:
+      operationId: extractStatementPdf
+      summary: Extract a text-based naira statement for review without saving it.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Unencrypted PDF, up to 4 MiB and 20 pages.
+      responses:
+        '201':
+          description: Extracted transaction table accepted by the existing preview and confirm endpoints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractedStatement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: PDF exceeds the upload limit.
+        '503':
+          description: PDF extraction is busy. Try again later.
   /transactions/import/preview:
     post:
       operationId: previewTransactionImport
@@ -1160,6 +1193,15 @@ components:
         note:
           type: string
           maxLength: 280
+    ExtractedStatement:
+      type: object
+      additionalProperties: false
+      required: [csv]
+      properties:
+        csv:
+          type: string
+          minLength: 1
+          maxLength: 200000
     PreviewTransactionImportRequest:
       type: object
       additionalProperties: false

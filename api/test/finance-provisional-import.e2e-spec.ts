@@ -7,6 +7,8 @@ import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
 import { PrismaService } from './../src/prisma/prisma.service';
 import type { TransactionImportPreview } from './../src/contracts/generated/types.gen';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 type TransactionBody = {
   id: string;
@@ -29,7 +31,7 @@ describe('Finance provisional debit/credit import (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     prisma = app.get(PrismaService);
   });
@@ -58,6 +60,109 @@ describe('Finance provisional debit/credit import (e2e)', () => {
       prisma.user.deleteMany(),
     ]);
   }
+
+  const pdfRoute = '/transactions/import/pdf';
+  const fixture = (ext: string) =>
+    join(__dirname, '../../mobile/.maestro/fixtures', 'statement.' + ext);
+
+  async function authenticatedCustomer() {
+    const user = await prisma.user.create({
+      data: { phone: '+2348010111002' },
+    });
+    const auth =
+      'Bearer ' +
+      jwt.sign(
+        { sub: user.id, phone: user.phone },
+        process.env.JWT_SECRET as string,
+      );
+    return { user, auth };
+  }
+
+  it('requires authentication before reading a PDF', async () => {
+    await request(app.getHttpServer())
+      .post(pdfRoute)
+      .attach('file', readFileSync(fixture('pdf')), 'statement.pdf')
+      .expect(401);
+  });
+
+  it.each([
+    ['invalid.pdf', Buffer.from('not a PDF'), 400],
+    ['large.pdf', Buffer.alloc(4 * 1024 * 1024 + 1), 413],
+  ] as const)('rejects %s', async (name, bytes, status) => {
+    const { auth } = await authenticatedCustomer();
+    await request(app.getHttpServer())
+      .post(pdfRoute)
+      .set('Authorization', auth)
+      .attach('file', bytes, name)
+      .expect(status);
+  });
+
+  it('extracts a PDF without saving it, then deduplicates confirmed CSV and PDF rows for the customer', async () => {
+    const server = app.getHttpServer();
+    const { auth, user } = await authenticatedCustomer();
+    const response = await request(server)
+      .post(pdfRoute)
+      .set('Authorization', auth)
+      .attach('file', readFileSync(fixture('pdf')), 'statement.pdf')
+      .expect(201);
+    const extracted = response.body as { csv: string };
+    expect(await prisma.transaction.count({ where: { userId: user.id } })).toBe(
+      0,
+    );
+    const confirm = (csv: string, rowNumbers: number[]) =>
+      request(server)
+        .post('/transactions/import')
+        .set('Authorization', auth)
+        .send({ csv, rowNumbers })
+        .expect(201);
+    await confirm(readFileSync(fixture('csv'), 'utf8'), [2, 3]).expect({
+      importedCount: 2,
+      duplicateCount: 0,
+    });
+    await request(server)
+      .post('/transactions/import/preview')
+      .set('Authorization', auth)
+      .send(extracted)
+      .expect(201)
+      .expect(({ body: preview }) => {
+        expect(preview).toMatchObject({
+          readyCount: 1,
+          duplicateCount: 2,
+          invalidCount: 0,
+          rows: [
+            {
+              note: 'Statement salary',
+              direction: 'in',
+              amountKobo: 12_000_000,
+              duplicate: true,
+            },
+            {
+              note: 'Statement groceries',
+              direction: 'out',
+              amountKobo: 2_400_000,
+              duplicate: true,
+            },
+            {
+              note: 'Statement transport',
+              direction: 'out',
+              amountKobo: 1_200_000,
+              duplicate: false,
+            },
+          ],
+        });
+      });
+    await confirm(extracted.csv, [4]).expect({
+      importedCount: 1,
+      duplicateCount: 0,
+    });
+    await confirm(extracted.csv, [2, 3, 4]).expect({
+      importedCount: 0,
+      duplicateCount: 3,
+    });
+    expect(await prisma.transaction.count({ where: { userId: user.id } })).toBe(
+      3,
+    );
+  });
 
   it('previews and idempotently imports provisional debit/credit CSV rows over HTTP', async () => {
     const user = await prisma.user.create({

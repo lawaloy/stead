@@ -1,0 +1,60 @@
+appId: com.lawaloy.stead
+---
+- tapOn:
+    id: nav-activity
+- tapOn: Import statement
+- tapOn: 'Choose transaction ${FORMAT} file'
+# A second pick can open in the last directory. Navigate only when needed.
+- runFlow:
+    when:
+      platform: Android
+      notVisible: '${STATEMENT_STEM}-${EXT}\.${EXT}'
+    commands:
+      - tapOn: Show roots
+      - tapOn: Downloads
+- runFlow:
+    when:
+      platform: iOS
+      notVisible: '${STATEMENT_STEM}-${EXT}.*'
+    commands:
+      - runFlow:
+          when:
+            notVisible: On My iPhone
+          commands:
+            - tapOn: Browse
+      - runFlow:
+          when:
+            notVisible: 'Pilot Statements(,.*)?'
+          commands:
+            - tapOn: On My iPhone
+      - runFlow:
+          when:
+            notVisible:
+              id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
+          commands:
+            - tapOn:
+                text: 'Pilot Statements(,.*)?'
+                point: 50%,25%
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: '${STATEMENT_STEM}-${EXT}\.${EXT}'
+# In iOS Files icon view the filename is a separate caption. Open the icon
+# inside the matching file tile, above its caption and metadata.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
+          point: 50%,25%
+- runFlow:
+    when:
+      platform: iOS
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible: Review before importing
+    timeout: 60000

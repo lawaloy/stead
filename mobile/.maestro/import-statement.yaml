@@ -1,0 +1,62 @@
+appId: com.lawaloy.stead
+---
+- runFlow:
+    file: pick-statement.yaml
+    env: { FORMAT: CSV, EXT: csv }
+- assertVisible: '2 ready to import .* 0 already imported .*'
+- tapOn: Link imported transactions to Native journey goal
+- scrollUntilVisible:
+    element: CSV row 3 Statement groceries
+- tapOn: CSV row 3 Statement groceries
+- scrollUntilVisible:
+    element: Import 1 selected
+- tapOn: Import 1 selected
+- extendedWaitUntil:
+    visible: Import complete
+    timeout: 60000
+- tapOn: Return to activity
+- tapOn:
+    id: nav-dashboard
+- extendedWaitUntil:
+    visible: '10%'
+    timeout: 60000
+
+# Reopen the same statement. Only the previously deselected debit is eligible.
+- runFlow:
+    file: pick-statement.yaml
+    env: { FORMAT: CSV, EXT: csv }
+- assertVisible: '1 ready to import .* 1 already imported .*'
+- tapOn: Link imported transactions to Native journey goal
+- scrollUntilVisible:
+    element: Import 1 selected
+- tapOn: Import 1 selected
+- extendedWaitUntil:
+    visible: Import complete
+    timeout: 60000
+- tapOn: Return to activity
+- tapOn:
+    id: nav-dashboard
+# (120,000 salary - 24,000 groceries) / 1,200,000 goal = 8%.
+# Counting salary twice or silently dropping the debit gives a different result.
+- extendedWaitUntil:
+    visible: '8%'
+    timeout: 60000
+
+# Same salary and groceries in a PDF, plus one new transport debit.
+- runFlow:
+    file: pick-statement.yaml
+    env: { FORMAT: PDF, EXT: pdf }
+- assertVisible: '1 ready to import .* 2 already imported .*'
+- tapOn: Link imported transactions to Native journey goal
+- scrollUntilVisible:
+    element: Import 1 selected
+- tapOn: Import 1 selected
+- extendedWaitUntil:
+    visible: Import complete
+    timeout: 60000
+- tapOn: Return to activity
+- tapOn:
+    id: nav-dashboard
+- extendedWaitUntil:
+    visible: '7%'
+    timeout: 60000

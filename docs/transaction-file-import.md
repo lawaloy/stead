@@ -12,7 +12,24 @@ credentials or depend on a bank-connectivity provider.
 This first release accepts a bounded Stead CSV format. A provisional
 debit/credit statement layout is also accepted when the Stead columns are
 absent (see below). Branded Nigerian bank adapters remain discovery work until
-consented customer samples validate institution-specific exports.
+consented customer samples validate institution-specific exports. The pilot
+also accepts text-based PDF statements with the table layout below.
+
+## PDF pilot
+
+In Activity, open **Import statement** and choose **Choose PDF file**. Pick an
+unlocked naira statement with selectable text. The authenticated API reads the
+file in memory and returns its transaction table. Review the dates, descriptions,
+directions and amounts before confirming. Stead applies the same row selection,
+goal linking and duplicate checks to both formats.
+
+The pilot supports up to 4 MiB, 20 pages and 500 transactions per PDF. Each
+page must have a transaction table with a date column followed by a description
+or narration, separate debit and credit columns, and an optional balance.
+Each transaction must occupy one line, with amounts aligned to their column
+headings. Running balances are excluded from the imported amounts. A page
+with an unsupported layout rejects the entire file. Scans, rotated tables,
+wrapped rows and password-protected statements are outside the pilot layout.
 
 ## CSV format
 
@@ -63,13 +80,13 @@ request-body surface.
 
 ## Customer flow
 
-1. The customer chooses a `.csv` file on Android, iOS, or web.
-2. Mobile sends the CSV for preview. Nothing is persisted during this step.
+1. The customer chooses a CSV or PDF file on Android, iOS, or web.
+2. Mobile sends the CSV or extracted PDF table for preview. Nothing is persisted during this step.
 3. The preview shows valid rows, row-level corrections, and transactions that
    were already imported. Valid non-duplicates are selected by default.
 4. The customer may remove rows and optionally link all selected transactions
    to their active goal.
-5. Confirmation reparses the original CSV on the API. The client cannot turn an
+5. Confirmation reparses the submitted table on the API. The client cannot turn an
    invalid preview row into a write by modifying normalized fields.
 6. PostgreSQL inserts the selected rows and skips import duplicates atomically.
    The activity list and dashboard are then refreshed.
@@ -83,6 +100,8 @@ rows in the same file. The database enforces uniqueness per customer.
 This means:
 
 - retrying the same file does not double-count its transactions;
+- matching transactions from a PDF and a CSV share the same fingerprint when
+  their normalized fields and occurrence numbers match;
 - two identical legitimate rows in one file remain distinct;
 - another customer can import the same statement-shaped data independently;
 - manually entered transactions are not guessed to be duplicates;
@@ -90,8 +109,10 @@ This means:
 
 ## Data and security boundaries
 
-- Authentication and existing goal-ownership rules protect both endpoints.
-- The raw CSV is processed in the request and is not stored.
+- Extraction, preview and confirmation require authentication. Goal ownership
+  is checked when a goal is supplied.
+- The server processes the original PDF or CSV in memory. Only the transaction
+  table is returned from PDF extraction. Raw files are never stored by the API.
 - Only confirmed, normalized transaction fields and the non-reversible
   fingerprint are persisted.
 - Invalid rows are never partially written.
@@ -101,6 +122,18 @@ This means:
 ## Remaining discovery
 
 - Validate the canonical CSV template with launch customers.
+- For a pilot walkthrough, first ask which formats the customer can actually
+  export. If they can export CSV and agree to share a sample, ask for headers
+  and a few anonymized or invented rows that retain the original delimiter,
+  quoting, date format, and debit/credit conventions. Omit names, account
+  numbers, references, and real balances. Keep customer files out of Git and CI.
+  Compare the customer's expected rows, directions, and amounts with the
+  preview, then confirm a selection and check the goal total and repeat import.
+  For PDF, have the customer use their export directly and compare the preview
+  against the original. Record the bank, export channel, format, and whether
+  the expected rows matched. If the layout fails, record the reason shown.
+  Use the customer's own device for the walkthrough. Request a redacted layout
+  example for follow-up only with consent. Record Excel-only exports for future discovery.
 - Validate the provisional debit/credit adapter against consented customer
   samples before labeling any institution-specific export as supported.
 - Collect representative exports from target Nigerian banks with explicit
