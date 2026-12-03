@@ -7,7 +7,7 @@ versions = File.readlines(File.expand_path("../.github/ci.env", __dir__), chomp:
 
 ruby versions.fetch("RUBY_VERSION")
 gem "cocoapods", "=#{versions.fetch('COCOAPODS_VERSION')}"
-# CocoaPods allows addressable ~> 2.8. Pin 2.9.2, which patches
-# GHSA-8gmh-2hhj-2hv9, GHSA-9f42-57jx-vpp3, GHSA-j82w-28jv-3pmj,
-# GHSA-qq38-m9mg-xjj5, GHSA-539f-xcgw-2gjg, and GHSA-9crm-g4mf-wc5j.
-gem "addressable", "2.9.2"
+# CocoaPods allows addressable ~> 2.8. Pin 2.10.0, which patches the
+# Addressable advisories reported through Dependabot alerts #169-#182
+# (every advisory affecting 2.9.2 and earlier).
+gem "addressable", "2.10.0"
