@@ -1,4 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
+import {
+  bankLayouts,
+  parseBankDate,
+  squashHeader,
+  type BankLayout,
+  type BankLayoutId,
+} from './transaction-import.bank-layouts';
 import { parseCsvRecords } from './transaction-import.csv';
 
 const CANONICAL_HEADERS = ['date', 'description', 'amount', 'type'] as const;
@@ -17,7 +24,7 @@ const DESCRIPTION_ALIASES = [
 ] as const;
 
 export type TransactionImportAdapterId =
-  'stead-canonical' | 'provisional-debit-credit';
+  'stead-canonical' | 'provisional-debit-credit' | `bank-${BankLayoutId}`;
 
 export type TransactionImportAdapter = {
   id: TransactionImportAdapterId;
@@ -134,8 +141,96 @@ const provisionalDebitCreditAdapter: TransactionImportAdapter = {
   },
 };
 
+const MAX_PREAMBLE_ROWS = 40;
+
+type BankColumns = {
+  date: number;
+  parts: number[];
+  debit: number;
+  credit: number;
+};
+
+const bankColumns = (
+  layout: BankLayout,
+  rawHeaders: string[],
+): BankColumns | null => {
+  const headers = rawHeaders.map(squashHeader);
+  const date = findHeaderIndex(headers, layout.date);
+  const debit = findHeaderIndex(headers, layout.debit);
+  const credit = findHeaderIndex(headers, layout.credit);
+  const parts: number[] = [];
+  for (const part of layout.descriptionParts) {
+    const index = findHeaderIndex(headers, part.aliases);
+    if (index !== -1) parts.push(index);
+    else if (!part.optional) return null;
+  }
+  if (
+    date === -1 ||
+    debit === -1 ||
+    credit === -1 ||
+    layout.requires.some((group) => findHeaderIndex(headers, group) === -1)
+  )
+    return null;
+  return { date, parts, debit, credit };
+};
+
+/**
+ * Branded layout, matched only when all of the layout's verified columns are
+ * present. Dates use the bank's own printed format; anything else is passed
+ * through so the canonical parser rejects that row.
+ */
+const bankAdapter = (layout: BankLayout): TransactionImportAdapter => ({
+  id: `bank-${layout.id}`,
+  matches: (headers) => bankColumns(layout, headers) !== null,
+  toCanonicalCsv: (records) => {
+    const columns = bankColumns(layout, records[0])!;
+    const filled = (value: string | undefined) =>
+      amountPresent(value) && !layout.emptyAmount.test(value!.trim());
+
+    const lines = ['date,description,amount,type'];
+    for (const record of records.slice(1)) {
+      const credit = record[columns.credit] ?? '';
+      const debit = record[columns.debit] ?? '';
+      const date = (record[columns.date] ?? '').trim();
+      const creditFilled = filled(credit);
+      const debitFilled = filled(debit);
+      // Wrapped remarks can continue on a row with no date or amount.
+      if (!date && !creditFilled && !debitFilled) continue;
+
+      let amount = '';
+      let type = '';
+      if (creditFilled && !debitFilled) {
+        amount = credit.trim();
+        type = 'credit';
+      } else if (debitFilled && !creditFilled) {
+        amount = debit.trim();
+        type = 'debit';
+      }
+
+      const description = columns.parts
+        .map((index) => (record[index] ?? '').trim())
+        .filter(Boolean)
+        .join(' - ');
+      lines.push(
+        [
+          parseBankDate(date, layout.dateFormats) ?? date,
+          description,
+          amount,
+          type,
+        ]
+          .map(csvEscape)
+          .join(','),
+      );
+    }
+    return lines.join('\n');
+  },
+});
+
+const bankAdapters = bankLayouts.map(bankAdapter);
+
 export const transactionImportAdapters: TransactionImportAdapter[] = [
   steadCanonicalAdapter,
+  ...bankAdapters,
   provisionalDebitCreditAdapter,
 ];
 
@@ -146,6 +241,17 @@ export const toCanonicalImportCsv = (csv: string): string => {
   }
 
   const headers = records[0].map(normalizeHeader);
+  if (!steadCanonicalAdapter.matches(headers)) {
+    // Spreadsheet exports may put account details above the table.
+    for (const [index, record] of records
+      .slice(0, MAX_PREAMBLE_ROWS)
+      .entries()) {
+      const bank = bankAdapters.find((candidate) =>
+        candidate.matches(record.map(normalizeHeader)),
+      );
+      if (bank) return bank.toCanonicalCsv(records.slice(index));
+    }
+  }
   const adapter = transactionImportAdapters.find((candidate) =>
     candidate.matches(headers),
   );
