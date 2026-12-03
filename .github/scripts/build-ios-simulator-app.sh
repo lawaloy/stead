@@ -21,7 +21,23 @@ prepare_dependencies() {
   # React Native uses ENTERPRISE_REPOSITORY as its supported Maven mirror
   # override for the prebuilt RN Core, dependencies, and Hermes archives.
   export ENTERPRISE_REPOSITORY="${ENTERPRISE_REPOSITORY:-$REACT_NATIVE_MAVEN_REPOSITORY}"
-  bundle exec pod install
+  # CocoaPods downloads RN artifacts with /usr/bin/curl --retry 2 and no stall
+  # timeout, so a hung Maven transfer can sit until TCP dies. This CI-only
+  # curlrc aborts a slow transfer and retries. CURL_HOME limits it to this
+  # pod install; command-line --retry 2 still wins over retry = 5.
+  curl_home="$(mktemp -d "${TMPDIR:-/tmp}/pod-curl.XXXXXX")"
+  cat > "$curl_home/.curlrc" <<'EOF'
+connect-timeout = 30
+speed-limit = 10240
+speed-time = 60
+retry = 5
+retry-delay = 5
+retry-all-errors
+EOF
+  echo 'Using CI curlrc for pod install:'
+  cat "$curl_home/.curlrc"
+  CURL_HOME="$curl_home" bundle exec pod install
+  rm -rf "$curl_home"
 }
 
 if [[ "${1:-}" == "--prepare-only" ]]; then
