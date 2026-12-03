@@ -24,10 +24,17 @@ appId: com.lawaloy.stead
             - tapOn: Browse
       - runFlow:
           when:
+            notVisible: 'Pilot Statements(,.*)?'
+          commands:
+            - tapOn: On My iPhone
+      - runFlow:
+          when:
             notVisible:
               id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           commands:
-            - tapOn: On My iPhone
+            - tapOn:
+                text: 'Pilot Statements(,.*)?'
+                point: 50%,25%
 - runFlow:
     when:
       platform: Android
