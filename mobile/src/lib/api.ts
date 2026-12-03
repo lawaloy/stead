@@ -417,8 +417,10 @@ export const deleteTransaction = async (id: string) => {
 };
 
 export const extractStatementPdf = async (form: FormData) => {
+  // Leave Content-Type unset so the networking layer adds the multipart boundary.
+  // Wait slightly longer than the API's 15 second PDF limit to show its message.
   const response = await apiClient.post(API_ROUTES.extractStatementPdf, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: Math.max(appConfig.api.timeoutMs, 20_000),
   });
   return ExtractedStatementSchema.parse(response.data);
 };
