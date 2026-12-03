@@ -178,6 +178,45 @@ describe('transaction import screen', () => {
     },
   );
 
+  it('shows why a PDF could not be read and keeps the CSV option available', async () => {
+    jest
+      .mocked(pickTransactionPdf)
+      .mockRejectedValueOnce(new Error('This PDF is password-protected.'));
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <ImportTransactionsScreen />
+      </QueryClientProvider>,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Choose transaction PDF file' }),
+    );
+    expect(
+      await screen.findByText('This PDF is password-protected.'),
+    ).toBeOnTheScreen();
+    expect(mockPreview).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Choose transaction CSV file' }),
+    ).toBeEnabled();
+  });
+
+  it('does nothing when the PDF picker is cancelled', async () => {
+    jest.mocked(pickTransactionPdf).mockResolvedValueOnce(null);
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <ImportTransactionsScreen />
+      </QueryClientProvider>,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Choose transaction PDF file' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Choose transaction PDF file' }),
+      ).toBeEnabled(),
+    );
+    expect(mockPreview).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('lets the customer exclude a ready row before confirmation', async () => {
     await render(
       <QueryClientProvider client={queryClient}>
