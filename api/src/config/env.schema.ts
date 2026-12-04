@@ -46,6 +46,12 @@ export const envSchema = Joi.object({
   LOG_LEVEL: Joi.string()
     .valid('debug', 'info', 'warn', 'error')
     .default('info'),
+  SENTRY_DSN: Joi.string()
+    .uri({ scheme: ['https', 'http'] })
+    .allow('')
+    .optional(),
+  SENTRY_ENVIRONMENT: Joi.string().allow('').optional(),
+  SENTRY_RELEASE: Joi.string().allow('').optional(),
   AUTH_OTP_REQUEST_LIMIT_PER_HOUR: Joi.number().integer().min(1).default(5),
   AUTH_OTP_REQUEST_LIMIT_PER_IP_PER_HOUR: Joi.number()
     .integer()
@@ -109,6 +115,12 @@ export const envSchema = Joi.object({
     if (value.NODE_ENV === 'production' && provider === 'dev') {
       return helpers.message({
         custom: 'SMS_PROVIDER=dev is not allowed when NODE_ENV=production',
+      });
+    }
+
+    if (value.NODE_ENV === 'production' && value.LOG_FORMAT === 'text') {
+      return helpers.message({
+        custom: 'LOG_FORMAT=text is not allowed when NODE_ENV=production',
       });
     }
 
