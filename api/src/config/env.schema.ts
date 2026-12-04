@@ -75,6 +75,11 @@ export const envSchema = Joi.object({
   DATA_RETENTION_DAYS: Joi.number().integer().min(1).max(3650).default(30),
   SMS_PROVIDER: Joi.string().valid('twilio', 'termii', 'dev').default('twilio'),
   DEV_EXPOSE_OTP: Joi.string().valid('true', 'false').default('false'),
+  SMS_PROVIDER_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(60_000)
+    .default(10_000),
   TWILIO_ACCOUNT_SID: Joi.string().allow('').optional(),
   TWILIO_AUTH_TOKEN: Joi.string().allow('').optional(),
   TWILIO_FROM: Joi.string().allow('').optional(),
