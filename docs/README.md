@@ -47,6 +47,8 @@ maintaining multiple copies.
 
 - [Developer Automation](developer-automation.md): canonical root command
   behavior, safety guarantees, and intentionally manual release gates.
+- [Release Builds](release-builds.md): the manual Android and iOS release
+  build workflow, its artifacts, optional signing, and distribution follow-ups.
 - [Critical Mobile Journey](critical-mobile-journey.md): the automated client/API
   and native journey scope, execution, and evidence boundaries.
 - [Dependency Security Policy](dependency-policy.md): audit enforcement,

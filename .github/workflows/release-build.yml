@@ -1,0 +1,179 @@
+name: release-build
+run-name: release-build / ${{ inputs.platform }} / ${{ inputs.app_env }} / ${{ github.ref_name }}
+
+# Manually dispatched release builds. Android produces a release APK and AAB;
+# iOS produces an unsigned device archive. Both upload the JavaScript source
+# map as an artifact. Android upload signing is applied only when the
+# ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and
+# ANDROID_KEY_PASSWORD secrets exist; otherwise the outputs carry the Expo
+# template's debug key and are for testing only. iOS signing, store upload,
+# and Sentry source-map upload are documented follow-ups in
+# docs/release-builds.md. Pick one platform to avoid spending a scarce macOS
+# runner when only Android is needed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platforms to build
+        type: choice
+        options: [all, android, ios]
+        default: all
+      app_env:
+        description: EXPO_PUBLIC_APP_ENV embedded in the build
+        type: choice
+        options: [staging, production]
+        default: staging
+      api_url:
+        description: EXPO_PUBLIC_API_URL embedded in the build (HTTPS API base URL)
+        type: string
+        required: false
+
+concurrency:
+  group: release-build-${{ github.ref }}-${{ inputs.platform }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  config:
+    name: Release Build Configuration
+    runs-on: ubuntu-24.04
+    outputs:
+      node_version: ${{ steps.versions.outputs.node_version }}
+      npm_version: ${{ steps.versions.outputs.npm_version }}
+      java_version: ${{ steps.versions.outputs.java_version }}
+      ios_runner: ${{ steps.versions.outputs.ios_runner }}
+      ruby_version: ${{ steps.versions.outputs.ruby_version }}
+      bundler_version: ${{ steps.versions.outputs.bundler_version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: versions
+        run: |
+          set -eu
+          source .github/ci.env
+          {
+            echo "node_version=$NODE_VERSION"
+            echo "npm_version=$NPM_VERSION"
+            echo "java_version=$JAVA_VERSION"
+            echo "ios_runner=$IOS_RUNNER"
+            echo "ruby_version=$RUBY_VERSION"
+            echo "bundler_version=$BUNDLER_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+  android-release:
+    name: Android release
+    needs: config
+    if: inputs.platform != 'ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+      EXPO_PUBLIC_APP_ENV: ${{ inputs.app_env }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ needs.config.outputs.node_version }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.config.outputs.java_version }}
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          cache-read-only: true
+      - name: Install Android build dependencies
+        run: |
+          npm install --global npm@${{ needs.config.outputs.npm_version }}
+          npm ci
+          npm ci --prefix mobile
+      - name: Cache locked Android SDK
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .tmp/android-sdk
+          key: android-sdk-${{ runner.os }}-${{ hashFiles('.github/android-sdk-lock.json') }}
+      - name: Install locked Android SDK
+        run: npm run tools:install:android -- --accept-licenses
+      - name: Prebuild Android project
+        working-directory: mobile
+        run: CI=1 EXPO_NO_DOTENV=1 npx expo prebuild --platform android --no-install
+      - name: Build Android release
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash .github/scripts/build-android-release.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-release-${{ inputs.app_env }}
+          path: mobile/.ci/release/android
+          if-no-files-found: error
+          retention-days: 7
+
+  ios-release:
+    name: iOS release archive
+    needs: config
+    if: inputs.platform != 'android'
+    runs-on: ${{ needs.config.outputs.ios_runner }}
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+      EXPO_PUBLIC_APP_ENV: ${{ inputs.app_env }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ needs.config.outputs.node_version }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - name: Install shared runner dependencies
+        run: |
+          npm install --global npm@${{ needs.config.outputs.npm_version }}
+          npm ci
+      - name: Select pinned Xcode
+        run: npm run native -- setup --platform ios
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1
+        with:
+          ruby-version: ${{ needs.config.outputs.ruby_version }}
+          bundler: ${{ needs.config.outputs.bundler_version }}
+          bundler-cache: true
+          working-directory: mobile
+      - name: Install mobile dependencies
+        run: npm ci --prefix mobile
+      - name: Prebuild iOS project
+        working-directory: mobile
+        run: CI=1 EXPO_NO_DOTENV=1 npx expo prebuild --platform ios --no-install
+      - name: Build unsigned iOS archive
+        run: bash .github/scripts/build-ios-release-archive.sh
+      - name: Package iOS archive
+        run: |
+          set -eu
+          cd mobile/.ci/release/ios
+          ditto -c -k --sequesterRsrc --keepParent Stead.xcarchive Stead.xcarchive.zip
+          rm -rf Stead.xcarchive
+          ls -lh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-release-${{ inputs.app_env }}
+          path: mobile/.ci/release/ios
+          if-no-files-found: error
+          retention-days: 7

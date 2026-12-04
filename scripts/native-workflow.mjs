@@ -524,76 +524,87 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
         statementArgs.push('-e', `STATEMENT_STEM=${stem}`);
       }
       const maestroDebugOutput = join(directory, 'maestro');
-      const maestro = await runMaestroWithBootstrapRecovery(
-        (invocation) =>
-          runMaestroCommand(
-            tools.maestro,
-            [
-              'test',
-              '--device',
-              device,
-              '--platform',
-              platform,
-              // Requesting a report switches Maestro to its suite runner,
-              // which hides live command progress for this single flow.
-              '--no-ansi',
-              '--debug-output',
-              maestroDebugOutput,
-              '--test-output-dir',
-              join(maestroDebugOutput, `invocation-${invocation}`),
-              '-e',
-              `TEST_PHONE_DISPLAY=${phoneDisplay(options.phone)}`,
-              ...statementArgs,
-              join(
-                MOBILE,
-                '.maestro',
-                {
-                  journey: 'critical-native-journey.yaml',
-                  'sign-in': 'sign-in.yaml',
-                  input: 'input-probe.yaml',
-                }[options.scenario ?? 'journey'],
-              ),
-            ],
-            { cwd: MOBILE, env, signal: options.signal },
-            {
-              xctestOutput: platform === 'ios' ? maestroDebugOutput : undefined,
-              startupTimeoutMs:
-                platform === 'ios'
-                  ? Number(TOOLCHAIN.IOS_DRIVER_STARTUP_TIMEOUT_MS)
-                  : 0,
-            },
-          ),
-        {
-          platform,
-          debugOutput: maestroDebugOutput,
-          signal: options.signal,
-          recover: async () => {
-            await adb(['wait-for-device'], { signal: options.signal });
-            const booted = (
-              await adb(['shell', 'getprop', 'sys.boot_completed'], {
-                quiet: true,
-                signal: options.signal,
-              })
-            ).trim();
-            const focused = assertAndroidUiHealthy(
-              await adb(['shell', 'dumpsys', 'window'], {
-                quiet: true,
-                stdoutOnly: true,
-                signal: options.signal,
-              }),
-            );
-            if (booted !== '1' || !focused)
-              throw new Error(
-                'Android emulator health did not recover after Maestro device-server bootstrap failure.',
+      // Each flow is its own Maestro process so it keeps a full flow budget.
+      const flows = {
+        journey: [
+          'critical-native-journey.yaml',
+          'account-settings-journey.yaml',
+        ],
+        'sign-in': ['sign-in.yaml'],
+        input: ['input-probe.yaml'],
+      }[options.scenario ?? 'journey'];
+      let maestroRecoveries = 0;
+      for (const [index, flow] of flows.entries()) {
+        const maestro = await runMaestroWithBootstrapRecovery(
+          (invocation) =>
+            runMaestroCommand(
+              tools.maestro,
+              [
+                'test',
+                '--device',
+                device,
+                '--platform',
+                platform,
+                // Requesting a report switches Maestro to its suite runner,
+                // which hides live command progress for this single flow.
+                '--no-ansi',
+                '--debug-output',
+                maestroDebugOutput,
+                '--test-output-dir',
+                join(
+                  maestroDebugOutput,
+                  index === 0
+                    ? `invocation-${invocation}`
+                    : `flow-${index + 1}-invocation-${invocation}`,
+                ),
+                '-e',
+                `TEST_PHONE_DISPLAY=${phoneDisplay(options.phone)}`,
+                ...(index === 0 ? statementArgs : []),
+                join(MOBILE, '.maestro', flow),
+              ],
+              { cwd: MOBILE, env, signal: options.signal },
+              {
+                xctestOutput:
+                  platform === 'ios' ? maestroDebugOutput : undefined,
+                startupTimeoutMs:
+                  platform === 'ios'
+                    ? Number(TOOLCHAIN.IOS_DRIVER_STARTUP_TIMEOUT_MS)
+                    : 0,
+              },
+            ),
+          {
+            platform,
+            debugOutput: maestroDebugOutput,
+            signal: options.signal,
+            recover: async () => {
+              await adb(['wait-for-device'], { signal: options.signal });
+              const booted = (
+                await adb(['shell', 'getprop', 'sys.boot_completed'], {
+                  quiet: true,
+                  signal: options.signal,
+                })
+              ).trim();
+              const focused = assertAndroidUiHealthy(
+                await adb(['shell', 'dumpsys', 'window'], {
+                  quiet: true,
+                  stdoutOnly: true,
+                  signal: options.signal,
+                }),
               );
+              if (booted !== '1' || !focused)
+                throw new Error(
+                  'Android emulator health did not recover after Maestro device-server bootstrap failure.',
+                );
+            },
           },
-        },
-      );
+        );
+        maestroRecoveries += maestro.recoveries;
+      }
       return {
         schema,
         directory,
-        ...(maestro.recoveries
-          ? { androidMaestroBootstrapRecoveries: maestro.recoveries }
+        ...(maestroRecoveries
+          ? { androidMaestroBootstrapRecoveries: maestroRecoveries }
           : {}),
         ...(iosPreparation?.recovered
           ? { iosSimulatorRecovery: 'erase-and-reboot-before-maestro' }

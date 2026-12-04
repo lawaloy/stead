@@ -46,6 +46,12 @@ export const envSchema = Joi.object({
   LOG_LEVEL: Joi.string()
     .valid('debug', 'info', 'warn', 'error')
     .default('info'),
+  SENTRY_DSN: Joi.string()
+    .uri({ scheme: ['https', 'http'] })
+    .allow('')
+    .optional(),
+  SENTRY_ENVIRONMENT: Joi.string().allow('').optional(),
+  SENTRY_RELEASE: Joi.string().allow('').optional(),
   AUTH_OTP_REQUEST_LIMIT_PER_HOUR: Joi.number().integer().min(1).default(5),
   AUTH_OTP_REQUEST_LIMIT_PER_IP_PER_HOUR: Joi.number()
     .integer()
@@ -72,8 +78,14 @@ export const envSchema = Joi.object({
     .integer()
     .min(1_000)
     .default(15 * 60 * 1000),
+  DATA_RETENTION_DAYS: Joi.number().integer().min(1).max(3650).default(30),
   SMS_PROVIDER: Joi.string().valid('twilio', 'termii', 'dev').default('twilio'),
   DEV_EXPOSE_OTP: Joi.string().valid('true', 'false').default('false'),
+  SMS_PROVIDER_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(60_000)
+    .default(10_000),
   TWILIO_ACCOUNT_SID: Joi.string().allow('').optional(),
   TWILIO_AUTH_TOKEN: Joi.string().allow('').optional(),
   TWILIO_FROM: Joi.string().allow('').optional(),
@@ -103,6 +115,12 @@ export const envSchema = Joi.object({
     if (value.NODE_ENV === 'production' && provider === 'dev') {
       return helpers.message({
         custom: 'SMS_PROVIDER=dev is not allowed when NODE_ENV=production',
+      });
+    }
+
+    if (value.NODE_ENV === 'production' && value.LOG_FORMAT === 'text') {
+      return helpers.message({
+        custom: 'LOG_FORMAT=text is not allowed when NODE_ENV=production',
       });
     }
 

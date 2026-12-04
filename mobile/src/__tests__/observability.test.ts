@@ -137,4 +137,46 @@ describe('mobile observability', () => {
       breadcrumbs: undefined,
     });
   });
+
+  it('scrubs messages and context from automatically captured errors', () => {
+    initializeObservability();
+    const options = (Sentry.init as jest.Mock).mock.calls[0]?.[0] as {
+      beforeSend: (event: Record<string, unknown>) => Record<string, unknown>;
+    };
+
+    const scrubbed = options.beforeSend({
+      message: 'otp 123456 for +2348012345678',
+      exception: {
+        values: [
+          {
+            type: 'TypeError',
+            value: 'Cannot read note "School fees for Ada" of +2348012345678',
+            stacktrace: { frames: [{ function: 'save' }] },
+          },
+          { type: 'token=abc.def', value: 'Bearer eyJhbGciOi' },
+          { type: 'ApiError', value: 'API request failed' },
+        ],
+      },
+      extra: { requestId: 'request_1', phone: '+2348012345678', otp: '1' },
+    });
+
+    expect(scrubbed).toEqual({
+      message: 'Redacted message',
+      exception: {
+        values: [
+          {
+            type: 'TypeError',
+            value: 'Redacted error',
+            stacktrace: { frames: [{ function: 'save' }] },
+          },
+          { type: 'Error', value: 'Redacted error' },
+          { type: 'ApiError', value: 'API request failed' },
+        ],
+      },
+      extra: { requestId: 'request_1' },
+    });
+    for (const secret of ['123456', '+2348012345678', 'Ada', 'eyJhbGciOi']) {
+      expect(JSON.stringify(scrubbed)).not.toContain(secret);
+    }
+  });
 });

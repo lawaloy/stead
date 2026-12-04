@@ -102,6 +102,24 @@ If self-declared installation IDs become insufficient against a stronger abuse
 threat, platform attestation or a dedicated edge risk service is the next
 control; expanding the authority of this header is not.
 
+## Live SMS Provider Wiring
+
+Provider wiring is complete; only the real-phone pass below remains.
+`SMS_PROVIDER` selects `dev`, `twilio`, or `termii`. The local `.env.example`
+and the test setups keep `dev`, and production rejects it. Twilio and Termii
+use plain HTTPS requests through one shared transport, so no provider SDK is
+installed. Credentials come only from the environment: `TWILIO_ACCOUNT_SID`,
+`TWILIO_AUTH_TOKEN`, and `TWILIO_FROM` or `TWILIO_MESSAGING_SERVICE_SID`, or
+`TERMII_API_KEY` and `TERMII_SENDER_ID` (optional `TERMII_CHANNEL`). Startup
+fails with a named error when the selected live provider is missing any of
+them.
+
+Each provider request has an overall deadline, `SMS_PROVIDER_TIMEOUT_MS`
+(default `10000`, 1–60 seconds). A provider that accepts the connection but
+never answers fails that attempt, and the notification queue retries it with
+backoff instead of blocking the serial worker. Mocked HTTPS tests cover
+success, provider errors, and timeouts for both providers.
+
 ## Deferred: Real-provider Validation
 
 Real-provider validation remains blocked until a paid or verified sender setup

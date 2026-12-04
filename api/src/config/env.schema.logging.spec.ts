@@ -23,6 +23,33 @@ describe('logging environment', () => {
     });
   });
 
+  it('rejects text logs in production', () => {
+    const { error } = envSchema.validate({
+      ...baseEnvironment,
+      NODE_ENV: 'production',
+      SMS_PROVIDER: 'termii',
+      TERMII_API_KEY: 'key',
+      TERMII_SENDER_ID: 'STEAD',
+      LOG_FORMAT: 'text',
+    });
+
+    expect(error?.message).toContain(
+      'LOG_FORMAT=text is not allowed when NODE_ENV=production',
+    );
+  });
+
+  it('accepts an empty or valid Sentry DSN and rejects malformed values', () => {
+    for (const SENTRY_DSN of ['', 'https://key@o1.example.invalid/42']) {
+      expect(
+        envSchema.validate({ ...baseEnvironment, SENTRY_DSN }).error,
+      ).toBeUndefined();
+    }
+    expect(
+      envSchema.validate({ ...baseEnvironment, SENTRY_DSN: 'not a url' }).error
+        ?.message,
+    ).toContain('SENTRY_DSN');
+  });
+
   it.each([
     ['LOG_FORMAT', 'xml'],
     ['LOG_LEVEL', 'trace'],

@@ -202,6 +202,7 @@ export default function AccountScreen() {
         <Text style={styles.label}>Display name</Text>
         <TextInput
           accessibilityLabel="Display name"
+          testID="account-display-name"
           maxLength={100}
           value={currentName}
           onChangeText={(value) => {
@@ -311,7 +312,10 @@ export default function AccountScreen() {
         </Text>
         <TextInput
           accessibilityLabel="Delete account confirmation"
+          testID="account-delete-confirmation"
           autoCapitalize="characters"
+          autoCorrect={false}
+          spellCheck={false}
           value={deleteConfirmation}
           onChangeText={setDeleteConfirmation}
           style={styles.input}
