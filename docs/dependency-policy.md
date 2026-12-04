@@ -27,10 +27,17 @@ GitHub's public-repository default stopped blocking the old dependency
 workflow when the first custom policy was installed.
 
 Dependency Auto Prepare starts when GitHub requests the `ci` workflow for a
-same-repository dependency PR. It verifies the open PR, author, branch and head
-commit, then normalizes the API or mobile lockfile with the default branch's
-tool settings. The publishing job can update only the inspected branch at that
-commit. A newer push gets its own preparation run.
+same-repository dependency PR, and again when a `ci` attempt starts. GitHub does
+not emit `workflow_run` `requested` for re-runs, so `in_progress` covers them.
+A concurrency group per head repository and branch serializes the duplicate
+triggers from one attempt without cancelling a publication in progress. It
+verifies the open PR, author, branch and head commit, then normalizes the API or
+mobile lockfile with the default branch's tool settings. The publishing job can
+update only the inspected branch at that commit. The caller passes secrets with
+`secrets: inherit` and the reusable workflow reads `APP_PRIVATE_KEY` directly,
+so a missing App key does not fail the run at startup. Publication instead fails
+with an explicit error if `APP_ID` or `APP_PRIVATE_KEY` is empty. A newer push
+gets its own preparation run.
 
 ## November 2026 alert remediation
 

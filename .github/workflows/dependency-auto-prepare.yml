@@ -3,7 +3,15 @@ name: Dependency Auto Prepare
 on:
   workflow_run:
     workflows: [ci]
-    types: [requested]
+    # `requested` covers a newly created CI run but is not emitted for
+    # re-runs. `in_progress` fires when an attempt starts, including re-runs.
+    types: [requested, in_progress]
+
+# The two activity types can both fire for one CI attempt, so serialize
+# preparation per PR head branch instead of running it twice concurrently.
+concurrency:
+  group: dependency-auto-prepare-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -21,5 +29,4 @@ jobs:
     uses: ./.github/workflows/pr-auto-prepare-reusable.yml
     with:
       lane: auto
-    secrets:
-      app_private_key: ${{ secrets.APP_PRIVATE_KEY }}
+    secrets: inherit

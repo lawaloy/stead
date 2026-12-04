@@ -6,9 +6,6 @@ on:
       lane:
         required: true
         type: string
-    secrets:
-      app_private_key:
-        required: true
 
 permissions: {}
 
@@ -164,13 +161,24 @@ jobs:
             return pr.state === 'open' && pr.base.ref === 'main' && pr.head.repo?.full_name === `${owner}/${repo}` &&
               pr.head.ref === process.env.HEAD_REF && pr.head.sha === process.env.HEAD_SHA;
 
+      - name: Require App credentials before publishing
+        if: steps.current.outputs.result == 'true'
+        env:
+          APP_ID: ${{ vars.APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+        run: |
+          if [[ -z "${APP_ID//[[:space:]]/}" || -z "${APP_PRIVATE_KEY//[[:space:]]/}" ]]; then
+            echo '::error::Dependency lockfile publication needs the APP_ID repository variable and the APP_PRIVATE_KEY secret.'
+            exit 1
+          fi
+
       - name: Generate contents-write token for this repository
         if: steps.current.outputs.result == 'true'
         id: app-token
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ vars.APP_ID }}
-          private-key: ${{ secrets.app_private_key }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
           permission-contents: write
 
       - name: Commit changed lockfiles against the inspected SHA
@@ -214,6 +222,8 @@ jobs:
     if: needs.prepare.outputs.blocked == 'true'
     runs-on: ubuntu-24.04
     permissions:
+      # GITHUB_TOKEN needs pull-requests: write to comment on a PR; issues: write
+      # alone returns 403. This job only reads and posts a comment via the API.
       pull-requests: write
     steps:
       - name: Comment if auto-merge is still blocked
