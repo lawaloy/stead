@@ -48,12 +48,17 @@ const required = [
   },
 ];
 const pr = () => ({
+  number: 42,
   state: 'open',
   draft: false,
   user: { login: 'dependabot[bot]' },
   labels: [],
-  head: { sha: 'current', ref: 'dependabot/npm/mobile/expo' },
-  base: { ref: 'main' },
+  head: {
+    sha: 'current',
+    ref: 'dependabot/npm/mobile/expo',
+    repo: { full_name: 'owner/stead' },
+  },
+  base: { ref: 'main', repo: { full_name: 'owner/stead' } },
   mergeable_state: 'clean',
 });
 const runs = () =>
@@ -64,13 +69,13 @@ const runs = () =>
     status: 'completed',
     conclusion: 'success',
   }));
-const runPrepare = async (pull, files = []) => {
+const runPrepare = async (pull, files = [], runOverrides = {}) => {
   const outputs = {};
   let fileRequests = 0;
   const github = {
     rest: {
       pulls: {
-        get: async () => ({ data: pull }),
+        list: async () => ({ data: [pull] }),
         listFiles: () => {},
       },
     },
@@ -81,9 +86,21 @@ const runPrepare = async (pull, files = []) => {
   };
   await prepare(
     github,
-    context,
+    {
+      ...context,
+      payload: {
+        workflow_run: {
+          event: 'pull_request',
+          path: '.github/workflows/ci.yml',
+          head_repository: { full_name: 'owner/stead' },
+          head_sha: 'current',
+          head_branch: pull.head.ref,
+          ...runOverrides,
+        },
+      },
+    },
     { setOutput: (name, value) => (outputs[name] = value) },
-    { env: { LANE: 'auto', PULL_NUMBER: '42' } },
+    { env: { LANE: 'auto' } },
     () => {
       throw Error('Unexpected require');
     },
@@ -123,6 +140,25 @@ test('one preparation entrypoint resolves both trusted dependency lanes', async 
   assert.equal(untrusted.outputs.trusted, 'false');
   assert.equal(untrusted.outputs.lane, 'untrusted');
   assert.equal(untrusted.fileRequests, 0);
+});
+
+test('preparation ignores fork runs, stale SHAs, unrelated workflows and closed or retargeted PRs', async () => {
+  for (const [pull, run] of [
+    [pr(), { head_repository: { full_name: 'fork/stead' } }],
+    [pr(), { head_sha: 'previous' }],
+    [pr(), { path: '.github/workflows/other.yml' }],
+    [pr(), { event: 'push' }],
+    [
+      { ...pr(), head: { ...pr().head, repo: { full_name: 'fork/stead' } } },
+      {},
+    ],
+    [{ ...pr(), base: { ...pr().base, ref: 'release' } }, {}],
+    [{ ...pr(), state: 'closed' }, {}],
+  ]) {
+    const result = await runPrepare(pull, [], run);
+    assert.notEqual(result.outputs.trusted, 'true');
+    assert.equal(result.fileRequests, 0);
+  }
 });
 const runFinish = async (
   pull = pr(),

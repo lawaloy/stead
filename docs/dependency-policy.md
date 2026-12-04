@@ -14,6 +14,31 @@ execution, and malformed-report errors; it only converts successfully parsed
 dependency findings into a successful reporting step. Workflows must not use
 `continue-on-error` for audit commands.
 
+## Pull request automation
+
+The repository's **PR metadata automation** Actions policy allows
+`pull_request_target` for `.github/workflows/label.yml` and
+`.github/workflows/greetings.yml`. Greetings also handles newly opened issues.
+Both workflows use the API for metadata and run without a PR checkout.
+The companion **Restrict privileged PR events outside metadata workflows**
+policy covers every other workflow path and permits the other supported
+events. Keep the two path lists complementary when renaming a workflow.
+GitHub's public-repository default stopped blocking the old dependency
+workflow when the first custom policy was installed.
+
+Dependency Auto Prepare starts when GitHub requests the `ci` workflow for a
+same-repository dependency PR, and again when a `ci` attempt starts. GitHub does
+not emit `workflow_run` `requested` for re-runs, so `in_progress` covers them.
+A concurrency group per head repository and branch serializes the duplicate
+triggers from one attempt without cancelling a publication in progress. It
+verifies the open PR, author, branch and head commit, then normalizes the API or
+mobile lockfile with the default branch's tool settings. The publishing job can
+update only the inspected branch at that commit. The caller passes secrets with
+`secrets: inherit` and the reusable workflow reads `APP_PRIVATE_KEY` directly,
+so a missing App key does not fail the run at startup. Publication instead fails
+with an explicit error if `APP_ID` or `APP_PRIVATE_KEY` is empty. A newer push
+gets its own preparation run.
+
 ## November 2026 alert remediation
 
 API and mobile override vulnerable `glob` 9–14.0.5 releases to 14.0.7 for

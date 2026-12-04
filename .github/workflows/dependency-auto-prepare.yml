@@ -1,18 +1,32 @@
 name: Dependency Auto Prepare
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: [ci]
+    # `requested` covers a newly created CI run but is not emitted for
+    # re-runs. `in_progress` fires when an attempt starts, including re-runs.
+    types: [requested, in_progress]
+
+# The two activity types can both fire for one CI attempt, so serialize
+# preparation per PR head branch instead of running it twice concurrently.
+concurrency:
+  group: dependency-auto-prepare-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
-  issues: write
 
 jobs:
   prepare:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+       github.event.workflow_run.head_branch == 'chore/mobile-deps-maintenance' ||
+       github.event.workflow_run.head_branch == 'chore/api-deps-maintenance')
     uses: ./.github/workflows/pr-auto-prepare-reusable.yml
     with:
       lane: auto
-      pull_number: ${{ github.event.pull_request.number }}
     secrets: inherit

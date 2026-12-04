@@ -155,9 +155,34 @@ assert.match(
   'One dependency auto-prepare entrypoint must resolve both trusted lanes.',
 );
 assert.match(
+  prepareEntrypoint,
+  /workflow_run:\n\s+workflows: \[ci\][\s\S]*?\n\s+types: \[requested, in_progress\]/,
+  'Dependency preparation must run from the default branch when PR CI is requested or an attempt starts, including re-runs.',
+);
+assert.doesNotMatch(
+  readBlock(prepareReusable, '  prepare:\n', '  publish:\n'),
+  /contents: write|pull-requests: write|secrets\.|create-github-app-token/,
+  'Lockfile normalization must run without write credentials.',
+);
+assert.match(
+  prepareEntrypoint,
+  /concurrency:\n\s+group: dependency-auto-prepare-[\s\S]*?head_branch \}\}\n\s+cancel-in-progress: false/,
+  'Dependency preparation must serialize per PR head branch without cancelling an in-flight publication.',
+);
+assert.match(
+  prepareEntrypoint,
+  /secrets: inherit/,
+  'The preparation caller must inherit secrets so a missing App key cannot fail the run at startup.',
+);
+assert.doesNotMatch(
   prepareReusable,
-  /requestedLane === 'auto'[\s\S]*trustedDependabot[\s\S]*trustedMaintenance/,
-  'Dependency preparation must resolve trusted Dependabot and maintenance provenance.',
+  /secrets:\n\s+app_private_key|secrets\.app_private_key/,
+  'The reusable preparation workflow must read the inherited APP_PRIVATE_KEY secret directly.',
+);
+assert.match(
+  readBlock(prepareReusable, '  publish:\n', '  notify:\n'),
+  /Require App credentials before publishing[\s\S]*::error::Dependency lockfile publication needs the APP_ID[\s\S]*exit 1/,
+  'Publication must fail with an explicit error when the App ID or private key is empty.',
 );
 const workflowFilenames = await readdir('.github/workflows');
 for (const removedEntrypoint of [
