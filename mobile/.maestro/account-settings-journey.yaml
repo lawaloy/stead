@@ -95,7 +95,19 @@ env:
     when:
       platform: iOS
     commands:
-      - tapOn: Delete account
+      # keyboardDismissMode="on-drag" closes the iOS keyboard. Never tap a
+      # label to dismiss it here: such a tap can land on the QuickType bar and
+      # accept a suggestion, which turns DELETE into DELETEY.
+      - swipe:
+          start: 50%, 45%
+          end: 50%, 25%
+- scrollUntilVisible:
+    element:
+      id: account-delete-confirmation
+    direction: UP
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
 - assertVisible:
     id: account-delete-confirmation
     text: DELETE

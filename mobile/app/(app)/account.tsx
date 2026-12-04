@@ -314,6 +314,8 @@ export default function AccountScreen() {
           accessibilityLabel="Delete account confirmation"
           testID="account-delete-confirmation"
           autoCapitalize="characters"
+          autoCorrect={false}
+          spellCheck={false}
           value={deleteConfirmation}
           onChangeText={setDeleteConfirmation}
           style={styles.input}
