@@ -14,6 +14,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { AccountModule } from './account/account.module';
 import { ObservabilityModule } from './observability/observability.module';
+import { RetentionModule } from './retention/retention.module';
 
 @Module({
   controllers: [AppController],
@@ -42,6 +43,7 @@ import { ObservabilityModule } from './observability/observability.module';
     DashboardModule,
     AlertsModule,
     AccountModule,
+    RetentionModule,
   ],
 })
 export class AppModule {}

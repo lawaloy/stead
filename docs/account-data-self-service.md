@@ -37,6 +37,23 @@ a new account and does not restore the old account's data. A provider message
 already accepted for delivery cannot necessarily be recalled, but queued Stead
 jobs are removed before account data deletion.
 
+Confirmed deletion does not wait for a retention window. Records that have no
+customer-initiated deletion path are purged by a scheduled API job instead.
+About five minutes after startup and then hourly, the job removes:
+
+- sign-ups that never verified an OTP, never stored a profile name, consent,
+  goal, transaction, alert preference, or refresh session, and have had no
+  auth activity for `DATA_RETENTION_DAYS` (default `30`), together with their
+  OTP codes, auth events, and terminal notification jobs; and
+- authentication events never linked to an account, such as rate-limited
+  requests, once they are older than the same window.
+
+A transaction-scoped PostgreSQL advisory lock lets only one API instance purge
+at a time, and each account row is deleted only if it still holds no records
+after its children are removed, so a sign-up that resumes during a purge keeps
+its account. Logs report only the retention window and deleted-row counts.
+Verified customers and their history are never removed by this job.
+
 Production operators must configure backups to expire deleted customer data
 within 30 days. Backups may be used only for disaster recovery, and deletion
 requests must be re-applied after any restore. Redacted operational records
@@ -66,7 +83,9 @@ account requests.
 ## Verification Boundary
 
 Automated API tests cover defaults, validation, consent history, sanitized
-export, ownership, and database deletion. Mobile tests cover profile and
+export, ownership, and database deletion. PostgreSQL e2e tests cover the
+retention purge's 29- versus 31-day boundary, removal of every related record,
+untouched verified and active customers, idempotency, and concurrent runs. Mobile tests cover profile and
 consent changes, export sharing, the typed deletion gate, session clearing, and
 navigation to sign-in. Production backup expiry, support staffing, native share
 sheets, and platform email clients still require operational/native validation.
