@@ -20,6 +20,11 @@ The repository's **PR metadata automation** Actions policy allows
 `pull_request_target` for `.github/workflows/label.yml` and
 `.github/workflows/greetings.yml`. Greetings also handles newly opened issues.
 Both workflows use the API for metadata and run without a PR checkout.
+The companion **Restrict privileged PR events outside metadata workflows**
+policy covers every other workflow path and permits the other supported
+events. Keep the two path lists complementary when renaming a workflow.
+GitHub's public-repository default stopped blocking the old dependency
+workflow when the first custom policy was installed.
 
 Dependency Auto Prepare starts when GitHub requests the `ci` workflow for a
 same-repository dependency PR. It verifies the open PR, author, branch and head
