@@ -1,0 +1,115 @@
+appId: com.lawaloy.stead
+env:
+  TEST_PHONE_DISPLAY: '0803 000 0001'
+---
+# The native runner starts this flow in its own Maestro process right after
+# critical-native-journey.yaml, so each flow keeps a full time budget. The
+# journey leaves the account signed out with its goal saved. Never clear app
+# state here: signing back in must reach that same account.
+- launchApp:
+    clearState: false
+    clearKeychain: false
+- extendedWaitUntil:
+    visible: Stead Login
+    timeout: 240000
+- runFlow:
+    file: request-and-verify-otp.yaml
+    env:
+      TEST_PHONE_DISPLAY: ${TEST_PHONE_DISPLAY}
+- extendedWaitUntil:
+    visible: Native journey goal
+    timeout: 90000
+
+# Notification preferences: change both alert types and the delivery day.
+- tapOn:
+    id: nav-alerts
+- extendedWaitUntil:
+    visible: Weekly summary
+    timeout: 60000
+- tapOn: Weekly summary
+- tapOn: Risk and recovery alerts
+- tapOn: Fri
+- scrollUntilVisible:
+    element: Save preferences
+    timeout: 40000
+    visibilityPercentage: 100
+- tapOn: Save preferences
+- extendedWaitUntil:
+    visible: Preferences saved
+    timeout: 60000
+
+# Profile and optional consent. Status messages render below the delete card.
+- tapOn:
+    id: nav-account
+- extendedWaitUntil:
+    visible:
+      id: account-display-name
+    timeout: 60000
+- tapOn:
+    id: account-display-name
+- eraseText
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: Pilot
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Phone number
+- assertVisible:
+    id: account-display-name
+    text: Pilot
+- tapOn: Save profile
+- scrollUntilVisible:
+    element: Profile saved
+    timeout: 60000
+    visibilityPercentage: 100
+- scrollUntilVisible:
+    element: Product analytics
+    direction: UP
+    timeout: 40000
+    visibilityPercentage: 100
+- tapOn: Product analytics
+- tapOn: Product research
+- tapOn: Save consent choices
+- scrollUntilVisible:
+    element: Consent choices saved
+    timeout: 60000
+    visibilityPercentage: 100
+
+# Permanent deletion signs out on the device.
+- scrollUntilVisible:
+    element:
+      id: account-delete-confirmation
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- tapOn:
+    id: account-delete-confirmation
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: DELETE
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Delete account
+- assertVisible:
+    id: account-delete-confirmation
+    text: DELETE
+- tapOn: Delete account permanently
+- tapOn: Delete permanently
+- extendedWaitUntil:
+    visible: Stead Login
+    timeout: 60000
+
+# The server removed the account: the same phone now signs up from scratch.
+- runFlow:
+    file: request-and-verify-otp.yaml
+    env:
+      TEST_PHONE_DISPLAY: ${TEST_PHONE_DISPLAY}
+- extendedWaitUntil:
+    visible: 'No active goal found.*'
+    timeout: 60000

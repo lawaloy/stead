@@ -42,8 +42,12 @@ const TopNav = () => (
       <Link href="/(app)/transactions" testID="nav-activity">
         Activity
       </Link>
-      <Link href="/(app)/alerts">Alerts</Link>
-      <Link href="/(app)/account">Account</Link>
+      <Link href="/(app)/alerts" testID="nav-alerts">
+        Alerts
+      </Link>
+      <Link href="/(app)/account" testID="nav-account">
+        Account
+      </Link>
     </View>
   </SafeAreaView>
 );

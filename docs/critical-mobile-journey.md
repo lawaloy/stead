@@ -63,6 +63,18 @@ plus a transport debit. It must identify both duplicates and lower progress to
 7% after the transport debit is confirmed. The runner removes both synthetic
 files after each attempt.
 
+The runner then starts `mobile/.maestro/account-settings-journey.yaml` as a
+second Maestro process, so it has its own flow time budget. It signs the same
+phone back in and requires the journey goal, proving it reached the existing
+account. It turns on both notification types, picks Friday delivery, and
+requires the API-confirmed **Preferences saved** status. It sets a display name
+and both optional consents, requiring **Profile saved** and **Consent choices
+saved**. It then enters `DELETE`, confirms permanent deletion, and requires the
+login screen. Signing in with the same phone afterwards must show a brand-new
+account with no goal, which proves the server removed the old account. The
+data export share sheet is not driven because system share sheets differ by OS
+version; the API e2e suite covers the export contents.
+
 It uses visible development OTP, so it does **not** require a
 Twilio or Termii account. It requires a disposable API database schema and
 `SMS_PROVIDER=dev`, `DEV_EXPOSE_OTP=true`; never use a real customer account or
