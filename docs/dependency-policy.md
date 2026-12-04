@@ -14,6 +14,19 @@ execution, and malformed-report errors; it only converts successfully parsed
 dependency findings into a successful reporting step. Workflows must not use
 `continue-on-error` for audit commands.
 
+## Pull request automation
+
+The repository's **PR metadata automation** Actions policy allows
+`pull_request_target` for `.github/workflows/label.yml` and
+`.github/workflows/greetings.yml`. Greetings also handles newly opened issues.
+Both workflows use the API for metadata and run without a PR checkout.
+
+Dependency Auto Prepare starts when GitHub requests the `ci` workflow for a
+same-repository dependency PR. It verifies the open PR, author, branch and head
+commit, then normalizes the API or mobile lockfile with the default branch's
+tool settings. The publishing job can update only the inspected branch at that
+commit. A newer push gets its own preparation run.
+
 ## November 2026 alert remediation
 
 API and mobile override vulnerable `glob` 9–14.0.5 releases to 14.0.7 for

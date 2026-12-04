@@ -155,9 +155,14 @@ assert.match(
   'One dependency auto-prepare entrypoint must resolve both trusted lanes.',
 );
 assert.match(
-  prepareReusable,
-  /requestedLane === 'auto'[\s\S]*trustedDependabot[\s\S]*trustedMaintenance/,
-  'Dependency preparation must resolve trusted Dependabot and maintenance provenance.',
+  prepareEntrypoint,
+  /workflow_run:\n\s+workflows: \[ci\]\n\s+types: \[requested\]/,
+  'Dependency preparation must run from the default branch when PR CI is requested.',
+);
+assert.doesNotMatch(
+  readBlock(prepareReusable, '  prepare:\n', '  publish:\n'),
+  /contents: write|pull-requests: write|secrets\.|create-github-app-token/,
+  'Lockfile normalization must run without write credentials.',
 );
 const workflowFilenames = await readdir('.github/workflows');
 for (const removedEntrypoint of [

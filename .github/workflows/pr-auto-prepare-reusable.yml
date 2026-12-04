@@ -6,219 +6,225 @@ on:
       lane:
         required: true
         type: string
-      pull_number:
+    secrets:
+      app_private_key:
         required: true
-        type: number
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+permissions: {}
 
 jobs:
   prepare:
-    name: Dependency PR Preparation
+    name: Inspect and normalize dependency inputs
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pull-number: ${{ steps.pr.outputs.pull-number }}
+      head-sha: ${{ steps.pr.outputs.head-sha }}
+      head-ref: ${{ steps.pr.outputs.head-ref }}
+      lane: ${{ steps.pr.outputs.lane }}
+      blocked: ${{ steps.pr.outputs.blocked }}
+      workspaces: ${{ steps.pr.outputs.changed-workspaces }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - name: Generate GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ vars.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-
       - name: Inspect PR metadata
         id: pr
         uses: actions/github-script@v7
         env:
           LANE: ${{ inputs.lane }}
-          PULL_NUMBER: ${{ inputs.pull_number }}
         with:
-          github-token: ${{ steps.app-token.outputs.token }}
           script: |
-            const requestedLane = process.env.LANE;
-            const pull_number = Number(process.env.PULL_NUMBER);
             const { owner, repo } = context.repo;
-            const pr = (
-              await github.rest.pulls.get({
-                owner,
-                repo,
-                pull_number,
-              })
-            ).data;
-            const labels = pr.labels.map((label) => label.name);
+            const fullName = `${owner}/${repo}`;
+            const run = context.payload.workflow_run;
+            if (run?.event !== 'pull_request' || run.path !== '.github/workflows/ci.yml' ||
+                run.head_repository?.full_name !== fullName) return;
 
-            const isTrustedDependabot = () => {
-              const authorLogin = pr.user?.login || '';
-              const headRef = pr.head?.ref || '';
-              return (
-                ['dependabot[bot]', 'app/dependabot'].includes(authorLogin) &&
-                headRef.startsWith('dependabot/')
-              );
-            };
+            // GitHub can omit pull_requests on workflow_run. Resolve the live,
+            // same-repository branch and require the exact triggering commit.
+            const { data: candidates } = await github.rest.pulls.list({
+              owner, repo, head: `${owner}:${run.head_branch}`, base: 'main', state: 'open',
+            });
+            const pr = candidates.find(p => p.state === 'open' && p.base.ref === 'main' &&
+              p.base.repo.full_name === fullName && p.head.repo?.full_name === fullName &&
+              p.head.ref === run.head_branch && p.head.sha === run.head_sha);
+            if (!pr) return;
 
-            const isTrustedMaintenance = () => {
-              const authorLogin = pr.user?.login || '';
-              return (
-                pr.head.repo?.full_name === `${owner}/${repo}` &&
-                pr.base.ref === 'main' &&
-                ['chore/mobile-deps-maintenance', 'chore/api-deps-maintenance'].includes(pr.head.ref) &&
-                ['app/github-actions', 'github-actions[bot]', 'stead-deps[bot]', 'app/stead-deps'].includes(authorLogin) &&
-                labels.includes('dependencies')
-              );
-            };
+            const labels = pr.labels.map(label => label.name);
+            const trustedDependabot = ['dependabot[bot]', 'app/dependabot'].includes(pr.user.login) &&
+              pr.head.ref.startsWith('dependabot/');
+            const trustedMaintenance = ['chore/mobile-deps-maintenance', 'chore/api-deps-maintenance'].includes(pr.head.ref) &&
+              ['app/github-actions', 'github-actions[bot]', 'stead-deps[bot]', 'app/stead-deps'].includes(pr.user.login) &&
+              labels.includes('dependencies');
+            const lane = trustedDependabot ? 'dependabot' : trustedMaintenance ? 'maintenance' : 'untrusted';
+            const trusted = lane !== 'untrusted' && (process.env.LANE === 'auto' || process.env.LANE === lane);
+            core.setOutput('trusted', String(trusted));
+            core.setOutput('lane', lane);
+            if (!trusted) return;
 
-            const trustedDependabot = isTrustedDependabot();
-            const trustedMaintenance = isTrustedMaintenance();
-            const lane =
-              requestedLane === 'auto'
-                ? trustedDependabot
-                  ? 'dependabot'
-                  : trustedMaintenance
-                    ? 'maintenance'
-                    : undefined
-                : requestedLane;
-            const trusted =
-              lane === 'dependabot'
-                ? trustedDependabot
-                : lane === 'maintenance'
-                  ? trustedMaintenance
-                  : false;
-            const files = trusted
-              ? await github.paginate(github.rest.pulls.listFiles, {
-                  owner,
-                  repo,
-                  pull_number,
-                  per_page: 100,
-                })
-              : [];
-            const npmWorkspaces = ['api', 'mobile'];
-            const changedWorkspaces = npmWorkspaces.filter((workspace) =>
-              files.some((file) =>
-                file.filename === `${workspace}/package.json` ||
-                file.filename === `${workspace}/package-lock.json`,
-              ),
-            );
-
-            core.setOutput('trusted', trusted ? 'true' : 'false');
-            core.setOutput('lane', lane || 'untrusted');
-            core.setOutput('blocked', labels.includes('automerge-blocked') ? 'true' : 'false');
+            const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 });
+            const workspaces = ['api', 'mobile'].filter(dir => files.some(({filename}) =>
+              filename === `${dir}/package.json` || filename === `${dir}/package-lock.json`));
+            core.setOutput('blocked', String(labels.includes('automerge-blocked')));
+            core.setOutput('head-sha', pr.head.sha);
             core.setOutput('head-ref', pr.head.ref);
-            core.setOutput('head-repo', pr.head.repo?.full_name || `${owner}/${repo}`);
-            core.setOutput('changed-workspaces', JSON.stringify(changedWorkspaces));
+            core.setOutput('pull-number', pr.number);
+            core.setOutput('changed-workspaces', JSON.stringify(workspaces));
 
-      - name: Checkout PR branch
+      - name: Check out trusted tool configuration
         if: steps.pr.outputs.trusted == 'true' && steps.pr.outputs.changed-workspaces != '[]'
         uses: actions/checkout@v4
         with:
-          repository: ${{ steps.pr.outputs.head-repo }}
-          ref: ${{ steps.pr.outputs.head-ref }}
-          token: ${{ steps.app-token.outputs.token }}
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Load shared tool versions
         id: versions
         if: steps.pr.outputs.trusted == 'true' && steps.pr.outputs.changed-workspaces != '[]'
-        shell: bash
         run: |
-          set -eu
-          source "$GITHUB_WORKSPACE/.github/ci.env"
+          source .github/ci.env
           echo "node_version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
           echo "npm_version=$NPM_VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node
+      - name: Set up Node
         if: steps.pr.outputs.trusted == 'true' && steps.pr.outputs.changed-workspaces != '[]'
         uses: actions/setup-node@v4
         with:
           node-version: ${{ steps.versions.outputs.node_version }}
 
-      - name: Pin npm to CI version
+      - name: Fetch immutable PR inputs
         if: steps.pr.outputs.trusted == 'true' && steps.pr.outputs.changed-workspaces != '[]'
-        run: npm install --global "npm@${{ steps.versions.outputs.npm_version }}"
+        env:
+          HEAD_SHA: ${{ steps.pr.outputs.head-sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: git -c 'credential.helper=!gh auth git-credential' fetch --no-tags --depth=1 origin "$HEAD_SHA"
 
       - name: Normalize npm lockfiles
+        id: normalize
         if: steps.pr.outputs.trusted == 'true' && steps.pr.outputs.changed-workspaces != '[]'
         env:
-          CHANGED_WORKSPACES: ${{ steps.pr.outputs.changed-workspaces }}
-          LANE: ${{ steps.pr.outputs.lane }}
+          HEAD_SHA: ${{ steps.pr.outputs.head-sha }}
+          WORKSPACES: ${{ steps.pr.outputs.changed-workspaces }}
+          NPM_VERSION: ${{ steps.versions.outputs.npm_version }}
         run: |
-          node -e "const workspaces = JSON.parse(process.env.CHANGED_WORKSPACES); if (!Array.isArray(workspaces) || workspaces.length === 0) process.exit(0);"
-          for workspace in $(node -pe "JSON.parse(process.env.CHANGED_WORKSPACES).join(' ')"); do
-            (cd "$workspace" && npm install --package-lock-only --ignore-scripts)
-          done
-
-      - name: Commit normalized lockfiles
-        if: steps.pr.outputs.trusted == 'true' && steps.pr.outputs.changed-workspaces != '[]'
-        env:
-          CHANGED_WORKSPACES: ${{ steps.pr.outputs.changed-workspaces }}
-        run: |
-          git config user.name "stead-deps[bot]"
-          git config user.email "stead-deps[bot]@users.noreply.github.com"
-
-          changed=false
-          for workspace in $(node -pe "JSON.parse(process.env.CHANGED_WORKSPACES).join(' ')"); do
-            if ! git diff --quiet -- "$workspace/package-lock.json"; then
-              git add "$workspace/package-lock.json"
-              changed=true
+          npm install --global "npm@$NPM_VERSION"
+          for dir in $(jq -r '.[]' <<< "$WORKSPACES"); do
+            stage=$(mktemp -d)
+            cp "$dir/.npmrc" "$stage/.npmrc"
+            git show "$HEAD_SHA:$dir/package.json" > "$stage/package.json"
+            old=$(git ls-tree --format='%(objectname)' "$HEAD_SHA" -- "$dir/package-lock.json")
+            if [[ -n $old ]]; then
+              git cat-file blob "$old" > "$stage/package-lock.json"
+            fi
+            (cd "$stage" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund)
+            if [[ $(git hash-object "$stage/package-lock.json") != "$old" ]]; then
+              mkdir -p "$RUNNER_TEMP/normalized"
+              cp "$stage/package-lock.json" "$RUNNER_TEMP/normalized/$dir.json"
+              echo "changed=true" >> "$GITHUB_OUTPUT"
             fi
           done
 
-          if [ "$changed" = false ]; then
-            echo "No lockfile changes to commit."
-            exit 0
-          fi
+      - name: Transfer changed lockfiles
+        id: upload
+        if: steps.normalize.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: normalized-lockfiles-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/normalized/*.json
+          if-no-files-found: error
+          retention-days: 1
 
-          commit_message="chore: normalize npm lockfiles"
-          if [ "$LANE" = "dependabot" ]; then
-            commit_message="$commit_message [dependabot skip]"
-          fi
+  publish:
+    name: Publish normalized lockfiles
+    needs: prepare
+    if: needs.prepare.outputs.artifact-id != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/normalized
 
-          git commit \
-            --author="lawaloy <40930161+lawaloy@users.noreply.github.com>" \
-            -m "$commit_message"
-          git push
-
-      - name: Prepare PR for automation
-        if: steps.pr.outputs.trusted == 'true'
+      - name: Check the PR is still current
+        id: current
         uses: actions/github-script@v7
         env:
-          PULL_NUMBER: ${{ inputs.pull_number }}
+          PULL_NUMBER: ${{ needs.prepare.outputs.pull-number }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head-sha }}
+          HEAD_REF: ${{ needs.prepare.outputs.head-ref }}
         with:
-          github-token: ${{ steps.app-token.outputs.token }}
           script: |
-            const pull_number = Number(process.env.PULL_NUMBER);
             const { owner, repo } = context.repo;
-            const pr = (
-              await github.rest.pulls.get({
-                owner,
-                repo,
-                pull_number,
-              })
-            ).data;
-            const labels = pr.labels.map((label) => label.name);
-            const blocked = labels.includes('automerge-blocked');
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: Number(process.env.PULL_NUMBER) });
+            return pr.state === 'open' && pr.base.ref === 'main' && pr.head.repo?.full_name === `${owner}/${repo}` &&
+              pr.head.ref === process.env.HEAD_REF && pr.head.sha === process.env.HEAD_SHA;
 
-            if (blocked) {
-              const body = 'Auto-merge skipped because the `automerge-blocked` label is present.';
-              const comments = await github.paginate(github.rest.issues.listComments, {
-                owner,
-                repo,
-                issue_number: pull_number,
-                per_page: 100,
-              });
+      - name: Generate contents-write token for this repository
+        if: steps.current.outputs.result == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.app_private_key }}
+          permission-contents: write
 
-              if (comments.some((comment) => comment.body === body)) {
-                core.info('Skipping blocked comment because the same comment already exists.');
-                return;
-              }
+      - name: Commit changed lockfiles against the inspected SHA
+        if: steps.current.outputs.result == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          HEAD_REF: ${{ needs.prepare.outputs.head-ref }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head-sha }}
+          WORKSPACES: ${{ needs.prepare.outputs.workspaces }}
+          LANE: ${{ needs.prepare.outputs.lane }}
+        run: |
+          git init --bare "$RUNNER_TEMP/publish.git"
+          cd "$RUNNER_TEMP/publish.git"
+          git config credential.helper '!gh auth git-credential'
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          # Build the new tree without checking out or executing PR contents.
+          git read-tree "$HEAD_SHA"
+          for dir in $(jq -r '.[]' <<< "$WORKSPACES"); do
+            case "$dir" in api|mobile) ;; *) exit 1 ;; esac
+            file="$RUNNER_TEMP/normalized/$dir.json"
+            if [[ -f "$file" && ! -L "$file" ]]; then
+              jq -e 'type == "object" and (.lockfileVersion | type == "number")' "$file" > /dev/null
+              blob=$(git hash-object -w --stdin < "$file")
+              git update-index --add --cacheinfo "100644,$blob,$dir/package-lock.json"
+            fi
+          done
+          if git diff --cached --quiet "$HEAD_SHA"; then exit 0; fi
+          git config user.name "stead-deps[bot]"
+          git config user.email "stead-deps[bot]@users.noreply.github.com"
+          message="chore: normalize npm lockfiles"
+          if [[ $LANE == dependabot ]]; then message+=" [dependabot skip]"; fi
+          tree=$(git write-tree)
+          commit=$(GIT_AUTHOR_NAME=lawaloy GIT_AUTHOR_EMAIL=40930161+lawaloy@users.noreply.github.com git commit-tree "$tree" -p "$HEAD_SHA" -m "$message")
+          ref="refs/heads/$HEAD_REF"
+          git push "--force-with-lease=$ref:$HEAD_SHA" origin "$commit:$ref"
 
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: pull_number,
-                body,
-              });
-              return;
-            }
-
-            core.info('Skipping bot approval review; auto-merge is driven by successful checks.');
+  notify:
+    name: Acknowledge blocked dependency PR
+    needs: prepare
+    if: needs.prepare.outputs.blocked == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment if auto-merge is still blocked
+        uses: actions/github-script@v7
+        env:
+          PULL_NUMBER: ${{ needs.prepare.outputs.pull-number }}
+        with:
+          script: |
+            const args = { ...context.repo, issue_number: Number(process.env.PULL_NUMBER) };
+            const issue = (await github.rest.issues.get(args)).data;
+            if (issue.state !== 'open' || !issue.labels.some(label => label.name === 'automerge-blocked')) return;
+            const body = 'Auto-merge skipped because the `automerge-blocked` label is present.';
+            const comments = await github.paginate(github.rest.issues.listComments, { ...args, per_page: 100 });
+            if (!comments.some(comment => comment.body === body)) await github.rest.issues.createComment({ ...args, body });

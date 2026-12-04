@@ -1,18 +1,25 @@
 name: Dependency Auto Prepare
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: [ci]
+    types: [requested]
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
-  issues: write
 
 jobs:
   prepare:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+       github.event.workflow_run.head_branch == 'chore/mobile-deps-maintenance' ||
+       github.event.workflow_run.head_branch == 'chore/api-deps-maintenance')
     uses: ./.github/workflows/pr-auto-prepare-reusable.yml
     with:
       lane: auto
-      pull_number: ${{ github.event.pull_request.number }}
-    secrets: inherit
+    secrets:
+      app_private_key: ${{ secrets.APP_PRIVATE_KEY }}
