@@ -55,6 +55,8 @@ maintaining multiple copies.
   overrides, temporary exceptions, expiry, and removal conditions.
 - [Branch Protection Checklist](branch-protection-checklist.md): observed
   repository rules, required checks, and governance follow-up.
+- [Production Alerts and Runbooks](production-alerts.md): health and readiness
+  signals, alert thresholds, responders, escalation, and runbooks.
 - [Observability and Sensitive-Data Logging](observability.md): structured API
   logs, correlation, mobile error reporting, redaction, and production setup.
 

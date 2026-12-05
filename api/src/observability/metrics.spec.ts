@@ -23,6 +23,42 @@ describe('ObservabilityMetrics', () => {
     } as unknown as Meter;
   });
 
+  it('tracks background task heartbeats and ignores skipped runs', () => {
+    let clock = 1_000;
+    const metrics = new ObservabilityMetrics(meter, () => clock);
+    expect(metrics.startedAt).toBe(1_000);
+    expect(metrics.heartbeat('data.retention')).toEqual({
+      lastSuccessAt: null,
+      lastFailureAt: null,
+      consecutiveFailures: 0,
+    });
+
+    metrics.recordRetentionRun({ outcome: 'error', durationMs: 5 });
+    clock = 2_000;
+    metrics.recordRetentionRun({ outcome: 'error', durationMs: 5 });
+    metrics.recordRetentionRun({ outcome: 'skipped', durationMs: 0 });
+    expect(metrics.heartbeat('data.retention')).toEqual({
+      lastSuccessAt: null,
+      lastFailureAt: 2_000,
+      consecutiveFailures: 2,
+    });
+
+    clock = 3_000;
+    metrics.recordRetentionRun({ outcome: 'success', durationMs: 5 });
+    metrics.recordSchedulerRun({ outcome: 'success', durationMs: 5 });
+    metrics.recordNotificationPoll({ outcome: 'processed', durationMs: 5 });
+    expect(metrics.heartbeat('data.retention')).toEqual({
+      lastSuccessAt: 3_000,
+      lastFailureAt: 2_000,
+      consecutiveFailures: 0,
+    });
+    expect(metrics.heartbeat('alerts.scheduler').lastSuccessAt).toBe(3_000);
+    expect(metrics.heartbeat('notifications.poll').lastSuccessAt).toBe(3_000);
+    expect(counters.get('stead.retention.purge.count')).toHaveBeenCalledTimes(
+      4,
+    );
+  });
+
   it('records counts and second-based durations with bounded attributes', () => {
     const metrics = new ObservabilityMetrics(meter);
 

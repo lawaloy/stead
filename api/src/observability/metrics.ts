@@ -7,6 +7,15 @@ type DurationMetric = {
   duration: Histogram;
 };
 
+export type BackgroundTask =
+  'alerts.scheduler' | 'notifications.poll' | 'data.retention';
+
+export type Heartbeat = {
+  lastSuccessAt: number | null;
+  lastFailureAt: number | null;
+  consecutiveFailures: number;
+};
+
 const seconds = (durationMs: number) =>
   Number.isFinite(durationMs) && durationMs > 0 ? durationMs / 1_000 : 0;
 
@@ -16,8 +25,16 @@ export class ObservabilityMetrics {
   private readonly notificationJobs: DurationMetric;
   private readonly schedulerRuns: DurationMetric;
   private readonly providerRequests: DurationMetric;
+  private readonly retentionRuns: DurationMetric;
+  /** Process start, used as the baseline before a task first succeeds. */
+  readonly startedAt: number;
+  private readonly beats = new Map<BackgroundTask, Heartbeat>();
 
-  constructor(meter: Meter) {
+  constructor(
+    meter: Meter,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.startedAt = now();
     this.httpRequests = this.createDurationMetric(
       meter,
       'stead.http.server.request',
@@ -43,6 +60,22 @@ export class ObservabilityMetrics {
       'stead.sms.provider.request',
       'SMS provider delivery attempts',
     );
+    this.retentionRuns = this.createDurationMetric(
+      meter,
+      'stead.retention.purge',
+      'Data retention purge runs',
+    );
+  }
+
+  /** Latest in-process outcome of each background task, for readiness. */
+  heartbeat(task: BackgroundTask): Heartbeat {
+    return (
+      this.beats.get(task) ?? {
+        lastSuccessAt: null,
+        lastFailureAt: null,
+        consecutiveFailures: 0,
+      }
+    );
   }
 
   recordHttpRequest(input: {
@@ -66,6 +99,8 @@ export class ObservabilityMetrics {
     this.record(this.notificationPolls, input.durationMs, {
       'stead.outcome': input.outcome,
     });
+    if (input.outcome !== 'skipped')
+      this.beat('notifications.poll', input.outcome !== 'error');
   }
 
   recordNotificationJob(input: {
@@ -88,6 +123,19 @@ export class ObservabilityMetrics {
     this.record(this.schedulerRuns, input.durationMs, {
       'stead.outcome': input.outcome,
     });
+    if (input.outcome !== 'skipped')
+      this.beat('alerts.scheduler', input.outcome === 'success');
+  }
+
+  recordRetentionRun(input: {
+    outcome: 'success' | 'error' | 'skipped';
+    durationMs: number;
+  }) {
+    this.record(this.retentionRuns, input.durationMs, {
+      'stead.outcome': input.outcome,
+    });
+    if (input.outcome !== 'skipped')
+      this.beat('data.retention', input.outcome === 'success');
   }
 
   recordProviderRequest(input: {
@@ -118,6 +166,21 @@ export class ObservabilityMetrics {
         unit: 's',
       }),
     };
+  }
+
+  private beat(task: BackgroundTask, succeeded: boolean) {
+    const previous = this.heartbeat(task);
+    const at = this.now();
+    this.beats.set(
+      task,
+      succeeded
+        ? { ...previous, lastSuccessAt: at, consecutiveFailures: 0 }
+        : {
+            ...previous,
+            lastFailureAt: at,
+            consecutiveFailures: previous.consecutiveFailures + 1,
+          },
+    );
   }
 
   private record(

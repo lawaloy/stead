@@ -131,11 +131,12 @@ release documents should link here instead of copying it.
 - Configure protected Sentry organization, project, and source-map credentials;
   set `SENTRY_RELEASE` for the API; and verify a controlled failure in Android
   and iOS release builds resolves to the original source.
-- Create dashboards and actionable alerts for API availability, error rate and
-  latency; notification queue depth, oldest-job age, retries and terminal
-  failures; scheduler health; SMS-provider failures; and database health.
-- Document alert thresholds, responders, escalation routes, and runbooks, then
-  complete an incident-response drill that proves the alert reaches its owner.
+- Implement the alerts in [Production Alerts and Runbooks](production-alerts.md)
+  in the chosen monitoring tools. The API exposes every signal (`/health`,
+  `/health/ready`, request logs, and OpenTelemetry instruments) and the document
+  defines thresholds, escalation, and runbooks. Fill in its responder
+  placeholders, then complete the incident-response drill that proves each
+  alert reaches its owner.
 
 ### Follow-up instrumentation
 
