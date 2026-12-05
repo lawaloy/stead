@@ -120,6 +120,17 @@ never answers fails that attempt, and the notification queue retries it with
 backoff instead of blocking the serial worker. Mocked HTTPS tests cover
 success, provider errors, and timeouts for both providers.
 
+`api/src/sms/sms-provider.contract.spec.ts` runs both adapters over a real
+socket against a local stub that speaks each provider's documented format:
+Twilio's form-encoded Messages request with Basic auth and its
+`{ code, message, more_info, status }` errors, and Termii's JSON
+`/api/sms/send` body with `api_key` and its `message_id` response. It covers
+success, provider errors, gateway error pages, a dropped connection, a provider
+that never answers or stalls mid-response (`SMS_PROVIDER_TIMEOUT`), and a
+malformed success body. A malformed 2xx body resolves unparsed rather than
+failing, because the provider accepted the message and a retry could send a
+duplicate OTP; the provider message ID is then unknown.
+
 ## Deferred: Real-provider Validation
 
 Real-provider validation remains blocked until a paid or verified sender setup

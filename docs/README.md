@@ -55,6 +55,12 @@ maintaining multiple copies.
   overrides, temporary exceptions, expiry, and removal conditions.
 - [Branch Protection Checklist](branch-protection-checklist.md): observed
   repository rules, required checks, and governance follow-up.
+- [Production Alerts and Runbooks](production-alerts.md): health and readiness
+  signals, alert thresholds, responders, escalation, and runbooks.
+- [Postgres Backup and Restore](backup-restore.md): backup policy and 30-day
+  expiry, restore procedure, and the restore drill.
+- [Load and Soak Testing](load-testing.md): the manual load script, how to
+  run it, and the recorded baseline.
 - [Observability and Sensitive-Data Logging](observability.md): structured API
   logs, correlation, mobile error reporting, redaction, and production setup.
 

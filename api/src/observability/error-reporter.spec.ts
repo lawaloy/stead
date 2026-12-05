@@ -13,6 +13,30 @@ describe('ErrorReporter', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('labels background failures with a fixed message and bounded job context', () => {
+    const reporter = new ErrorReporter({ SENTRY_DSN: dsn }, jest.fn());
+    const event = reporter.buildEvent(
+      new RangeError('phone=+2348012345678 failed'),
+      {
+        operation: 'notifications.job',
+        background: true,
+        jobType: 'otp.requested',
+        terminal: true,
+      },
+    );
+
+    expect(event.tags).toEqual({ operation: 'notifications.job' });
+    expect(event.extra).toMatchObject({
+      jobType: 'otp.requested',
+      terminal: true,
+    });
+    expect(event.exception.values[0]).toMatchObject({
+      type: 'RangeError',
+      value: 'Background task failed',
+    });
+    expect(JSON.stringify(event)).not.toContain('+234');
+  });
+
   it('derives the envelope endpoint and public-key auth from the DSN', () => {
     expect(parseSentryDsn(dsn)).toEqual({
       url: 'https://o1.ingest.example.invalid/api/42/envelope/',

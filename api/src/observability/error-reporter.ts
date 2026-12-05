@@ -7,9 +7,14 @@ const STACK_FRAME = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
 
 export type ErrorReportContext = {
   operation: string;
+  /** Scheduler, poll, and job failures outside an HTTP request. */
+  background?: true;
   requestId?: string;
   route?: string;
   statusCode?: number;
+  /** Bounded notification job type, never a job or user identifier. */
+  jobType?: string;
+  terminal?: boolean;
 };
 
 type SentryTarget = { url: string; auth: string; dsn: string };
@@ -94,12 +99,16 @@ export class ErrorReporter {
         requestId: context.requestId,
         route: context.route,
         statusCode: context.statusCode,
+        jobType: context.jobType,
+        terminal: context.terminal,
       },
       exception: {
         values: [
           {
             type: IDENTIFIER.test(name) ? name : 'Error',
-            value: 'Unhandled API error',
+            value: context.background
+              ? 'Background task failed'
+              : 'Unhandled API error',
             stacktrace: stackFrames(error),
           },
         ],

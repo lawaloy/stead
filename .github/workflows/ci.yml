@@ -170,7 +170,7 @@ jobs:
       - name: Unit tests
         env:
           NODE_OPTIONS: --max-old-space-size=5120
-        run: npm run test -- --ci --runInBand
+        run: npm run test -- --ci --runInBand --coverage
 
       - name: Install shared runner dependencies
         working-directory: .
@@ -308,4 +308,4 @@ jobs:
         run: npm run typecheck
 
       - name: Unit tests
-        run: npm test -- --runInBand
+        run: npm test -- --runInBand --coverage

@@ -60,6 +60,7 @@ describe('NotificationConsumerService overlapping poll ticks', () => {
         recordNotificationPoll: jest.fn(),
         recordNotificationJob: jest.fn(),
       } as never,
+      { capture: jest.fn() } as never,
     );
   });
 

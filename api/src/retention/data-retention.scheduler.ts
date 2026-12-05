@@ -1,9 +1,19 @@
 import {
+  Inject,
   Injectable,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { performance } from 'node:perf_hooks';
+import {
+  ERROR_REPORTER,
+  type ErrorReporter,
+} from '../observability/error-reporter';
+import {
+  OBSERVABILITY_METRICS,
+  type ObservabilityMetrics,
+} from '../observability/metrics';
 import {
   createOperationId,
   runWithOperation,
@@ -22,7 +32,13 @@ export class DataRetentionScheduler implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
 
-  constructor(private readonly retention: DataRetentionService) {}
+  constructor(
+    private readonly retention: DataRetentionService,
+    @Inject(OBSERVABILITY_METRICS)
+    private readonly metrics: ObservabilityMetrics,
+    @Inject(ERROR_REPORTER)
+    private readonly errors: ErrorReporter,
+  ) {}
 
   onModuleInit() {
     this.timer = setTimeout(() => {
@@ -50,7 +66,15 @@ export class DataRetentionScheduler implements OnModuleInit, OnModuleDestroy {
       createOperationId(operationName),
       operationName,
       async () => {
-        if (this.running) return;
+        if (this.running) {
+          this.metrics.recordRetentionRun({
+            outcome: 'skipped',
+            durationMs: 0,
+          });
+          return;
+        }
+        const started = performance.now();
+        let outcome: 'success' | 'error' = 'error';
         this.running = true;
         try {
           // Drain full batches so a backlog clears within one tick.
@@ -67,11 +91,20 @@ export class DataRetentionScheduler implements OnModuleInit, OnModuleDestroy {
               break;
             }
           }
+          outcome = 'success';
         } catch (error: unknown) {
           this.logger.error('Data retention purge failed', {
             errorName: error instanceof Error ? error.name : 'UnknownError',
           });
+          void this.errors.capture(error, {
+            operation: operationName,
+            background: true,
+          });
         } finally {
+          this.metrics.recordRetentionRun({
+            outcome,
+            durationMs: performance.now() - started,
+          });
           this.running = false;
         }
       },

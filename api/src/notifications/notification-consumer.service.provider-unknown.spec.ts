@@ -65,6 +65,7 @@ describe('NotificationConsumerService unknown provider fallback', () => {
       queue as never,
       sms as never,
       metrics as never,
+      { capture: jest.fn() } as never,
     );
   });
 

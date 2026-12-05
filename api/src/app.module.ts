@@ -15,6 +15,7 @@ import { AlertsModule } from './alerts/alerts.module';
 import { AccountModule } from './account/account.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { RetentionModule } from './retention/retention.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   controllers: [AppController],
@@ -44,6 +45,7 @@ import { RetentionModule } from './retention/retention.module';
     AlertsModule,
     AccountModule,
     RetentionModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

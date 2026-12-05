@@ -19,6 +19,7 @@ lerna-debug.log*
 # Tests
 /coverage
 api/coverage
+mobile/coverage
 /.nyc_output
 api/.nyc_output
 
