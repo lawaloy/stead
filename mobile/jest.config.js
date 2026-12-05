@@ -14,4 +14,15 @@ module.exports = {
       '<rootDir>/src/__tests__/sentry-react-native-mock.ts',
   },
   clearMocks: true,
+  collectCoverageFrom: [
+    '{app,src}/**/*.{ts,tsx}',
+    '!**/__tests__/**',
+    '!**/*.d.ts',
+  ],
+  coverageDirectory: '../coverage/mobile',
+  coverageReporters: ['text-summary'],
+  // Measured 2026-12-05: 97.22 / 93.89 / 95.1 / 98.33. Raise as coverage grows.
+  coverageThreshold: {
+    global: { statements: 96, branches: 92, functions: 94, lines: 97 },
+  },
 };
