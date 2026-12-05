@@ -36,6 +36,7 @@ describe('DataRetentionScheduler', () => {
     scheduler = new DataRetentionScheduler(
       retention as unknown as DataRetentionService,
       { recordRetentionRun: jest.fn() } as never,
+      { capture: jest.fn() } as never,
     );
   });
 

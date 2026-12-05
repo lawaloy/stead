@@ -22,7 +22,7 @@ chosen yet.
 | Queue depth                   | `/health/ready` → `notificationQueue.pending`, `retrying`                                                                     | Counts only                                                                           |
 | Oldest due job age            | `/health/ready` → `notificationQueue.oldestDueAgeSeconds`                                                                     | Jobs scheduled for a later retry are not counted as late                              |
 | Stuck jobs                    | `/health/ready` → `notificationQueue.staleProcessing`                                                                         | Jobs locked longer than the 5-minute lease                                            |
-| Retries and terminal failures | `/health/ready` → `attemptFailuresLast24Hours`, `deadLettersLast24Hours`; log `Notification job failed` with `terminal: true` | Counts only                                                                           |
+| Retries and terminal failures | `/health/ready` → `attemptFailuresLast24Hours`, `deadLettersLast24Hours`; log `Notification job failed` with `terminal: true` | Dead-lettered jobs are also reported to Sentry when `SENTRY_DSN` is set               |
 | Scheduler health              | `/health/ready` → `backgroundTasks.<task>.status`, `secondsSinceSuccess`, `consecutiveFailures`                               | Tasks: `notifications.poll`, `alerts.scheduler`, `data.retention`                     |
 | SMS provider failures         | Metric `stead.sms.provider.request.count{stead.outcome="error"}`; log `Notification job failed` with `errorName`              | Retries are logged; only terminal failures page                                       |
 | Error rate                    | Log `HTTP request completed` with `statusCode`; metric `stead.http.server.request.count{stead.outcome="error"}`               | 5xx responses only                                                                    |
@@ -135,7 +135,8 @@ phone numbers, OTPs, tokens, or notification payloads into incident notes.
 
 1. Search logs for the task's failure line: `Notification poll failed`,
    `Readiness alert evaluation failed`, or `Data retention purge failed`, with
-   `errorName`.
+   `errorName`. Sentry receives the same failures, with stack frames, when
+   `SENTRY_DSN` is set.
 2. A database outage stalls every task; fix that first.
 3. If one task keeps failing on its own, restart the instance to recover and
    file a defect with the error class and time window.

@@ -22,6 +22,7 @@ describe('NotificationConsumerService startup redaction failure', () => {
         recordNotificationPoll: jest.fn(),
         recordNotificationJob: jest.fn(),
       } as never,
+      { capture: jest.fn() } as never,
     );
     const setIntervalSpy = jest
       .spyOn(global, 'setInterval')

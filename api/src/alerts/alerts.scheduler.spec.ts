@@ -26,6 +26,7 @@ describe('AlertsScheduler', () => {
       prisma as unknown as PrismaService,
       alerts as unknown as AlertsService,
       metrics as never,
+      { capture: jest.fn() } as never,
     );
   });
 

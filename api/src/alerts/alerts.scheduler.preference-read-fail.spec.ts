@@ -14,6 +14,7 @@ describe('AlertsScheduler preference discovery failure', () => {
       prisma as unknown as PrismaService,
       alerts as unknown as AlertsService,
       { recordSchedulerRun: jest.fn() } as never,
+      { capture: jest.fn() } as never,
     );
   });
 

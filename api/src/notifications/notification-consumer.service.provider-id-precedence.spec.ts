@@ -60,6 +60,7 @@ describe('NotificationConsumerService provider id precedence', () => {
         recordNotificationPoll: jest.fn(),
         recordNotificationJob: jest.fn(),
       } as never,
+      { capture: jest.fn() } as never,
     );
   });
 

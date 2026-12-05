@@ -76,8 +76,13 @@ SENTRY_ENVIRONMENT=production
 SENTRY_RELEASE=stead-api@<version-or-commit>
 ```
 
-Background-job failures are still reported only through structured logs and
-queue metrics.
+The same reporter covers background work. A failed readiness-alert evaluation,
+notification queue poll, or data-retention purge is reported with its
+operation name and the fixed message "Background task failed". A notification
+job is reported only when it is dead-lettered after its final attempt, with the
+bounded job type (for example `otp.requested`) and `terminal: true`. Retries are
+expected and stay in logs and metrics. Background events never include job,
+user, or correlation IDs, phone numbers, OTPs, or message bodies.
 
 ## Mobile Error Reporting
 
@@ -142,8 +147,6 @@ release documents should link here instead of copying it.
 
 - Add backend spans or an APM integration when the deployment platform is
   selected; the current request ID is correlation, not distributed tracing.
-- Decide whether background-job failures, which are logged but not sent to
-  Sentry, should also be reported.
 
 Structured-field redaction does not make arbitrary interpolated strings safe.
 The logging policy and lint rule remain mandatory even after the production

@@ -60,6 +60,7 @@ describe('NotificationConsumerService persist-after-send failure', () => {
         recordNotificationPoll: jest.fn(),
         recordNotificationJob: jest.fn(),
       } as never,
+      { capture: jest.fn() } as never,
     );
   });
 

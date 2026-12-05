@@ -41,6 +41,7 @@ describe('NotificationConsumerService OTP jobs with readiness payloads', () => {
         recordNotificationPoll: jest.fn(),
         recordNotificationJob: jest.fn(),
       } as never,
+      { capture: jest.fn() } as never,
     );
   });
 

@@ -10,6 +10,10 @@ import { SmsService } from '../sms/sms.service';
 import { NotificationQueueService } from './notification-queue.service';
 import { NotificationJob } from './notification.types';
 import {
+  ERROR_REPORTER,
+  type ErrorReporter,
+} from '../observability/error-reporter';
+import {
   OBSERVABILITY_METRICS,
   type ObservabilityMetrics,
 } from '../observability/metrics';
@@ -32,6 +36,8 @@ export class NotificationConsumerService
     private readonly sms: SmsService,
     @Inject(OBSERVABILITY_METRICS)
     private readonly metrics: ObservabilityMetrics,
+    @Inject(ERROR_REPORTER)
+    private readonly errors: ErrorReporter,
   ) {}
 
   async onModuleInit() {
@@ -77,6 +83,10 @@ export class NotificationConsumerService
         this.logger.error('Notification poll failed', {
           errorName: error instanceof Error ? error.name : 'UnknownError',
         });
+        void this.errors.capture(error, {
+          operation: operationName,
+          background: true,
+        });
       } finally {
         this.metrics.recordNotificationPoll({
           outcome,
@@ -114,14 +124,23 @@ export class NotificationConsumerService
       });
     } catch (error: unknown) {
       await this.queue.markFailed(job, error);
-      outcome = job.attempts + 1 >= job.maxAttempts ? 'dead_letter' : 'retry';
+      const terminal = job.attempts + 1 >= job.maxAttempts;
+      outcome = terminal ? 'dead_letter' : 'retry';
       this.logger.warn('Notification job failed', {
         jobId: job.id,
         type: job.type,
         attempt: job.attempts + 1,
-        terminal: job.attempts + 1 >= job.maxAttempts,
+        terminal,
         errorName: error instanceof Error ? error.name : 'UnknownError',
       });
+      // Retries are expected; only a dead-lettered job needs attention.
+      if (terminal)
+        void this.errors.capture(error, {
+          operation: 'notifications.job',
+          background: true,
+          jobType: job.type,
+          terminal: true,
+        });
     } finally {
       this.metrics.recordNotificationJob({
         type: job.type,
