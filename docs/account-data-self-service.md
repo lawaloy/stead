@@ -56,7 +56,8 @@ Verified customers and their history are never removed by this job.
 
 Production operators must configure backups to expire deleted customer data
 within 30 days. Backups may be used only for disaster recovery, and deletion
-requests must be re-applied after any restore. Redacted operational records
+requests must be re-applied after any restore; the procedure and restore
+drill are in [Postgres Backup and Restore](backup-restore.md). Redacted operational records
 that contain no user ID, phone number, message content, or other customer
 identifier may remain for aggregate reliability reporting.
 

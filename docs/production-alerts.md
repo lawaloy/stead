@@ -93,8 +93,9 @@ phone numbers, OTPs, tokens, or notification payloads into incident notes.
 1. Check the database host status page and connection limits. A full
    connection pool or exhausted disk is the usual cause.
 2. Verify `DATABASE_URL` has not changed and that the network path is open.
-3. If the database must be restored, do not restore over the live database
-   without the engineering lead.
+3. If the database must be restored, follow
+   [Postgres Backup and Restore](backup-restore.md#restore). Do not restore
+   over the live database without the engineering lead.
 4. After recovery, check `notificationQueue` for a backlog; the consumer
    drains it automatically.
 
