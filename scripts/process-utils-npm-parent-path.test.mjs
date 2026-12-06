@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { runCommand, spawnOwned } from './process-utils.mjs';
+import { writeCommandStub } from './test-fixtures/command-stub.mjs';
 
 test('spawnOwned falls back to the npm prefix when node_modules/.bin is missing', async () => {
   const prefix = mkdtempSync(join(tmpdir(), 'stead npm parent '));
@@ -17,8 +12,7 @@ test('spawnOwned falls back to the npm prefix when node_modules/.bin is missing'
     mkdirSync(join(prefix, 'node_modules', 'npm', 'bin'), { recursive: true });
     const cli = join(prefix, 'node_modules', 'npm', 'bin', 'npm-cli.js');
     writeFileSync(cli, 'console.log("unused")\n');
-    writeFileSync(join(prefix, 'npm'), '#!/bin/sh\nexit 0\n');
-    chmodSync(join(prefix, 'npm'), 0o755);
+    writeCommandStub(prefix, 'npm', 'npm.cmd');
 
     const inherited = {
       STEAD_NPM_CLI: cli,

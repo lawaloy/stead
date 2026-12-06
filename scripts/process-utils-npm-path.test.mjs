@@ -1,24 +1,17 @@
 import assert from 'node:assert/strict';
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { runCommand, spawnOwned } from './process-utils.mjs';
+import { writeCommandStub } from './test-fixtures/command-stub.mjs';
 
 const withPinnedNpm = (operation) => {
   const prefix = mkdtempSync(join(tmpdir(), 'stead npm path '));
   const modules = join(prefix, 'node_modules');
   const bin = join(modules, '.bin');
-  mkdirSync(bin, { recursive: true });
   mkdirSync(join(modules, 'npm', 'bin'), { recursive: true });
-  writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexit 0\n');
-  chmodSync(join(bin, 'npm'), 0o755);
+  writeCommandStub(bin, 'npm', 'npm.cmd');
   const cli = join(modules, 'npm', 'bin', 'npm-cli.js');
   writeFileSync(cli, 'console.log("unused")\n');
   return operation({ prefix, bin, cli }).finally(() =>

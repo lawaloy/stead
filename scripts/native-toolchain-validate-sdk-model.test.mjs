@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { sdkLock, packageMetadata } from './android-sdk.mjs';
 import { checkNativeToolchain } from './native-toolchain.mjs';
 import { TOOLCHAIN } from './toolchain.mjs';
@@ -35,6 +35,13 @@ const androidPreflight = (sdk, execute) =>
 
 test('Android source-build preflight runs sdkmanager against a locked receipt before Gradle packages', async () => {
   const sdk = mkdtempSync(join(tmpdir(), 'stead-android-sdkmodel-'));
+  const manager = join(
+    sdk,
+    'cmdline-tools',
+    TOOLCHAIN.ANDROID_CMDLINE_TOOLS_VERSION,
+    'bin',
+    process.platform === 'win32' ? 'sdkmanager.bat' : 'sdkmanager',
+  );
   writeReceiptTree(sdk);
   const commands = [];
   try {
@@ -44,10 +51,7 @@ test('Android source-build preflight runs sdkmanager against a locked receipt be
         if (command === 'npm') return TOOLCHAIN.NPM_VERSION;
         if (command === 'java')
           return `OpenJDK Runtime Environment Temurin-${TOOLCHAIN.JAVA_VERSION}`;
-        if (
-          String(command).endsWith('sdkmanager') &&
-          args.includes('--list_installed')
-        )
+        if (command === manager && args.includes('--list_installed'))
           return 'Warning: Undefined ID for package emulator';
         throw new Error(`Unexpected ${command} ${args.join(' ')}`);
       }),
@@ -56,14 +60,16 @@ test('Android source-build preflight runs sdkmanager against a locked receipt be
     assert.equal(
       commands.some(
         ([command, ...args]) =>
-          String(command).endsWith('sdkmanager') &&
+          command === manager &&
           args.includes(`--sdk_root=${sdk}`) &&
           args.includes('--list_installed'),
       ),
       true,
     );
     assert.equal(
-      commands.some(([command]) => String(command).endsWith('gradlew')),
+      commands.some(([command]) =>
+        /^gradlew(?:\.bat)?$/.test(basename(command)),
+      ),
       false,
     );
   } finally {
