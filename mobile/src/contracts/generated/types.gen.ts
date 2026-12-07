@@ -784,7 +784,7 @@ export type ExtractStatementPdfErrors = {
    */
   413: unknown;
   /**
-   * PDF extraction is busy. Try again later.
+   * Every PDF reader is busy and the short wait queue is full or timed out. Retry after the Retry-After delay.
    */
   503: unknown;
 };

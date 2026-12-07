@@ -82,6 +82,30 @@ const otpRetryDelayMs = (failedAttempt: number) => {
   return Math.round(exponential * jitter);
 };
 
+const PDF_EXTRACTION_MAX_ATTEMPTS = 3;
+const RETRY_AFTER_MAX_MS = 10_000;
+
+/** Reads Retry-After as delay seconds or an HTTP date. */
+export const parseRetryAfterMs = (
+  value: unknown,
+  now = Date.now(),
+): number | undefined => {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds))
+    return seconds >= 0 ? seconds * 1_000 : undefined;
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - now);
+};
+
+const headerValue = (headers: unknown, name: string) => {
+  if (!headers || typeof headers !== 'object') return undefined;
+  const lookup = headers as Record<string, unknown> & {
+    get?: (header: string) => unknown;
+  };
+  return lookup.get?.(name) ?? lookup[name.toLowerCase()];
+};
+
 const PUBLIC_AUTH_PATHS = [
   API_ROUTES.getAuthCountries,
   API_ROUTES.requestOtp,
@@ -272,7 +296,17 @@ apiClient.interceptors.response.use(
     }
 
     const requestId = requestIdFrom(original, error.response?.headers);
-    const apiError = new ApiError({ message, status, details, requestId });
+    const retryAfterMs =
+      status === 503 || status === 429
+        ? parseRetryAfterMs(headerValue(error.response?.headers, 'Retry-After'))
+        : undefined;
+    const apiError = new ApiError({
+      message,
+      status,
+      details,
+      requestId,
+      retryAfterMs,
+    });
     reportApiError(apiError, original, status, error.response?.headers);
     throw apiError;
   },
@@ -417,12 +451,29 @@ export const deleteTransaction = async (id: string) => {
 };
 
 export const extractStatementPdf = async (form: FormData) => {
-  // Leave Content-Type unset so the networking layer adds the multipart boundary.
-  // Wait slightly longer than the API's 15 second PDF limit to show its message.
-  const response = await apiClient.post(API_ROUTES.extractStatementPdf, form, {
-    timeout: Math.max(appConfig.api.timeoutMs, 20_000),
-  });
-  return ExtractedStatementSchema.parse(response.data);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      // Leave Content-Type unset so the networking layer adds the multipart
+      // boundary. Wait slightly longer than the API's 15 second PDF limit to
+      // show its message.
+      const response = await apiClient.post(
+        API_ROUTES.extractStatementPdf,
+        form,
+        { timeout: Math.max(appConfig.api.timeoutMs, 20_000) },
+      );
+      return ExtractedStatementSchema.parse(response.data);
+    } catch (error) {
+      // The API sheds PDF load with 503 and Retry-After when every reader is
+      // busy. Wait as asked (capped) and try again a limited number of times.
+      const retryAfterMs =
+        error instanceof ApiError && error.status === 503
+          ? error.retryAfterMs
+          : undefined;
+      if (retryAfterMs === undefined || attempt >= PDF_EXTRACTION_MAX_ATTEMPTS)
+        throw error;
+      await wait(Math.min(retryAfterMs, RETRY_AFTER_MAX_MS));
+    }
+  }
 };
 
 export const previewTransactionImport = async (

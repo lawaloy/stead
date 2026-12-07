@@ -6,6 +6,10 @@ import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
 import { PrismaService } from './../src/prisma/prisma.service';
+import {
+  StatementPdfBusyException,
+  StatementPdfPool,
+} from './../src/transactions/statement-pdf';
 import type { TransactionImportPreview } from './../src/contracts/generated/types.gen';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -95,6 +99,24 @@ describe('Finance provisional debit/credit import (e2e)', () => {
       .set('Authorization', auth)
       .attach('file', bytes, name)
       .expect(status);
+  });
+
+  it('answers 503 with Retry-After when every PDF reader is busy', async () => {
+    const { auth } = await authenticatedCustomer();
+    jest
+      .spyOn(app.get(StatementPdfPool), 'extract')
+      .mockRejectedValueOnce(new StatementPdfBusyException(2));
+    await request(app.getHttpServer())
+      .post(pdfRoute)
+      .set('Authorization', auth)
+      .attach('file', readFileSync(fixture('pdf')), 'statement.pdf')
+      .expect(503)
+      .expect('Retry-After', '2')
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          message: 'Statement processing is busy. Please try again shortly.',
+        });
+      });
   });
 
   it('extracts a PDF without saving it, then deduplicates confirmed CSV and PDF rows for the customer', async () => {
