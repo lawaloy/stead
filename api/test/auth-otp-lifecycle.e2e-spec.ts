@@ -482,10 +482,15 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
     expect(record.consumedAt).toEqual(expect.any(Date));
   });
 
+  // Shift every code two minutes back, past the resend cooldown, while
+  // keeping their relative order so "newest" and "predecessor" stay distinct.
   async function backdateCodes() {
-    await prisma.otpCode.updateMany({
-      data: { createdAt: new Date(Date.now() - 2 * 60 * 1000) },
-    });
+    for (const code of await prisma.otpCode.findMany()) {
+      await prisma.otpCode.update({
+        where: { id: code.id },
+        data: { createdAt: new Date(code.createdAt.getTime() - 2 * 60 * 1000) },
+      });
+    }
   }
 
   async function distinctLatestOtp(previousOtps: string[], issued: string) {
