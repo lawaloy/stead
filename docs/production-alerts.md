@@ -15,18 +15,19 @@ chosen yet.
 
 ## Signals
 
-| Signal                        | Source                                                                                                                        | Notes                                                                                 |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| API availability              | `GET /health` (liveness, no dependencies)                                                                                     | Always `200 {"status":"ok"}` while the process serves HTTP                            |
-| Database health               | `GET /health/ready` → `database.status`, `database.latencyMs`                                                                 | `SELECT 1` with a 2-second timeout; the endpoint returns **503** only when this fails |
-| Queue depth                   | `/health/ready` → `notificationQueue.pending`, `retrying`                                                                     | Counts only                                                                           |
-| Oldest due job age            | `/health/ready` → `notificationQueue.oldestDueAgeSeconds`                                                                     | Jobs scheduled for a later retry are not counted as late                              |
-| Stuck jobs                    | `/health/ready` → `notificationQueue.staleProcessing`                                                                         | Jobs locked longer than the 5-minute lease                                            |
-| Retries and terminal failures | `/health/ready` → `attemptFailuresLast24Hours`, `deadLettersLast24Hours`; log `Notification job failed` with `terminal: true` | Dead-lettered jobs are also reported to Sentry when `SENTRY_DSN` is set               |
-| Scheduler health              | `/health/ready` → `backgroundTasks.<task>.status`, `secondsSinceSuccess`, `consecutiveFailures`                               | Tasks: `notifications.poll`, `alerts.scheduler`, `data.retention`                     |
-| SMS provider failures         | Metric `stead.sms.provider.request.count{stead.outcome="error"}`; log `Notification job failed` with `errorName`              | Retries are logged; only terminal failures page                                       |
-| Error rate                    | Log `HTTP request completed` with `statusCode`; metric `stead.http.server.request.count{stead.outcome="error"}`               | 5xx responses only                                                                    |
-| Latency                       | Log `HTTP request completed` field `durationMs`; histogram `stead.http.server.request.duration` (seconds)                     | Use p95 over 5 minutes                                                                |
+| Signal                        | Source                                                                                                                                                       | Notes                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| API availability              | `GET /health` (liveness, no dependencies)                                                                                                                    | Always `200 {"status":"ok"}` while the process serves HTTP                                         |
+| Database health               | `GET /health/ready` → `database.status`, `database.latencyMs`                                                                                                | `SELECT 1` with a 2-second timeout; the endpoint returns **503** only when this fails              |
+| Queue depth                   | `/health/ready` → `notificationQueue.pending`, `retrying`                                                                                                    | Counts only                                                                                        |
+| Oldest due job age            | `/health/ready` → `notificationQueue.oldestDueAgeSeconds`                                                                                                    | Jobs scheduled for a later retry are not counted as late                                           |
+| Stuck jobs                    | `/health/ready` → `notificationQueue.staleProcessing`                                                                                                        | Jobs locked longer than the 5-minute lease                                                         |
+| Retries and terminal failures | `/health/ready` → `attemptFailuresLast24Hours`, `deadLettersLast24Hours`; log `Notification job failed` with `terminal: true`                                | Dead-lettered jobs are also reported to Sentry when `SENTRY_DSN` is set                            |
+| Scheduler health              | `/health/ready` → `backgroundTasks.<task>.status`, `secondsSinceSuccess`, `consecutiveFailures`                                                              | Tasks: `notifications.poll`, `alerts.scheduler`, `data.retention`                                  |
+| SMS provider failures         | Metric `stead.sms.provider.request.count{stead.outcome="error"}`; log `Notification job failed` with `errorName`                                             | Retries are logged; only terminal failures page                                                    |
+| Unconfirmed SMS sends         | `/health/ready` → `notificationQueue.unconfirmedLast24Hours`; metric `stead.sms.provider.unconfirmed.count`; log `Notification job accepted but unconfirmed` | Provider answered 2xx without a message ID; never retried; Sentry warning when `SENTRY_DSN` is set |
+| Error rate                    | Log `HTTP request completed` with `statusCode`; metric `stead.http.server.request.count{stead.outcome="error"}`                                              | 5xx responses only                                                                                 |
+| Latency                       | Log `HTTP request completed` field `durationMs`; histogram `stead.http.server.request.duration` (seconds)                                                    | Use p95 over 5 minutes                                                                             |
 
 `/health/ready` is unauthenticated so any monitor can reach it. It returns
 statuses, counts, and ages only: no identifiers, phone numbers, payloads, or
@@ -54,6 +55,7 @@ two weeks of real data.
 | OTP or alert delivery stuck | `oldestDueAgeSeconds` > 300 or `staleProcessing` > 0 for 2 consecutive checks | Page                                            | [Notification queue](#notification-queue-stuck) |
 | Terminal SMS failures       | `deadLettersLast24Hours` increases, or any log with `terminal: true`          | Page                                            | [SMS provider failures](#sms-provider-failures) |
 | SMS retries rising          | `attemptFailuresLast24Hours` > 20                                             | Ticket                                          | [SMS provider failures](#sms-provider-failures) |
+| Unconfirmed SMS sends       | `unconfirmedLast24Hours` > 3                                                  | Ticket                                          | [SMS provider failures](#sms-provider-failures) |
 | Background task stale       | any `backgroundTasks.<task>.status` is `degraded` for 2 consecutive checks    | Page for `notifications.poll`; ticket otherwise | [Background task stale](#background-task-stale) |
 
 ## Responders and escalation
@@ -131,6 +133,12 @@ phone numbers, OTPs, tokens, or notification payloads into incident notes.
 3. If credentials were rotated, update `TWILIO_*` or `TERMII_*` and restart.
 4. Terminal (dead-letter) OTP jobs are not retried. Affected customers can
    request a new code once the provider recovers.
+5. `unconfirmed` jobs mean the provider answered 2xx without a message ID, so
+   delivery is unknown. They are not retried, to avoid duplicate OTPs. A rising
+   count usually means a provider API change or a proxy or captive page in
+   front of it: compare the raw response in the provider dashboard. A customer
+   who did not get the code can resend; the earlier code stays valid until it
+   expires (see [Auth Hardening](auth-hardening.md#resend)).
 
 ### Background task stale
 

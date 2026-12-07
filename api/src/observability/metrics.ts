@@ -26,6 +26,7 @@ export class ObservabilityMetrics {
   private readonly schedulerRuns: DurationMetric;
   private readonly providerRequests: DurationMetric;
   private readonly retentionRuns: DurationMetric;
+  private readonly unconfirmedDeliveries: Counter;
   /** Process start, used as the baseline before a task first succeeds. */
   readonly startedAt: number;
   private readonly beats = new Map<BackgroundTask, Heartbeat>();
@@ -64,6 +65,14 @@ export class ObservabilityMetrics {
       meter,
       'stead.retention.purge',
       'Data retention purge runs',
+    );
+    this.unconfirmedDeliveries = meter.createCounter(
+      'stead.sms.provider.unconfirmed.count',
+      {
+        description:
+          'SMS provider 2xx responses without a usable message ID (accepted, delivery unknown, not retried)',
+        unit: '{message}',
+      },
     );
   }
 
@@ -106,7 +115,8 @@ export class ObservabilityMetrics {
   recordNotificationJob(input: {
     type: string;
     provider: string;
-    outcome: 'sent' | 'cancelled' | 'retry' | 'dead_letter' | 'error';
+    outcome:
+      'sent' | 'unconfirmed' | 'cancelled' | 'retry' | 'dead_letter' | 'error';
     durationMs: number;
   }) {
     this.record(this.notificationJobs, input.durationMs, {
@@ -148,6 +158,13 @@ export class ObservabilityMetrics {
       'notification.kind': input.kind,
       'sms.provider': input.provider,
       'stead.outcome': input.outcome,
+    });
+  }
+
+  recordUnconfirmedDelivery(input: { provider: string; type: string }) {
+    this.unconfirmedDeliveries.add(1, {
+      'notification.type': input.type,
+      'sms.provider': input.provider,
     });
   }
 

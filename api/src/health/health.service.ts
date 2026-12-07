@@ -37,6 +37,8 @@ export type ReadinessReport = {
     oldestDueAgeSeconds?: number;
     attemptFailuresLast24Hours?: number;
     deadLettersLast24Hours?: number;
+    /** Provider accepted without a message ID; delivery unknown. */
+    unconfirmedLast24Hours?: number;
   };
   backgroundTasks: Record<
     BackgroundTask,
@@ -148,6 +150,7 @@ export class HealthService {
         oldestDueAgeSeconds,
         attemptFailuresLast24Hours: health.attemptFailuresLast24Hours,
         deadLettersLast24Hours: health.deadLettersLast24Hours,
+        unconfirmedLast24Hours: health.unconfirmedLast24Hours,
       };
     } catch {
       return { status: 'fail' };

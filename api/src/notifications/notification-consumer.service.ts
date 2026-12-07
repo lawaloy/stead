@@ -23,6 +23,16 @@ import {
   runWithOperation,
 } from '../observability/request-context';
 
+/** Providers whose 2xx answer must carry a message ID to count as sent. */
+const LIVE_PROVIDERS = new Set(['twilio', 'termii']);
+
+export class SmsDeliveryUnconfirmedError extends Error {
+  constructor() {
+    super('SMS provider accepted the message without a message ID');
+    this.name = 'SmsDeliveryUnconfirmedError';
+  }
+}
+
 @Injectable()
 export class NotificationConsumerService
   implements OnModuleInit, OnModuleDestroy
@@ -100,7 +110,8 @@ export class NotificationConsumerService
   private async processClaimedJob(job: NotificationJob) {
     const started = performance.now();
     let provider = 'none';
-    let outcome: 'sent' | 'cancelled' | 'retry' | 'dead_letter' | 'error' =
+    let outcome:
+      'sent' | 'unconfirmed' | 'cancelled' | 'retry' | 'dead_letter' | 'error' =
       'error';
     try {
       if (!(await this.queue.canDeliver(job))) {
@@ -114,6 +125,27 @@ export class NotificationConsumerService
 
       const result = await this.processJob(job);
       provider = result.provider ?? 'unknown';
+      if (LIVE_PROVIDERS.has(provider) && !result.providerMessageId) {
+        // Accepted but unconfirmed: never retried, since a retry could send a
+        // duplicate OTP. Recorded and reported so a misbehaving provider shows.
+        await this.queue.markUnconfirmed(job, { provider });
+        outcome = 'unconfirmed';
+        this.metrics.recordUnconfirmedDelivery({ provider, type: job.type });
+        this.logger.warn('Notification job accepted but unconfirmed', {
+          jobId: job.id,
+          type: job.type,
+          provider,
+          attempt: job.attempts + 1,
+        });
+        void this.errors.capture(new SmsDeliveryUnconfirmedError(), {
+          operation: 'notifications.job',
+          background: true,
+          jobType: job.type,
+          provider,
+          condition: 'sms_delivery_unconfirmed',
+        });
+        return;
+      }
       await this.queue.markSucceeded(job, result);
       outcome = 'sent';
       this.logger.log('Notification job sent', {

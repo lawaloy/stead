@@ -610,8 +610,10 @@ export class AuthService {
       );
     }
 
-    const ok = await bcrypt.compare(otp, record.codeHash);
-    if (!ok) {
+    const matched = (await bcrypt.compare(otp, record.codeHash))
+      ? record
+      : await this.matchPreviousLiveOtp(user.id, record, otp);
+    if (!matched) {
       const verifyAttempts = record.verifyAttempts + 1;
       const locked = verifyAttempts >= this.otpMaxVerifyAttempts;
       const lockConsumedAt = locked ? new Date() : undefined;
@@ -657,7 +659,7 @@ export class AuthService {
 
     return this.issueVerifiedSession({
       user,
-      record,
+      record: matched,
       normalizedPhone,
       countryIso: country.iso,
       eventContext,
@@ -1176,6 +1178,40 @@ export class AuthService {
 
   private revokeRefreshFamily(familyId: string, userId: string) {
     return this.revokeRefreshTokens(userId, { familyId });
+  }
+
+  /**
+   * A resend cannot repeat the active code: codes are stored only as bcrypt
+   * hashes, and the plaintext exists only in the encrypted notification
+   * payload until delivery. So the code a resend replaces stays valid until
+   * its own, earlier expiry, in case its SMS was delivered late or its send
+   * was unconfirmed. Only the newest code and its immediate predecessor are
+   * ever accepted. Failed attempts count against the newest code, whose lock
+   * retires both, and success consumes every live code.
+   */
+  private async matchPreviousLiveOtp(
+    userId: string,
+    latest: { id: string; createdAt: Date },
+    otp: string,
+  ) {
+    const previous = await this.prisma.otpCode.findFirst({
+      where: {
+        userId,
+        id: { not: latest.id },
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+        createdAt: { lt: latest.createdAt },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (
+      !previous ||
+      previous.id === latest.id ||
+      previous.verifyAttempts >= this.otpMaxVerifyAttempts
+    ) {
+      return null;
+    }
+    return (await bcrypt.compare(otp, previous.codeHash)) ? previous : null;
   }
 
   private retireLiveOtpsForUser(userId: string, consumedAt: Date) {

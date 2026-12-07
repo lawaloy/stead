@@ -98,24 +98,4 @@ describe('NotificationConsumerService unknown provider fallback', () => {
       });
     },
   );
-
-  it.each([{ sid: 12, message_id: true }, {}, null] as const)(
-    'records a null provider message id when the SMS response has no string sid or message_id (%j)',
-    async (response) => {
-      queue.claimReadyJob.mockResolvedValue(job);
-      sms.sendOtp.mockResolvedValue({
-        ok: true,
-        provider: 'termii',
-        response,
-      });
-
-      await tick();
-
-      expect(queue.markSucceeded).toHaveBeenCalledWith(job, {
-        provider: 'termii',
-        providerMessageId: null,
-      });
-      expect(queue.markFailed).not.toHaveBeenCalled();
-    },
-  );
 });

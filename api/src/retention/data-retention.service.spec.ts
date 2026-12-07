@@ -88,7 +88,7 @@ describe('DataRetentionService', () => {
     expect(tx.notificationJob.deleteMany).toHaveBeenCalledWith({
       where: {
         OR: [{ userId: { in: ['user_1'] } }, { otpCodeId: { in: ['otp_1'] } }],
-        status: { in: ['sent', 'dead_letter'] },
+        status: { in: ['sent', 'unconfirmed', 'dead_letter'] },
         updatedAt: { lt: cutoff },
       },
     });

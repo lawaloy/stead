@@ -218,4 +218,20 @@ describe('ObservabilityMetrics', () => {
       'stead.outcome': 'error',
     });
   });
+
+  it('counts accepted-but-unconfirmed SMS sends on their own counter', () => {
+    const metrics = new ObservabilityMetrics(meter);
+
+    metrics.recordUnconfirmedDelivery({
+      provider: 'twilio',
+      type: 'otp.requested',
+    });
+
+    expect(
+      counters.get('stead.sms.provider.unconfirmed.count'),
+    ).toHaveBeenCalledWith(1, {
+      'notification.type': 'otp.requested',
+      'sms.provider': 'twilio',
+    });
+  });
 });

@@ -131,6 +131,61 @@ malformed success body. A malformed 2xx body resolves unparsed rather than
 failing, because the provider accepted the message and a retry could send a
 duplicate OTP; the provider message ID is then unknown.
 
+### Accepted but unconfirmed sends
+
+When Twilio or Termii answers 2xx but the body is malformed or has no string
+message ID (`sid` for Twilio, `message_id` for Termii), the notification job is
+recorded with status `unconfirmed`, separate from `sent` and from the failure
+states. It is terminal and never retried automatically, because the provider
+may already have sent the SMS and a retry could deliver a duplicate OTP. Its
+payload is redacted like any other terminal job, and `sentAt` records when the
+provider accepted it. The dev provider never returns an ID and stays on `sent`.
+
+Each unconfirmed send:
+
+- increments `stead.sms.provider.unconfirmed.count` (attributes
+  `sms.provider` and `notification.type`) and records the job metric with
+  outcome `unconfirmed`;
+- appears as `unconfirmedLast24Hours` on `/health/ready` and in notification
+  inspection, and as `unconfirmed` in the inspection status summary, without
+  degrading readiness;
+- logs `Notification job accepted but unconfirmed` with the job ID, type,
+  provider, and attempt only; and
+- when `SENTRY_DSN` is set, reports a warning with the fixed message
+  `SMS provider accepted without a message ID`, plus the operation, job type,
+  and provider. The phone number, code, message body, and provider response are
+  never included.
+
+### Resend
+
+A resend keeps the existing cooldown (`AUTH_OTP_RESEND_COOLDOWN_MS`, default
+60 seconds), the hourly per-phone, per-IP, and per-device request limits, and
+the verify-attempt limit. Codes are stored only as bcrypt hashes, and the
+plaintext exists only in the encrypted notification payload until the job is
+terminal, so a resend cannot repeat the active code without keeping plaintext
+codes longer. Rather than weaken that storage, a resend issues a new code and
+the code it replaces stays valid until its own original expiry:
+
+- Verification accepts the newest live code and its immediate predecessor,
+  never more than two. A code two resends old is rejected.
+- A mismatch counts once, against the newest code. Reaching the attempt limit
+  retires every live code, as before.
+- A successful verification consumes every live code for the account.
+- Once the replaced code expires, only the newest code is accepted. Once a
+  code is consumed, a new request issues a fresh one.
+
+So if the first SMS arrives late, or its send was unconfirmed and did go
+through, the customer can still use it. Accepting two codes doubles the chance
+of guessing within one attempt budget (at most 10 in 1,000,000 per request at
+the default limit of 5 attempts), which the hourly request limits still bound.
+
+### Deferred: delivery-status webhooks
+
+Twilio status callbacks and Termii delivery reports can confirm or fail an
+`unconfirmed` send. They are deferred until the first live provider is chosen,
+because each needs a public callback URL and that provider's signature
+verification.
+
 ## Deferred: Real-provider Validation
 
 Real-provider validation remains blocked until a paid or verified sender setup
@@ -141,7 +196,7 @@ is available. Once available:
 - Run request OTP -> notification job -> provider delivery -> verify OTP with a
   real phone number.
 - Confirm notification jobs move from `pending` to `sent` and retain provider
-  metadata.
+  metadata, and that the provider never leaves jobs `unconfirmed`.
 - Verify invalid-code, expired-code, resend-cooldown, and attempt-lockout states
   against the provider-backed flow on a real device.
 - Capture the operator playbook for diagnosing send failures and dead-letter

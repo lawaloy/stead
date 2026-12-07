@@ -16,6 +16,7 @@ const healthyQueue = () => ({
     staleProcessing: 0,
     attemptFailuresLast24Hours: 3,
     deadLettersLast24Hours: 0,
+    unconfirmedLast24Hours: 2,
     oldestPending: { id: 'job', nextRunAt: new Date(START - 10_000) },
     lastFailure: { id: 'job', lastError: 'secret provider text' },
   }),
@@ -51,6 +52,8 @@ describe('HealthService', () => {
       oldestDueAgeSeconds: 11,
       attemptFailuresLast24Hours: 3,
       deadLettersLast24Hours: 0,
+      // Reported for alerting; unconfirmed sends do not degrade readiness.
+      unconfirmedLast24Hours: 2,
     });
     expect(report.backgroundTasks['notifications.poll']).toEqual({
       status: 'ok',
