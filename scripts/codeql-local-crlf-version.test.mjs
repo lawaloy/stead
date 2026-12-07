@@ -6,14 +6,15 @@ import { TOOLCHAIN } from './toolchain.mjs';
 test('CodeQL preflight accepts CRLF version JSON for the pinned bundle', async () => {
   const commands = [];
   const binary = await checkCodeQL({
+    env: {},
     execute: async (command, args = []) => {
       commands.push([command, ...args]);
       return `${JSON.stringify({ version: TOOLCHAIN.CODEQL_VERSION })}\r\n`;
     },
   });
 
-  assert.equal(binary, 'codeql');
-  assert.deepEqual(commands, [['codeql', 'version', '--format=json']]);
+  assert.equal(binary, process.platform === 'win32' ? 'codeql.cmd' : 'codeql');
+  assert.deepEqual(commands, [[binary, 'version', '--format=json']]);
 });
 
 test('CodeQL preflight still rejects a mismatched CRLF version JSON', async () => {

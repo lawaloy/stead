@@ -110,10 +110,11 @@ export const runCommand = async (
   child.stderr.on('data', (chunk) => collect(chunk, process.stderr));
   try {
     await child.completion;
-    options.signal?.throwIfAborted();
   } catch (error) {
+    options.signal?.throwIfAborted();
     throw new Error(`${error.message}\n${output}`);
   }
+  options.signal?.throwIfAborted();
   return stdoutOnly ? stdout : output;
 };
 

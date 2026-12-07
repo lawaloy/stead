@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import test from 'node:test';
 import {
   checkDependencies,
   checkMobileCompatibility,
 } from './dependency-checks.mjs';
-import { TOOLCHAIN } from './toolchain.mjs';
+import { ROOT, TOOLCHAIN } from './toolchain.mjs';
 
 test('dependency checks report full-tree findings without weakening production gates', async () => {
   const calls = [];
@@ -51,7 +52,8 @@ test('mobile compatibility checks pin Expo Doctor and fail closed on doctor find
     calls.some(
       ({ command, args }) =>
         command === process.execPath &&
-        args.some((arg) => String(arg).endsWith('expo/bin/cli')) &&
+        args[0] ===
+          join(ROOT, 'mobile', 'node_modules', 'expo', 'bin', 'cli') &&
         args.includes('install') &&
         args.includes('--check'),
     ),

@@ -1,29 +1,19 @@
 import assert from 'node:assert/strict';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { installMaestro } from './install-maestro.mjs';
 import { TOOLCHAIN } from './toolchain.mjs';
+import { writeCommandStub } from './test-fixtures/command-stub.mjs';
 
-const stubMaestro = (directory, version) => {
-  const bin = join(directory, 'bin');
-  mkdirSync(bin, { recursive: true });
-  const executable = join(bin, 'maestro');
-  writeFileSync(
-    executable,
-    `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
+const stubMaestro = (directory, version) =>
+  writeCommandStub(
+    join(directory, 'bin'),
+    'maestro',
+    'maestro.bat',
+    `${version}\n`,
   );
-  chmodSync(executable, 0o755);
-  return executable;
-};
 
 test('an existing Maestro install is refused when its version does not match CI', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'stead maestro pin '));
@@ -51,7 +41,7 @@ test('an existing Maestro install is refused when its version does not match CI'
 
 test('an existing Maestro install matching CI is reused without downloading', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'stead maestro reuse '));
-  stubMaestro(directory, TOOLCHAIN.MAESTRO_VERSION);
+  const expected = stubMaestro(directory, TOOLCHAIN.MAESTRO_VERSION);
   const originalFetch = globalThis.fetch;
   let fetched = false;
   globalThis.fetch = async () => {
@@ -61,7 +51,7 @@ test('an existing Maestro install matching CI is reused without downloading', as
   try {
     const executable = await installMaestro({ directory });
     assert.equal(fetched, false);
-    assert.equal(executable, join(directory, 'bin', 'maestro'));
+    assert.equal(executable, expected);
   } finally {
     globalThis.fetch = originalFetch;
     rmSync(directory, { recursive: true, force: true });

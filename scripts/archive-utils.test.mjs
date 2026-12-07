@@ -58,7 +58,10 @@ test('corrupt zip archives fail closed and do not populate the destination', asy
     const archive = join(dir, 'sdk.zip');
     const destination = join(dir, 'extracted');
     writeFileSync(archive, 'not-a-zip-archive');
-    await assert.rejects(extractZip(archive, destination), /unzip failed/);
+    await assert.rejects(
+      extractZip(archive, destination),
+      process.platform === 'win32' ? /tar\.exe failed/ : /unzip failed/,
+    );
     assert.equal(
       existsSync(destination) ? readdirSync(destination).length : 0,
       0,
