@@ -55,9 +55,16 @@ its account. Logs report only the retention window and deleted-row counts.
 Verified customers and their history are never removed by this job.
 
 Production operators must configure backups to expire deleted customer data
-within 30 days. Backups may be used only for disaster recovery, and deletion
-requests must be re-applied after any restore; the procedure and restore
-drill are in [Postgres Backup and Restore](backup-restore.md). Redacted operational records
+within 30 days. Backups may be used only for disaster recovery, and deletions
+made after a backup must be re-applied after any restore. Each deletion
+appends the internal account ID and deletion time, and nothing else, to a
+deletion ledger stored outside the database (`DELETION_LEDGER_PATH`), whose
+entries expire after `DATA_RETENTION_DAYS`. If that write fails, the deletion
+rolls back and the API returns 503 so the customer can retry; a deletion is
+never completed without its record. `npm run deletions:replay -- --since
+<backup time>` re-applies the recorded deletions after a restore. The
+procedure and restore drill are in
+[Postgres Backup and Restore](backup-restore.md#deletion-ledger). Redacted operational records
 that contain no user ID, phone number, message content, or other customer
 identifier may remain for aggregate reliability reporting.
 

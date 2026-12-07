@@ -7,6 +7,10 @@ import {
 } from '@nestjs/common';
 import { performance } from 'node:perf_hooks';
 import {
+  DELETION_LEDGER,
+  type DeletionLedger,
+} from '../deletion-ledger/deletion-ledger';
+import {
   ERROR_REPORTER,
   type ErrorReporter,
 } from '../observability/error-reporter';
@@ -25,6 +29,7 @@ import {
 
 export const DATA_RETENTION_FIRST_RUN_DELAY_MS = 5 * 60 * 1000;
 export const DATA_RETENTION_INTERVAL_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class DataRetentionScheduler implements OnModuleInit, OnModuleDestroy {
@@ -38,6 +43,8 @@ export class DataRetentionScheduler implements OnModuleInit, OnModuleDestroy {
     private readonly metrics: ObservabilityMetrics,
     @Inject(ERROR_REPORTER)
     private readonly errors: ErrorReporter,
+    @Inject(DELETION_LEDGER)
+    private readonly deletionLedger: DeletionLedger,
   ) {}
 
   onModuleInit() {
@@ -91,6 +98,15 @@ export class DataRetentionScheduler implements OnModuleInit, OnModuleDestroy {
               break;
             }
           }
+          // Ledger entries only need to outlive the oldest backup a restore
+          // could use, which shares the same retention window.
+          const deletionLedgerExpired = await this.deletionLedger.expireBefore(
+            new Date(Date.now() - this.retention.retentionDays * DAY_MS),
+          );
+          this.logger.log('Deletion ledger expiry completed', {
+            retentionDays: this.retention.retentionDays,
+            deletionLedgerExpired,
+          });
           outcome = 'success';
         } catch (error: unknown) {
           this.logger.error('Data retention purge failed', {

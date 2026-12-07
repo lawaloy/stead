@@ -35,6 +35,7 @@ describe('AccountService consent audit write failure', () => {
     service = new AccountService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationQueueService,
+      { append: jest.fn().mockResolvedValue(undefined) } as never,
     );
     prisma.user.findUnique.mockResolvedValue(user);
     prisma.consentPreference.findUnique.mockResolvedValue(null);

@@ -36,7 +36,8 @@ pg_dump --format=custom --no-owner --file "stead-$(date -u +%Y%m%dT%H%M%SZ).dump
 
 Copy the file to the backup location and delete the local copy. Dumps contain
 customer phone numbers and financial history; treat them like the production
-database.
+database. Record when the dump **started** (the UTC timestamp in the file name
+above): the deletion replay after a restore needs it.
 
 ## Restore
 
@@ -52,13 +53,52 @@ database.
 3. Verify the restore with the drill checks below (row counts and
    `_prisma_migrations`). Then run `npx prisma migrate deploy` from `api/`
    against the restored database so it matches the deployed code.
-4. Point `DATABASE_URL` at the restored database, restart the API, and
+4. Re-apply deletions **before** reopening the service. Any account deleted
+   after the backup was taken is back in the restored database. Run the
+   replay from `api/` (after `npm run build`) with `DATABASE_URL` pointing at
+   the restored database and `DELETION_LEDGER_PATH` at the production ledger:
+
+   ```bash
+   npm run deletions:replay -- --since 2026-12-07T03:00:00Z  # backup start time
+   ```
+
+   It prints `considered`, `deleted`, `alreadyGone`, and `unreadable` counts
+   and is safe to run more than once. See [Deletion ledger](#deletion-ledger).
+
+5. Point `DATABASE_URL` at the restored database, restart the API, and
    confirm `/health/ready` reports `status: ok`.
-5. Re-apply deletions. Any account deleted after the backup was taken is back
-   in the restored database. The API hard-deletes accounts and keeps no record
-   of them, so the deletion list must come from outside the database:
-   `<<OWNER: source of deletion requests made since the backup, e.g. the support log>>`.
-   Delete each of those accounts again before reopening the service.
+
+## Deletion ledger
+
+Account deletion is immediate and complete in the database, so the database
+itself cannot say which accounts a restore brought back. The API therefore
+appends each customer deletion to a ledger **outside** the database:
+
+- Each entry holds only the internal account ID and the deletion time. No
+  phone number, name, or other personal data.
+- The entry is written inside the deletion's database transaction, just
+  before it commits. If the ledger write fails, the transaction rolls back
+  and the customer gets a 503 asking them to retry, so a deletion is never
+  completed without a record that a restore could silently undo. In the rare
+  case that the entry is written but the commit then fails, the entry still
+  stands for a confirmed deletion request, and a replay honours it.
+- Entries expire after `DATA_RETENTION_DAYS` (default 30), matching backup
+  retention, in the hourly retention job.
+- The replay re-applies deletions through the API's own deletion path. It
+  starts one hour before `--since`, to cover deletions that were in flight
+  while the dump ran; accounts the backup already lacks are skipped, which is
+  also what makes a second run a no-op. It never adds ledger entries.
+
+Storage: `DELETION_LEDGER_PATH` (default `var/deletion-ledger.jsonl` under
+`api/`, git-ignored) is an append-only JSON Lines file, flushed to disk on
+every write. Production requires an absolute path, and it must be on durable
+storage that is not on the database host and not inside its backups, or a
+disaster that takes the database can take the ledger too:
+`<<OWNER: ledger volume or mount>>`. The file is for a single API instance.
+Before running more than one instance, add the S3-compatible implementation
+that the `DeletionLedger` interface in `api/src/deletion-ledger/` is shaped
+for: one object per entry, a prefix listing for replay, and a bucket
+lifecycle rule for expiry.
 
 ## Restore Drill
 
@@ -68,6 +108,16 @@ fails unless every table's row count and every applied Prisma migration
 match the source, and every migration in `api/prisma/migrations` is applied.
 It then drops the scratch database and deletes the dump (pass `--keep` to
 keep the scratch database for inspection). It only reads from the source.
+
+It then drills the deletion replay, entirely in scratch databases and a
+temporary ledger file: it adds a drill account (with a goal) to the restored
+copy, backs that copy up, deletes the account through the API's deletion
+path, restores the second backup into another scratch database, checks the
+account is back, runs `npm run deletions:replay`, and fails unless the
+account and its goal are gone and a second replay deletes nothing. This part
+needs `npm --prefix api run build` first and the API's required secrets in
+the environment or `api/.env` (it uses the same configuration validation as
+the API); `--skip-replay` skips it.
 
 ```bash
 # Client tools on PATH:
@@ -85,9 +135,10 @@ treating that as a backup failure.
 
 ### Drill record
 
-| Date (UTC)  | Environment                           | Result                                                                                             | Run by      |
-| ----------- | ------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------- |
-| 2026-12-05  | Local Docker Postgres 16 (`stead_db`) | Passed in 3.0 s: 14 tables (3,348 transactions from a load-test seed) and 24/24 migrations matched | Engineering |
-| `<<OWNER>>` | Staging or production replica         | `<<OWNER: first hosted drill>>`                                                                    | `<<OWNER>>` |
+| Date (UTC)  | Environment                                                   | Result                                                                                                                                                      | Run by      |
+| ----------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-05  | Local Docker Postgres 16 (`stead_db`)                         | Passed in 3.0 s: 14 tables (3,348 transactions from a load-test seed) and 24/24 migrations matched                                                          | Engineering |
+| 2026-12-07  | Local Docker Postgres 16 (`stead_db`), copy of the dev schema | Passed in 8.8 s: 14 tables and 25/25 migrations matched; the deletion replay removed the restored drill account (first run deleted 1, second run deleted 0) | Engineering |
+| `<<OWNER>>` | Staging or production replica                                 | `<<OWNER: first hosted drill>>`                                                                                                                             | `<<OWNER>>` |
 
 </details>

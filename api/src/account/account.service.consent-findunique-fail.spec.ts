@@ -34,6 +34,7 @@ describe('AccountService consent preference read failure', () => {
     service = new AccountService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationQueueService,
+      { append: jest.fn().mockResolvedValue(undefined) } as never,
     );
     prisma.user.findUnique.mockResolvedValue({ id: user.id });
     prisma.consentPreference.findUnique.mockRejectedValue(

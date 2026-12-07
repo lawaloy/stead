@@ -18,6 +18,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "deletions:replay": "node dist/src/deletion-ledger/replay-deletions.cli.js",
     "lint": "eslint \"{src,test}/**/*.{ts,mts}\"",
     "lint:fix": "eslint \"{src,test}/**/*.{ts,mts}\" --fix",
     "pretest": "prisma generate",
