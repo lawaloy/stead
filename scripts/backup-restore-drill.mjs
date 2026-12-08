@@ -19,6 +19,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import {
+  libpqConnectionUrl,
+  prismaConnectionUrl,
+  withDatabase,
+} from './postgres-connection-url.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -39,18 +44,14 @@ const scratchDb = args['scratch-db'];
 if (!/^[a-z_][a-z0-9_]{0,62}$/.test(scratchDb))
   throw new Error('--scratch-db must be a lowercase Postgres identifier.');
 
-// Prisma URLs carry ?schema=; libpq tools do not accept it.
-const source = new URL(args['source-url']);
-const schema = source.searchParams.get('schema') ?? 'public';
-source.search = '';
-const sourceDb = decodeURIComponent(source.pathname.slice(1));
+// Prisma URLs carry Prisma-only parameters such as ?schema= that libpq
+// tools reject; drop only those and keep libpq options such as sslmode.
+const sourceUrl = args['source-url'];
+const { url: source, schema } = libpqConnectionUrl(sourceUrl);
+const sourceDb = decodeURIComponent(new URL(source).pathname.slice(1));
 if (sourceDb === scratchDb)
   throw new Error('The scratch database must differ from the source.');
-const urlFor = (database) => {
-  const url = new URL(source);
-  url.pathname = `/${database}`;
-  return url.toString();
-};
+const urlFor = (database) => withDatabase(source, database);
 const scratchUrl = urlFor(scratchDb);
 const maintenanceUrl = urlFor('postgres');
 
@@ -98,7 +99,9 @@ const removeDump = (path) =>
 const dumpPath = dumpPathFor(scratchDb);
 
 const apiDir = fileURLToPath(new URL('../api/', import.meta.url));
-const prismaUrl = (database) => `${urlFor(database)}?schema=${schema}`;
+// Prisma reads ?schema= itself, so keep the original URL parameters.
+const prismaUrl = (database) =>
+  prismaConnectionUrl(sourceUrl, database, schema);
 
 // Runs compiled API code against a scratch database and a drill ledger, with
 // the API's own configuration validation (api/.env fills in secrets).
@@ -240,10 +243,10 @@ try {
     '--no-owner',
     '--file',
     dumpPath,
-    source.toString(),
+    source,
   ]);
-  const sourceCounts = rowCounts(source.toString());
-  const sourceMigrations = migrations(source.toString());
+  const sourceCounts = rowCounts(source);
+  const sourceMigrations = migrations(source);
 
   console.log(`Restoring into scratch database ${scratchDb}...`);
   psql(maintenanceUrl, `create database "${scratchDb}"`);
