@@ -28,7 +28,11 @@ bucket lifecycle rule). Do not rely on someone deleting old files by hand.
 ## Take a Backup
 
 Use the custom format, which `pg_restore` can restore selectively and in
-parallel. `DATABASE_URL` is the Prisma URL without its `?schema=` suffix.
+parallel. `DATABASE_URL` must be a URL that libpq accepts: if it is a Prisma
+URL, remove only the Prisma-only parameters such as `?schema=` and keep libpq
+options such as `sslmode`, `sslrootcert`, and `connect_timeout`. Dropping the
+whole query string can drop TLS settings, and libpq then falls back to its
+default `sslmode=prefer`, which allows a non-TLS connection.
 
 ```bash
 pg_dump --format=custom --no-owner --file "stead-$(date -u +%Y%m%dT%H%M%SZ).dump" "$DATABASE_URL"
@@ -118,6 +122,19 @@ account and its goal are gone and a second replay deletes nothing. This part
 needs `npm --prefix api run build` first and the API's required secrets in
 the environment or `api/.env` (it uses the same configuration validation as
 the API); `--skip-replay` skips it.
+
+Pass the Prisma `DATABASE_URL` as it is, with `?schema=` and any TLS options.
+For `psql`, `pg_dump`, and `pg_restore`, the drill removes only the
+Prisma-only parameters (`schema`, `connection_limit`, `pool_timeout`,
+`pgbouncer`, `socket_timeout`, `statement_cache_size`, `sslaccept`,
+`sslidentity`, `max_connection_lifetime`, `max_idle_connection_lifetime`)
+from the source, scratch, maintenance, and replay database URLs, and keeps
+every libpq option unchanged. Prisma's `sslaccept=strict` becomes
+`sslmode=verify-full` unless the URL sets `sslmode=disable`, and an existing
+`verify-full` is kept. libpq cannot read Prisma's PKCS#12 `sslidentity`, so
+for client certificates give libpq `sslcert` and `sslkey` instead. The
+`DATABASE_URL` the drill gives the API and the deletion replay keeps all of
+the original parameters.
 
 ```bash
 # Client tools on PATH:
