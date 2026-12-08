@@ -7,9 +7,28 @@ const STACK_FRAME = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
 
 export type ErrorReportContext = {
   operation: string;
+  /** Scheduler, poll, and job failures outside an HTTP request. */
+  background?: true;
   requestId?: string;
   route?: string;
   statusCode?: number;
+  /** Bounded notification job type, never a job or user identifier. */
+  jobType?: string;
+  terminal?: boolean;
+  /** Bounded provider name (`twilio`, `termii`), never a phone or code. */
+  provider?: string;
+  /**
+   * A non-error condition worth tracking: reported at warning level with a
+   * fixed message for the condition.
+   */
+  condition?: 'sms_delivery_unconfirmed';
+};
+
+const CONDITION_MESSAGES: Record<
+  NonNullable<ErrorReportContext['condition']>,
+  string
+> = {
+  sms_delivery_unconfirmed: 'SMS provider accepted without a message ID',
 };
 
 type SentryTarget = { url: string; auth: string; dsn: string };
@@ -82,7 +101,7 @@ export class ErrorReporter {
       event_id: randomUUID().replace(/-/g, ''),
       timestamp: Date.now() / 1_000,
       platform: 'node',
-      level: 'error',
+      level: context.condition ? 'warning' : 'error',
       logger: 'stead-api',
       environment:
         this.environment.SENTRY_ENVIRONMENT?.trim() ||
@@ -94,12 +113,19 @@ export class ErrorReporter {
         requestId: context.requestId,
         route: context.route,
         statusCode: context.statusCode,
+        jobType: context.jobType,
+        terminal: context.terminal,
+        provider: context.provider,
       },
       exception: {
         values: [
           {
             type: IDENTIFIER.test(name) ? name : 'Error',
-            value: 'Unhandled API error',
+            value: context.condition
+              ? CONDITION_MESSAGES[context.condition]
+              : context.background
+                ? 'Background task failed'
+                : 'Unhandled API error',
             stacktrace: stackFrames(error),
           },
         ],

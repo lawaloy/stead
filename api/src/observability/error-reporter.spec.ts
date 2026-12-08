@@ -13,6 +13,55 @@ describe('ErrorReporter', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('labels background failures with a fixed message and bounded job context', () => {
+    const reporter = new ErrorReporter({ SENTRY_DSN: dsn }, jest.fn());
+    const event = reporter.buildEvent(
+      new RangeError('phone=+2348012345678 failed'),
+      {
+        operation: 'notifications.job',
+        background: true,
+        jobType: 'otp.requested',
+        terminal: true,
+      },
+    );
+
+    expect(event.tags).toEqual({ operation: 'notifications.job' });
+    expect(event.extra).toMatchObject({
+      jobType: 'otp.requested',
+      terminal: true,
+    });
+    expect(event.exception.values[0]).toMatchObject({
+      type: 'RangeError',
+      value: 'Background task failed',
+    });
+    expect(JSON.stringify(event)).not.toContain('+234');
+  });
+
+  it('reports an unconfirmed SMS send as a warning with a fixed message', () => {
+    const reporter = new ErrorReporter({ SENTRY_DSN: dsn }, jest.fn());
+    const event = reporter.buildEvent(
+      new Error('to=+2348012345678 code=481516'),
+      {
+        operation: 'notifications.job',
+        background: true,
+        jobType: 'otp.requested',
+        provider: 'termii',
+        condition: 'sms_delivery_unconfirmed',
+      },
+    );
+
+    expect(event.level).toBe('warning');
+    expect(event.extra).toMatchObject({
+      jobType: 'otp.requested',
+      provider: 'termii',
+    });
+    expect(event.exception.values[0]).toMatchObject({
+      type: 'Error',
+      value: 'SMS provider accepted without a message ID',
+    });
+    expect(JSON.stringify(event)).not.toMatch(/2348012345678|481516/);
+  });
+
   it('derives the envelope endpoint and public-key auth from the DSN', () => {
     expect(parseSentryDsn(dsn)).toEqual({
       url: 'https://o1.ingest.example.invalid/api/42/envelope/',

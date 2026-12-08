@@ -46,6 +46,7 @@ describe('AccountService data export with zero monthly income', () => {
     service = new AccountService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationQueueService,
+      { append: jest.fn().mockResolvedValue(undefined) } as never,
     );
     prisma.user.findUnique.mockResolvedValue(user);
     prisma.notificationJob.findMany.mockResolvedValue([]);

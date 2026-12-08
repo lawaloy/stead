@@ -9,7 +9,7 @@ export const DATA_RETENTION_BATCH_SIZE = 500;
 // Transaction-scoped advisory lock so only one API instance purges at a time.
 export const DATA_RETENTION_LOCK_KEY = 7_314_263_801;
 
-const TERMINAL_JOB_STATUSES = ['sent', 'dead_letter'] as const;
+const TERMINAL_JOB_STATUSES = ['sent', 'unconfirmed', 'dead_letter'] as const;
 
 export type DataRetentionResult = {
   skipped: boolean;

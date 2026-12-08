@@ -249,4 +249,28 @@ describe('envSchema', () => {
       ),
     ).toBe(true);
   });
+
+  it('defaults the deletion ledger path and requires an absolute one in production', () => {
+    expect(
+      (envSchema.validate(requiredEnv).value as Record<string, unknown>)
+        .DELETION_LEDGER_PATH,
+    ).toBe('var/deletion-ledger.jsonl');
+
+    const production = {
+      ...requiredEnv,
+      NODE_ENV: 'production',
+      SMS_PROVIDER: 'termii',
+      TERMII_API_KEY: 'key',
+      TERMII_SENDER_ID: 'STEAD',
+    };
+    expect(envSchema.validate(production).error?.message).toContain(
+      'DELETION_LEDGER_PATH must be an absolute path',
+    );
+    expect(
+      envSchema.validate({
+        ...production,
+        DELETION_LEDGER_PATH: '/srv/stead-ledger/deletions.jsonl',
+      }).error,
+    ).toBeUndefined();
+  });
 });

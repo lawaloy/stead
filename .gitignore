@@ -4,6 +4,9 @@
 /api/dist
 /api/build
 
+# Local deletion ledger (DELETION_LEDGER_PATH default)
+/api/var
+
 # Logs
 logs
 *.log
@@ -19,6 +22,7 @@ lerna-debug.log*
 # Tests
 /coverage
 api/coverage
+mobile/coverage
 /.nyc_output
 api/.nyc_output
 

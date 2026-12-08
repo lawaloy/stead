@@ -1,4 +1,4 @@
-import { parentPort, workerData } from 'node:worker_threads';
+import { parentPort } from 'node:worker_threads';
 import { getDocumentProxy } from 'unpdf';
 
 type Cell = { text: string; x: number; right: number; y: number };
@@ -141,8 +141,8 @@ function readTable(cells: Cell[], rows: string[], table?: Table): Table {
   if (!pageRows || !layout) rejectLayout();
   return layout!;
 }
-async function extract() {
-  const pdf = await getDocumentProxy(new Uint8Array(workerData as Uint8Array), {
+async function extract(bytes: Uint8Array) {
+  const pdf = await getDocumentProxy(new Uint8Array(bytes), {
     useSystemFonts: false,
     useWorkerFetch: false,
     stopAtErrors: true,
@@ -193,14 +193,19 @@ async function extract() {
   }
 }
 
-try {
-  parentPort!.postMessage({ csv: await extract() });
-} catch (error) {
-  const message =
-    error instanceof StatementError
-      ? error.message
-      : error instanceof Error && error.name === 'PasswordException'
-        ? 'This PDF is password-protected. Choose an unlocked copy or a CSV.'
-        : 'Unable to read this PDF. Choose a valid text-based PDF or CSV.';
-  parentPort!.postMessage({ error: message });
+// The pool sends one statement at a time and keeps this reader alive between
+// statements, so pdf.js is loaded and warmed once per reader, not per upload.
+async function handle(bytes: Uint8Array) {
+  try {
+    parentPort!.postMessage({ csv: await extract(bytes) });
+  } catch (error) {
+    const message =
+      error instanceof StatementError
+        ? error.message
+        : error instanceof Error && error.name === 'PasswordException'
+          ? 'This PDF is password-protected. Choose an unlocked copy or a CSV.'
+          : 'Unable to read this PDF. Choose a valid text-based PDF or CSV.';
+    parentPort!.postMessage({ error: message });
+  }
 }
+parentPort!.on('message', (bytes: Uint8Array) => void handle(bytes));

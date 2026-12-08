@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { extractStatementPdf } from './statement-pdf';
+import { StatementPdfPool } from './statement-pdf';
 import { parseTransactionImport } from './transaction-import.parser';
+
+const pool = new StatementPdfPool({
+  concurrency: 2,
+  queueLimit: 50,
+  queueWaitMs: 10_000,
+});
+const extractStatementPdf = (bytes?: Buffer) => pool.extract(bytes);
+afterAll(() => pool.close());
 
 describe('PDF statement extraction', () => {
   const fixtures = join(__dirname, '../../../mobile/.maestro/fixtures');
@@ -36,6 +44,23 @@ describe('PDF statement extraction', () => {
       await expect(extractStatementPdf(bytes)).rejects.toThrow(message);
     },
   );
+  it('reads concurrent uploads correctly on reused readers', async () => {
+    const statement = readFileSync(join(fixtures, 'statement.pdf'));
+    const corrupt = Buffer.from('%PDF-broken');
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, (_, i) =>
+        extractStatementPdf(i % 4 === 3 ? corrupt : statement),
+      ),
+    );
+    const { csv } = await extractStatementPdf(statement);
+    results.forEach((settled, i) => {
+      if (i % 4 === 3)
+        expect(
+          settled.status === 'rejected' && String(settled.reason),
+        ).toContain('Unable to read this PDF');
+      else expect(settled).toEqual({ status: 'fulfilled', value: { csv } });
+    });
+  });
   it('rejects corrupt data without returning parser internals', async () => {
     await expect(
       extractStatementPdf(Buffer.from('%PDF-broken')),

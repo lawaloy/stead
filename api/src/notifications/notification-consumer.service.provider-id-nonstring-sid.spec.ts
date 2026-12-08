@@ -60,6 +60,7 @@ describe('NotificationConsumerService non-string provider sid fallback', () => {
         recordNotificationPoll: jest.fn(),
         recordNotificationJob: jest.fn(),
       } as never,
+      { capture: jest.fn() } as never,
     );
   });
 

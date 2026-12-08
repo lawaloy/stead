@@ -1,7 +1,10 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConsentCategory } from '@prisma/client';
 import type {
@@ -11,6 +14,10 @@ import type {
 } from '../contracts/generated/types.gen';
 import { NotificationQueueService } from '../notifications/notification-queue.service';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  DELETION_LEDGER,
+  type DeletionLedger,
+} from '../deletion-ledger/deletion-ledger';
 import type { DeleteAccountDto } from './dto/delete-account.dto';
 import type { UpdateConsentsDto } from './dto/update-consents.dto';
 import type { UpdateProfileDto } from './dto/update-profile.dto';
@@ -22,9 +29,13 @@ const CONSENT_CATEGORIES = {
 
 @Injectable()
 export class AccountService {
+  private readonly logger = new Logger(AccountService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationQueueService,
+    @Inject(DELETION_LEDGER)
+    private readonly deletionLedger: DeletionLedger,
   ) {}
 
   async getAccount(userId: string): Promise<AccountResponse> {
@@ -232,6 +243,34 @@ export class AccountService {
     input: DeleteAccountDto,
   ): Promise<DeleteAccountResponse> {
     void input.confirmation;
+    const deletedAt = new Date();
+    await this.eraseAccount(userId, deletedAt);
+    return { ok: true, deletedAt: deletedAt.toISOString() };
+  }
+
+  /**
+   * Re-applies a deletion recorded in the ledger after a database restore,
+   * through the same erase path. Returns false when the account is already
+   * gone, so replaying the same entries again is a no-op.
+   */
+  async replayDeletion(userId: string): Promise<boolean> {
+    try {
+      await this.eraseAccount(userId, null);
+      return true;
+    } catch (error: unknown) {
+      if (error instanceof NotFoundException) return false;
+      throw error;
+    }
+  }
+
+  /**
+   * `deletedAt` set: a customer deletion, recorded in the deletion ledger
+   * inside the database transaction. If the ledger write fails the
+   * transaction rolls back and the deletion fails, rather than leaving a
+   * deletion that a later restore would silently undo. `null`: a replay of
+   * an entry that is already in the ledger.
+   */
+  private async eraseAccount(userId: string, deletedAt: Date | null) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { phone: true },
@@ -263,13 +302,25 @@ export class AccountService {
         if (deleted.count !== 1) {
           throw new NotFoundException('Account not found');
         }
+        if (deletedAt) await this.recordDeletion(userId, deletedAt);
       });
       this.notifications.finalizeAccountDeletion(userId);
     } catch (error: unknown) {
       this.notifications.restoreForAccount(userId);
       throw error;
     }
+  }
 
-    return { ok: true, deletedAt: new Date().toISOString() };
+  private async recordDeletion(accountId: string, deletedAt: Date) {
+    try {
+      await this.deletionLedger.append({ accountId, deletedAt });
+    } catch (error: unknown) {
+      this.logger.error('Deletion ledger write failed; deletion rolled back', {
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      });
+      throw new ServiceUnavailableException(
+        'Account deletion is temporarily unavailable. Try again shortly.',
+      );
+    }
   }
 }

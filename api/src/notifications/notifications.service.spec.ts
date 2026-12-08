@@ -85,6 +85,7 @@ describe('NotificationsService', () => {
           pending: 2,
           processing: 0,
           sent: 0,
+          unconfirmed: 0,
           failed: 0,
           deadLetter: 1,
         },

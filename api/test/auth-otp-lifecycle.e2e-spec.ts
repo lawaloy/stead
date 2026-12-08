@@ -482,26 +482,103 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
     expect(record.consumedAt).toEqual(expect.any(Date));
   });
 
-  it('rejects a superseded OTP after a newer code is issued', async () => {
-    const phone = '08010101010';
-    const first = await requestOtp(phone);
-
-    await prisma.otpCode.updateMany({
-      data: { createdAt: new Date(Date.now() - 2 * 60 * 1000) },
-    });
-
-    const second = await requestOtp(phone);
-    let latestOtp = second.otp;
-    if (latestOtp === first.otp) {
-      latestOtp = first.otp === '000000' ? '111111' : '000000';
-      const newest = await prisma.otpCode.findFirstOrThrow({
-        orderBy: { createdAt: 'desc' },
-      });
+  // Shift every code two minutes back, past the resend cooldown, while
+  // keeping their relative order so "newest" and "predecessor" stay distinct.
+  async function backdateCodes() {
+    for (const code of await prisma.otpCode.findMany()) {
       await prisma.otpCode.update({
-        where: { id: newest.id },
-        data: { codeHash: await bcrypt.hash(latestOtp, 4) },
+        where: { id: code.id },
+        data: { createdAt: new Date(code.createdAt.getTime() - 2 * 60 * 1000) },
       });
     }
+  }
+
+  async function distinctLatestOtp(previousOtps: string[], issued: string) {
+    if (!previousOtps.includes(issued)) return issued;
+    const replacement = ['000000', '111111', '222222', '333333'].find(
+      (candidate) => !previousOtps.includes(candidate),
+    ) as string;
+    const newest = await prisma.otpCode.findFirstOrThrow({
+      orderBy: { createdAt: 'desc' },
+    });
+    await prisma.otpCode.update({
+      where: { id: newest.id },
+      data: { codeHash: await bcrypt.hash(replacement, 4) },
+    });
+    return replacement;
+  }
+
+  it('accepts the code a resend replaced until its own expiry', async () => {
+    const phone = '08010101010';
+    const first = await requestOtp(phone);
+    await backdateCodes();
+    const second = await requestOtp(phone);
+    await distinctLatestOtp([first.otp], second.otp);
+
+    const verified = await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: first.otp })
+      .expect(201);
+    expect((verified.body as { token: string }).token).toEqual(
+      expect.any(String),
+    );
+
+    const records = await prisma.otpCode.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(records).toHaveLength(2);
+    expect(records.every((record) => record.consumedAt instanceof Date)).toBe(
+      true,
+    );
+    await expect(
+      prisma.authEvent.count({ where: { type: 'otp_verify_succeeded' } }),
+    ).resolves.toBe(1);
+  });
+
+  it('counts a wrong code once, against the newest code only', async () => {
+    const phone = '08011111112';
+    const first = await requestOtp(phone);
+    await backdateCodes();
+    const second = await requestOtp(phone);
+    const latestOtp = await distinctLatestOtp([first.otp], second.otp);
+    const wrongOtp = ['000000', '111111', '222222'].find(
+      (candidate) => candidate !== first.otp && candidate !== latestOtp,
+    ) as string;
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: wrongOtp })
+      .expect(400)
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          message: 'Invalid phone or code',
+        });
+      });
+
+    const records = await prisma.otpCode.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(records.map((record) => record.verifyAttempts)).toEqual([0, 1]);
+    expect(records.every((record) => record.consumedAt === null)).toBe(true);
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: latestOtp })
+      .expect(201);
+  });
+
+  it('accepts only the newest code and its immediate predecessor', async () => {
+    const phone = '08012222223';
+    const first = await requestOtp(phone);
+    await backdateCodes();
+    const second = await requestOtp(phone);
+    const middleOtp = await distinctLatestOtp([first.otp], second.otp);
+    await backdateCodes();
+    const third = await requestOtp(phone);
+    await distinctLatestOtp([first.otp, middleOtp], third.otp);
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
@@ -513,37 +590,41 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
           message: 'Invalid phone or code',
         });
       });
-
     await expect(
       prisma.authEvent.count({ where: { type: 'otp_verify_succeeded' } }),
     ).resolves.toBe(0);
 
-    const afterStale = await prisma.otpCode.findMany({
-      orderBy: { createdAt: 'asc' },
-    });
-    expect(afterStale).toHaveLength(2);
-    expect(afterStale[0]?.consumedAt).toBeNull();
-    expect(afterStale[0]?.verifyAttempts).toBe(0);
-    expect(afterStale[1]?.consumedAt).toBeNull();
-    expect(afterStale[1]?.verifyAttempts).toBe(1);
-
-    const latest = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/auth/verify-otp')
       .set('Idempotency-Key', randomUUID())
-      .send({ phone, countryIso: 'NG', otp: latestOtp })
+      .send({ phone, countryIso: 'NG', otp: middleOtp })
       .expect(201);
-    expect((latest.body as { token: string }).token).toEqual(
-      expect.any(String),
-    );
+  });
 
-    const records = await prisma.otpCode.findMany({
+  it('rejects the replaced code once its own expiry has passed', async () => {
+    const phone = '08013333334';
+    const first = await requestOtp(phone);
+    await backdateCodes();
+    const second = await requestOtp(phone);
+    await distinctLatestOtp([first.otp], second.otp);
+    const oldest = await prisma.otpCode.findFirstOrThrow({
       orderBy: { createdAt: 'asc' },
     });
-    expect(records[0]?.consumedAt).toEqual(expect.any(Date));
-    expect(records[1]?.consumedAt).toEqual(expect.any(Date));
-    await expect(
-      prisma.authEvent.count({ where: { type: 'otp_verify_succeeded' } }),
-    ).resolves.toBe(1);
+    await prisma.otpCode.update({
+      where: { id: oldest.id },
+      data: { expiresAt: new Date(Date.now() - 1_000) },
+    });
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: first.otp })
+      .expect(400)
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          message: 'Invalid phone or code',
+        });
+      });
   });
 
   it('rejects a superseded OTP after the newer code has already been consumed', async () => {

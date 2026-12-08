@@ -303,7 +303,13 @@ paths:
         '413':
           description: PDF exceeds the upload limit.
         '503':
-          description: PDF extraction is busy. Try again later.
+          description: Every PDF reader is busy and the short wait queue is full or timed out. Retry after the Retry-After delay.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              schema:
+                type: integer
+                minimum: 1
   /transactions/import/preview:
     post:
       operationId: previewTransactionImport

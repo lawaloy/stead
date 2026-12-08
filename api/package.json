@@ -18,6 +18,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "deletions:replay": "node dist/src/deletion-ledger/replay-deletions.cli.js",
     "lint": "eslint \"{src,test}/**/*.{ts,mts}\"",
     "lint:fix": "eslint \"{src,test}/**/*.{ts,mts}\" --fix",
     "pretest": "prisma generate",
@@ -99,6 +100,17 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage/api",
+    "coverageReporters": [
+      "text-summary"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 91,
+        "branches": 90,
+        "functions": 93,
+        "lines": 92
+      }
+    },
     "testEnvironment": "node",
     "setupFiles": [
       "<rootDir>/../test/jest-unit.setup.ts"

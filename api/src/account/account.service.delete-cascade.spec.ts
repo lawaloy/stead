@@ -30,6 +30,7 @@ describe('AccountService deleteAccount owned-row cascade', () => {
     service = new AccountService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationQueueService,
+      { append: jest.fn().mockResolvedValue(undefined) } as never,
     );
     prisma.user.findUnique.mockResolvedValue({ phone });
     notifications.beginAccountDeletion.mockResolvedValue([]);

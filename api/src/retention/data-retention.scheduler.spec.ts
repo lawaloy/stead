@@ -18,6 +18,7 @@ describe('DataRetentionScheduler', () => {
     notificationJobs: 0,
   });
   let retention: { purgeExpired: jest.Mock; retentionDays: number };
+  let deletionLedger: { expireBefore: jest.Mock };
   let scheduler: DataRetentionScheduler;
   let logSpy: jest.SpyInstance;
   let errorSpy: jest.SpyInstance;
@@ -33,8 +34,12 @@ describe('DataRetentionScheduler', () => {
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
     retention = { purgeExpired: jest.fn(), retentionDays: 30 };
+    deletionLedger = { expireBefore: jest.fn().mockResolvedValue(0) };
     scheduler = new DataRetentionScheduler(
       retention as unknown as DataRetentionService,
+      { recordRetentionRun: jest.fn() } as never,
+      { capture: jest.fn() } as never,
+      deletionLedger as never,
     );
   });
 
@@ -65,11 +70,41 @@ describe('DataRetentionScheduler', () => {
     await tick();
 
     expect(retention.purgeExpired).toHaveBeenCalledTimes(2);
-    expect(logSpy).toHaveBeenLastCalledWith('Data retention purge completed', {
+    expect(logSpy).toHaveBeenCalledWith('Data retention purge completed', {
       retentionDays: 30,
       ...result(2),
     });
     expect(JSON.stringify(logSpy.mock.calls)).not.toMatch(/\+\d{6,}|user_/);
+  });
+
+  it('expires deletion ledger entries older than the retention window', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-07T12:00:00.000Z') });
+    retention.purgeExpired.mockResolvedValue(result(0));
+    deletionLedger.expireBefore.mockResolvedValue(3);
+
+    await tick();
+
+    expect(deletionLedger.expireBefore).toHaveBeenCalledWith(
+      new Date('2026-11-07T12:00:00.000Z'),
+    );
+    expect(logSpy).toHaveBeenLastCalledWith(
+      'Deletion ledger expiry completed',
+      {
+        retentionDays: 30,
+        deletionLedgerExpired: 3,
+      },
+    );
+  });
+
+  it('reports a failed ledger expiry like a failed purge', async () => {
+    retention.purgeExpired.mockResolvedValue(result(0));
+    deletionLedger.expireBefore.mockRejectedValue(new Error('EACCES /var'));
+
+    await tick();
+
+    expect(errorSpy).toHaveBeenCalledWith('Data retention purge failed', {
+      errorName: 'Error',
+    });
   });
 
   it('skips a tick while a purge is still running', async () => {

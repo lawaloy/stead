@@ -37,7 +37,13 @@ type StoredNotificationJob = {
   id: string;
   type: string;
   payloadJson: string;
-  status: 'pending' | 'processing' | 'sent' | 'failed' | 'dead_letter';
+  status:
+    | 'pending'
+    | 'processing'
+    | 'sent'
+    | 'unconfirmed'
+    | 'failed'
+    | 'dead_letter';
   attempts: number;
   maxAttempts: number;
   nextRunAt: Date;
@@ -340,6 +346,34 @@ export class NotificationQueueService {
     }
   }
 
+  /**
+   * The provider answered 2xx without a usable message ID: the SMS may or may
+   * not have gone out. Terminal and never retried, because a retry could send
+   * a duplicate OTP; recorded separately from `sent` so it stays visible.
+   */
+  async markUnconfirmed(
+    job: NotificationJob,
+    input: { provider: string },
+  ): Promise<void> {
+    try {
+      await this.prisma.notificationJob.update({
+        where: { id: job.id },
+        data: {
+          payloadJson: REDACTED_PAYLOAD_JSON,
+          status: 'unconfirmed',
+          sentAt: new Date(),
+          provider: input.provider,
+          providerMessageId: null,
+          lastError: null,
+          failedAt: null,
+          lockedAt: null,
+        },
+      });
+    } catch (error: unknown) {
+      if (!this.isMissingRecord(error)) throw error;
+    }
+  }
+
   async markFailed(job: NotificationJob, error: unknown): Promise<void> {
     const attempts = job.attempts + 1;
     const terminal = attempts >= job.maxAttempts;
@@ -383,7 +417,7 @@ export class NotificationQueueService {
   async redactTerminalPayloads(): Promise<void> {
     await this.prisma.notificationJob.updateMany({
       where: {
-        status: { in: ['sent', 'dead_letter'] },
+        status: { in: ['sent', 'unconfirmed', 'dead_letter'] },
         NOT: { payloadJson: REDACTED_PAYLOAD_JSON },
       },
       data: { payloadJson: REDACTED_PAYLOAD_JSON },
@@ -418,6 +452,7 @@ export class NotificationQueueService {
       deadLettersLast24Hours,
       oldestPending,
       lastFailureAttempt,
+      unconfirmedLast24Hours,
     ] = await Promise.all([
       this.prisma.notificationJob.count({
         where: { status: 'pending', attempts: { gt: 0 } },
@@ -450,6 +485,9 @@ export class NotificationQueueService {
           notificationJob: { select: { status: true, lastError: true } },
         },
       }),
+      this.prisma.notificationJob.count({
+        where: { status: 'unconfirmed', sentAt: { gte: last24Hours } },
+      }),
     ]);
 
     return {
@@ -458,6 +496,7 @@ export class NotificationQueueService {
       staleProcessing,
       attemptFailuresLast24Hours,
       deadLettersLast24Hours,
+      unconfirmedLast24Hours,
       oldestPending: oldestPending ?? null,
       lastFailure: lastFailureAttempt
         ? {

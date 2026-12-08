@@ -1,4 +1,5 @@
 import * as Joi from 'joi';
+import { isAbsolute } from 'node:path';
 
 type EnvInput = {
   NODE_ENV?: string;
@@ -25,6 +26,7 @@ type EnvInput = {
   TWILIO_MESSAGING_SERVICE_SID?: string;
   TERMII_API_KEY?: string;
   TERMII_SENDER_ID?: string;
+  DELETION_LEDGER_PATH?: string;
 };
 
 export const envSchema = Joi.object({
@@ -79,6 +81,20 @@ export const envSchema = Joi.object({
     .min(1_000)
     .default(15 * 60 * 1000),
   DATA_RETENTION_DAYS: Joi.number().integer().min(1).max(3650).default(30),
+  DELETION_LEDGER_PATH: Joi.string().default('var/deletion-ledger.jsonl'),
+  // Unset concurrency defaults to os.availableParallelism() - 1 (at least 1),
+  // and an unset queue limit to four uploads per reader.
+  STATEMENT_PDF_CONCURRENCY: Joi.number().integer().min(1).max(64).optional(),
+  STATEMENT_PDF_QUEUE_LIMIT: Joi.number()
+    .integer()
+    .min(0)
+    .max(1_000)
+    .optional(),
+  STATEMENT_PDF_QUEUE_WAIT_MS: Joi.number()
+    .integer()
+    .min(0)
+    .max(10_000)
+    .default(2_000),
   SMS_PROVIDER: Joi.string().valid('twilio', 'termii', 'dev').default('twilio'),
   DEV_EXPOSE_OTP: Joi.string().valid('true', 'false').default('false'),
   SMS_PROVIDER_TIMEOUT_MS: Joi.number()
@@ -127,6 +143,16 @@ export const envSchema = Joi.object({
     if (value.NODE_ENV === 'production' && exposeOtp) {
       return helpers.message({
         custom: 'DEV_EXPOSE_OTP=true is not allowed when NODE_ENV=production',
+      });
+    }
+
+    if (
+      value.NODE_ENV === 'production' &&
+      !isAbsolute(value.DELETION_LEDGER_PATH ?? '')
+    ) {
+      return helpers.message({
+        custom:
+          'DELETION_LEDGER_PATH must be an absolute path outside the database host when NODE_ENV=production',
       });
     }
 

@@ -1,6 +1,14 @@
 import { deflateSync } from 'node:zlib';
-import { extractStatementPdf } from './statement-pdf';
+import { StatementPdfPool } from './statement-pdf';
 import { parseTransactionImport } from './transaction-import.parser';
+
+const pool = new StatementPdfPool({
+  concurrency: 2,
+  queueLimit: 50,
+  queueWaitMs: 10_000,
+});
+const extractStatementPdf = (bytes?: Buffer) => pool.extract(bytes);
+afterAll(() => pool.close());
 
 type Text = [text: string, x: number, y: number];
 

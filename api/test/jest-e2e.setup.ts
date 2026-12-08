@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 const e2eDatabaseUrl =
   process.env.E2E_DATABASE_URL ||
   process.env.DATABASE_URL ||
@@ -34,3 +37,8 @@ process.env.AUTH_INSPECTION_OPERATOR_USER_IDS =
   process.env.AUTH_INSPECTION_OPERATOR_USER_IDS || 'operator-e2e';
 process.env.SMS_PROVIDER = process.env.SMS_PROVIDER || 'dev';
 process.env.DEV_EXPOSE_OTP = process.env.DEV_EXPOSE_OTP || 'true';
+// One ledger per e2e worker, outside the repository.
+process.env.DELETION_LEDGER_PATH = join(
+  tmpdir(),
+  `stead-e2e-deletion-ledger-${process.pid}.jsonl`,
+);

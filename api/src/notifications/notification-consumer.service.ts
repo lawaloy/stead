@@ -10,6 +10,10 @@ import { SmsService } from '../sms/sms.service';
 import { NotificationQueueService } from './notification-queue.service';
 import { NotificationJob } from './notification.types';
 import {
+  ERROR_REPORTER,
+  type ErrorReporter,
+} from '../observability/error-reporter';
+import {
   OBSERVABILITY_METRICS,
   type ObservabilityMetrics,
 } from '../observability/metrics';
@@ -18,6 +22,16 @@ import {
   createOperationId,
   runWithOperation,
 } from '../observability/request-context';
+
+/** Providers whose 2xx answer must carry a message ID to count as sent. */
+const LIVE_PROVIDERS = new Set(['twilio', 'termii']);
+
+export class SmsDeliveryUnconfirmedError extends Error {
+  constructor() {
+    super('SMS provider accepted the message without a message ID');
+    this.name = 'SmsDeliveryUnconfirmedError';
+  }
+}
 
 @Injectable()
 export class NotificationConsumerService
@@ -32,6 +46,8 @@ export class NotificationConsumerService
     private readonly sms: SmsService,
     @Inject(OBSERVABILITY_METRICS)
     private readonly metrics: ObservabilityMetrics,
+    @Inject(ERROR_REPORTER)
+    private readonly errors: ErrorReporter,
   ) {}
 
   async onModuleInit() {
@@ -77,6 +93,10 @@ export class NotificationConsumerService
         this.logger.error('Notification poll failed', {
           errorName: error instanceof Error ? error.name : 'UnknownError',
         });
+        void this.errors.capture(error, {
+          operation: operationName,
+          background: true,
+        });
       } finally {
         this.metrics.recordNotificationPoll({
           outcome,
@@ -90,7 +110,8 @@ export class NotificationConsumerService
   private async processClaimedJob(job: NotificationJob) {
     const started = performance.now();
     let provider = 'none';
-    let outcome: 'sent' | 'cancelled' | 'retry' | 'dead_letter' | 'error' =
+    let outcome:
+      'sent' | 'unconfirmed' | 'cancelled' | 'retry' | 'dead_letter' | 'error' =
       'error';
     try {
       if (!(await this.queue.canDeliver(job))) {
@@ -104,6 +125,27 @@ export class NotificationConsumerService
 
       const result = await this.processJob(job);
       provider = result.provider ?? 'unknown';
+      if (LIVE_PROVIDERS.has(provider) && !result.providerMessageId) {
+        // Accepted but unconfirmed: never retried, since a retry could send a
+        // duplicate OTP. Recorded and reported so a misbehaving provider shows.
+        await this.queue.markUnconfirmed(job, { provider });
+        outcome = 'unconfirmed';
+        this.metrics.recordUnconfirmedDelivery({ provider, type: job.type });
+        this.logger.warn('Notification job accepted but unconfirmed', {
+          jobId: job.id,
+          type: job.type,
+          provider,
+          attempt: job.attempts + 1,
+        });
+        void this.errors.capture(new SmsDeliveryUnconfirmedError(), {
+          operation: 'notifications.job',
+          background: true,
+          jobType: job.type,
+          provider,
+          condition: 'sms_delivery_unconfirmed',
+        });
+        return;
+      }
       await this.queue.markSucceeded(job, result);
       outcome = 'sent';
       this.logger.log('Notification job sent', {
@@ -114,14 +156,23 @@ export class NotificationConsumerService
       });
     } catch (error: unknown) {
       await this.queue.markFailed(job, error);
-      outcome = job.attempts + 1 >= job.maxAttempts ? 'dead_letter' : 'retry';
+      const terminal = job.attempts + 1 >= job.maxAttempts;
+      outcome = terminal ? 'dead_letter' : 'retry';
       this.logger.warn('Notification job failed', {
         jobId: job.id,
         type: job.type,
         attempt: job.attempts + 1,
-        terminal: job.attempts + 1 >= job.maxAttempts,
+        terminal,
         errorName: error instanceof Error ? error.name : 'UnknownError',
       });
+      // Retries are expected; only a dead-lettered job needs attention.
+      if (terminal)
+        void this.errors.capture(error, {
+          operation: 'notifications.job',
+          background: true,
+          jobType: job.type,
+          terminal: true,
+        });
     } finally {
       this.metrics.recordNotificationJob({
         type: job.type,

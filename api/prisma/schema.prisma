@@ -82,6 +82,7 @@ enum NotificationJobStatus {
   pending
   processing
   sent
+  unconfirmed
   failed
   dead_letter
 }

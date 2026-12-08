@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TransactionsController } from './transactions.controller';
 import { TransactionsService } from './transactions.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { StatementPdfBusyException, StatementPdfPool } from './statement-pdf';
 
 describe('TransactionsController', () => {
   let controller: TransactionsController;
@@ -13,6 +14,7 @@ describe('TransactionsController', () => {
     previewImport: jest.fn(),
     confirmImport: jest.fn(),
   };
+  const statementPdf = { extract: jest.fn() };
 
   beforeEach(async () => {
     const moduleBuilder = Test.createTestingModule({
@@ -22,6 +24,7 @@ describe('TransactionsController', () => {
           provide: TransactionsService,
           useValue: transactions,
         },
+        { provide: StatementPdfPool, useValue: statementPdf },
       ],
     });
 
@@ -88,5 +91,41 @@ describe('TransactionsController', () => {
     void controller.remove(req as never, 'tx_1');
 
     expect(transactions.remove).toHaveBeenCalledWith('user_1', 'tx_1');
+  });
+
+  describe('extractPdf', () => {
+    const file = { buffer: Buffer.from('%PDF-1.4') };
+    const response = () => ({ setHeader: jest.fn() });
+
+    it('returns the extracted statement', async () => {
+      statementPdf.extract.mockResolvedValue({ csv: 'Date' });
+      const res = response();
+      await expect(controller.extractPdf(res as never, file)).resolves.toEqual({
+        csv: 'Date',
+      });
+      expect(statementPdf.extract).toHaveBeenCalledWith(file.buffer);
+      expect(res.setHeader).not.toHaveBeenCalled();
+    });
+
+    it('tells a busy client when to retry', async () => {
+      const busy = new StatementPdfBusyException(2);
+      statementPdf.extract.mockRejectedValue(busy);
+      const res = response();
+      await expect(controller.extractPdf(res as never, file)).rejects.toBe(
+        busy,
+      );
+      expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '2');
+    });
+
+    it('passes other failures through without a retry hint', async () => {
+      const failure = new Error('Unable to read this PDF.');
+      statementPdf.extract.mockRejectedValue(failure);
+      const res = response();
+      await expect(controller.extractPdf(res as never, undefined)).rejects.toBe(
+        failure,
+      );
+      expect(statementPdf.extract).toHaveBeenCalledWith(undefined);
+      expect(res.setHeader).not.toHaveBeenCalled();
+    });
   });
 });

@@ -69,6 +69,7 @@ describe('NotificationConsumerService', () => {
       queue as never,
       sms as never,
       metrics as never,
+      { capture: jest.fn() } as never,
     );
   });
 
@@ -254,25 +255,6 @@ describe('NotificationConsumerService', () => {
 
       expect(queue.markSucceeded).toHaveBeenCalledWith(job, {
         provider: 'dev',
-        providerMessageId: null,
-      });
-    },
-  );
-
-  it.each([{ sid: 123 }, { message_id: true }, { sid: null, message_id: 99 }])(
-    'records a null provider message id when sid/message_id are non-strings (%p)',
-    async (response) => {
-      queue.claimReadyJob.mockResolvedValue(job);
-      sms.sendOtp.mockResolvedValue({
-        ok: true,
-        provider: 'twilio',
-        response,
-      });
-
-      await tick();
-
-      expect(queue.markSucceeded).toHaveBeenCalledWith(job, {
-        provider: 'twilio',
         providerMessageId: null,
       });
     },

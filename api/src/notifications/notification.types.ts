@@ -12,7 +12,7 @@ export type {
 
 export type NotificationEventType = 'otp.requested' | ReadinessAlertType;
 export type NotificationJobStatus =
-  'pending' | 'processing' | 'sent' | 'failed' | 'dead_letter';
+  'pending' | 'processing' | 'sent' | 'unconfirmed' | 'failed' | 'dead_letter';
 
 export interface RedactedNotificationPayload {
   phone: '<redacted>';

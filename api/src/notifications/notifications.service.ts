@@ -24,6 +24,7 @@ export class NotificationsService {
           pending: summary.pending ?? 0,
           processing: summary.processing ?? 0,
           sent: summary.sent ?? 0,
+          unconfirmed: summary.unconfirmed ?? 0,
           failed: summary.failed ?? 0,
           deadLetter: summary.dead_letter ?? 0,
         },
