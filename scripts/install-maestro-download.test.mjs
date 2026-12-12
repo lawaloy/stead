@@ -9,17 +9,18 @@ test('a failed Maestro download is rejected before extraction or execution', asy
   const directory = mkdtempSync(join(tmpdir(), 'stead maestro download '));
   const installation = join(directory, 'installation');
   const originalFetch = globalThis.fetch;
-  let requested;
+  const requested = [];
   globalThis.fetch = async (url) => {
-    requested = String(url);
-    return { ok: false, status: 503 };
+    requested.push(String(url));
+    return new Response(null, { status: 404 });
   };
   try {
     await assert.rejects(
       installMaestro({ directory: installation }),
-      /Maestro download failed: HTTP 503/,
+      /HTTP 404.*maestro\.zip.*attempt 1\/3/,
     );
-    assert.match(requested, /\/cli-[\d.]+\/maestro\.zip$/);
+    assert.equal(requested.length, 1);
+    assert.match(requested[0], /\/cli-[\d.]+\/maestro\.zip$/);
     assert.equal(existsSync(installation), false);
   } finally {
     globalThis.fetch = originalFetch;

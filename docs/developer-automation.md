@@ -56,13 +56,21 @@ system-image identity. Use the pinned AOSP image and `pixel_6` profile.
 Set `JAVA_HOME` and `ANDROID_HOME` when discovery needs help. On Windows, run
 Windows Node and SDK tools together.
 
+The Android build verifies a local copy of React Native's Foojay Gradle plugin
+against pinned SHA-256 digests. Cold builds fetch the four artifacts from the
+Gradle Plugin Portal. The simulator build caches them independently of the APK
+and package lockfiles.
+
 The controlled runner needs an x86_64 Linux Docker engine exposing usable
 `/dev/kvm`, including on supported WSL2 installations, and at least 10 GiB of
 engine memory (9 GiB runner plus 1 GiB reserve). Its first build downloads the
 pinned tools; later local builds reuse Docker layers. CI restores dependency
-layers from a repository-scoped BuildKit cache keyed by the immutable
-toolchain, Docker recipe, and package inputs, while rebuilding the exact source
-and transferred-APK layers. The cache is an acceleration only and cannot
+layers from a repository-scoped BuildKit cache. When API or mobile package
+inputs change, CI can restore layers built with the same toolchain and Docker
+recipe. BuildKit checks layer inputs against the current source and transferred
+APK. On a cold install, Maestro and Android SDK archive downloads retry eligible
+transport and HTTP failures up to two times. Each archive must pass its pinned
+checksum before extraction. The cache is an acceleration only and cannot
 replace source or artifact identity checks. Host-managed Android needs at least
 5 GiB of available RAM before emulator allocation. Builds finish before booting
 fresh emulators; readiness checks reject blocking system dialogs. Host CPU/RAM,

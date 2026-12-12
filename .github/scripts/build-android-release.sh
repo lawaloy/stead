@@ -10,6 +10,7 @@ SDK="${ANDROID_HOME:-$ROOT/.tmp/android-sdk}"
 
 test -d "$MOBILE/android"
 test -d "$SDK"
+node "$ROOT/scripts/android-foojay.mjs"
 # Source maps are kept as workflow artifacts. Uploading them to Sentry needs
 # organization credentials and is a later, explicit setup step.
 export SENTRY_DISABLE_AUTO_UPLOAD=true
@@ -45,6 +46,7 @@ env "${signing_env[@]}" \
   ANDROID_HOME="$SDK" \
   ANDROID_SDK_ROOT="$SDK" \
   ./gradlew app:assembleRelease app:bundleRelease \
+  --init-script "$ROOT/.tmp/android-foojay/repository.init.gradle" \
   --no-daemon \
   --max-workers=2 \
   -Pandroid.builder.sdkDownload=false

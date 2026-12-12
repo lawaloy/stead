@@ -50,7 +50,7 @@ const background = (pending: Promise<unknown>) => {
 
 describe('StatementPdfPool', () => {
   let pool: StatementPdfPool;
-  const create = (
+  const coldPool = (
     options: Partial<ConstructorParameters<typeof StatementPdfPool>[0]> = {},
   ) =>
     (pool = new StatementPdfPool({
@@ -59,6 +59,13 @@ describe('StatementPdfPool', () => {
       queueWaitMs: 1_000,
       ...options,
     }));
+  const create = (
+    options?: Partial<ConstructorParameters<typeof StatementPdfPool>[0]>,
+  ) => {
+    coldPool(options);
+    pool.onModuleInit();
+    workers()[0].emit('message', 'ready');
+  };
 
   beforeEach(() => {
     workers().length = 0;
@@ -69,7 +76,7 @@ describe('StatementPdfPool', () => {
   });
 
   it('rejects anything that is not a PDF before using a reader', async () => {
-    create();
+    coldPool();
     await expect(pool.extract(undefined)).rejects.toThrow(
       'Choose a valid PDF statement.',
     );
@@ -153,6 +160,46 @@ describe('StatementPdfPool', () => {
     workers()[0].emit('message', result);
     await expect(first).resolves.toEqual(result);
     expect(workers()[0].posted).toHaveLength(1);
+  });
+
+  it('returns busy during startup and gives a retried upload its own extraction budget', async () => {
+    jest.useFakeTimers();
+    coldPool({ queueWaitMs: 2_000 });
+    pool.onModuleInit();
+    const first = pool.extract(bytes);
+    jest.advanceTimersByTime(16_000);
+    await expect(first).rejects.toMatchObject({ retryAfterSeconds: 2 });
+    expect(workers()[0].posted).toEqual([]);
+
+    const retry = pool.extract(bytes);
+    const [worker] = workers();
+    worker.emit('message', 'ready');
+    expect(workers()).toHaveLength(1);
+    expect(worker.posted).toEqual([bytes]);
+    jest.advanceTimersByTime(14_999);
+    worker.emit('message', result);
+    await expect(retry).resolves.toEqual(result);
+  });
+
+  it('retires a stalled startup and lets another reader serve the next request', async () => {
+    jest.useFakeTimers();
+    coldPool();
+    pool.onModuleInit();
+    jest.advanceTimersByTime(30_000);
+    expect(workers()[0].terminate).toHaveBeenCalled();
+    const next = pool.extract(bytes);
+    expect(workers()).toHaveLength(2);
+    workers()[1].emit('message', 'ready');
+    workers()[1].emit('message', result);
+    await expect(next).resolves.toEqual(result);
+  });
+
+  it('reports a worker bootstrap error as temporary unavailability', async () => {
+    coldPool();
+    const pending = pool.extract(bytes);
+    workers()[0].emit('error', new Error('unable to load reader'));
+    await expect(pending).rejects.toBeInstanceOf(StatementPdfBusyException);
+    expect(workers()[0].posted).toHaveLength(0);
   });
 
   it('times out a slow statement and replaces its reader', async () => {

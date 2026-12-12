@@ -200,6 +200,12 @@ jobs:
       - name: Install locked Android SDK
         if: steps.android-app-cache.outputs.cache-hit != 'true'
         run: npm run tools:install:android -- --accept-licenses
+      - name: Cache pinned Foojay plugin artifacts
+        if: steps.android-app-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .tmp/android-foojay/repository
+          key: android-foojay-${{ hashFiles('scripts/android-foojay.mjs') }}
       - name: Build Android simulator app
         if: steps.android-app-cache.outputs.cache-hit != 'true'
         run: npm run native -- build --platform android
@@ -408,9 +414,12 @@ jobs:
         uses: docker/setup-buildx-action@v4
       - name: Restore Android container build cache
         uses: actions/cache@v4
+        env:
+          TOOL_CACHE_PREFIX: android-container-buildkit-${{ runner.os }}-v2-${{ hashFiles('.github/native-container/**', '.github/ci.env', '.github/android-sdk-lock.json', 'package.json', 'package-lock.json', 'scripts/install-maestro.mjs', 'scripts/android-sdk.mjs', 'scripts/archive-utils.mjs', 'scripts/toolchain.mjs', 'scripts/process-utils.mjs') }}-
         with:
           path: .tmp/android-buildkit-cache
-          key: android-container-buildkit-${{ runner.os }}-v1-${{ hashFiles('.github/native-container/**', '.github/ci.env', '.github/android-sdk-lock.json', 'package.json', 'package-lock.json', 'api/package.json', 'api/package-lock.json', 'api/prisma.config.ts', 'api/prisma/**', 'mobile/package.json', 'mobile/package-lock.json', 'scripts/install-maestro.mjs', 'scripts/android-sdk.mjs', 'scripts/archive-utils.mjs', 'scripts/toolchain.mjs', 'scripts/process-utils.mjs') }}
+          key: ${{ env.TOOL_CACHE_PREFIX }}${{ hashFiles('api/package.json', 'api/package-lock.json', 'api/prisma.config.ts', 'api/prisma/**', 'mobile/package.json', 'mobile/package-lock.json') }}
+          restore-keys: ${{ env.TOOL_CACHE_PREFIX }}
       - name: Run Android native journey
         env:
           STEAD_ANDROID_BUILDKIT_CACHE: ${{ github.workspace }}/.tmp/android-buildkit-cache
