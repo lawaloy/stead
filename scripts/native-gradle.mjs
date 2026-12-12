@@ -35,6 +35,7 @@ export const waitForBuildExit = async (
 
 export const buildAndroidGradle = async ({
   directory,
+  pluginRepositoryInit,
   sdk,
   env,
   signal,
@@ -58,6 +59,10 @@ export const buildAndroidGradle = async ({
         ),
         [
           'app:assembleDebug',
+          '--info',
+          ...(pluginRepositoryInit
+            ? ['--init-script', pluginRepositoryInit]
+            : []),
           '--no-daemon',
           '--max-workers=2',
           '-Pkotlin.compiler.execution.strategy=in-process',
