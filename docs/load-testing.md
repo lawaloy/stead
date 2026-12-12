@@ -119,11 +119,14 @@ such workers capped throughput near 8 to 10 statements per second, and
 spawning workers on the main thread added up to 38 ms (p99) of event-loop
 delay. Parsing itself was neither redundant nor run on the event loop.
 
-**Fix.** Readers are now long-lived worker threads, reused between uploads
-and replaced after 200 statements, a failure, or the 15 s timeout.
+Readers are long-lived worker threads. The API starts one at module
+initialization. Each reader loads pdf.js and signals readiness before receiving
+any statement. The 15 s parsing limit starts when the pool hands a ready reader
+the PDF. A reader is replaced after 200 statements, a failure, or a parsing
+timeout. A worker that spends 30 s starting up is retired.
 `STATEMENT_PDF_CONCURRENCY` sets their count (default
 `os.availableParallelism() - 1`, at least 1, leaving a core for the event
-loop). Uploads that find every reader busy wait up to
+loop). Uploads waiting for a starting or busy reader wait up to
 `STATEMENT_PDF_QUEUE_WAIT_MS` (default 2 s) in a queue of
 `STATEMENT_PDF_QUEUE_LIMIT` (default four per reader), then get `503` with
 `Retry-After`. The mobile client waits that long (capped at 10 s) and retries
