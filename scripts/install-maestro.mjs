@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
   createReadStream,
-  createWriteStream,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,11 +12,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { ROOT, TOOLCHAIN, assertToolVersion } from './toolchain.mjs';
 import { runCommand } from './process-utils.mjs';
+import { downloadArchive } from './archive-utils.mjs';
 
 export const verifyMaestroArchive = async (
   archive,
@@ -60,14 +58,9 @@ export const installMaestro = async ({
     try {
       if (!archive) {
         archive = join(temporary, 'maestro.zip');
-        const response = await fetch(
+        await downloadArchive(
           `https://github.com/mobile-dev-inc/Maestro/releases/download/cli-${TOOLCHAIN.MAESTRO_VERSION}/maestro.zip`,
-        );
-        if (!response.ok)
-          throw new Error(`Maestro download failed: HTTP ${response.status}.`);
-        await pipeline(
-          Readable.fromWeb(response.body),
-          createWriteStream(archive),
+          archive,
         );
       }
       archive = resolve(archive);
