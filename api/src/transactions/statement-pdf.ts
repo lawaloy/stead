@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  Logger,
   type OnModuleDestroy,
+  type OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -11,6 +13,8 @@ import type { ExtractedStatement } from '../contracts/generated/types.gen';
 
 export const MAX_STATEMENT_PDF_BYTES = 4 * 1024 * 1024;
 const EXTRACTION_TIMEOUT_MS = 15_000;
+// Bound a hung worker bootstrap independently of the wait allowed per upload.
+const READER_STARTUP_TIMEOUT_MS = 30_000;
 // Replace a reader after this many statements so pdf.js state in one worker
 // cannot grow without bound. The replacement costs one cold start (~0.2 s).
 export const STATEMENT_PDF_JOBS_PER_READER = 200;
@@ -57,13 +61,20 @@ type Reader = {
  * is configurable, and uploads that find every reader busy wait briefly in a
  * bounded queue before a 503 with Retry-After.
  */
-export class StatementPdfPool implements OnModuleDestroy {
+export class StatementPdfPool implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(StatementPdfPool.name);
   private readonly idle: Reader[] = [];
+  private readonly starting = new Map<Reader, NodeJS.Timeout>();
   private readonly queue: Job[] = [];
   private active = 0;
   private closed = false;
 
   constructor(private readonly options: StatementPdfPoolOptions) {}
+
+  onModuleInit() {
+    // Load pdf.js ahead of the first upload. Other readers start on demand.
+    this.spawn();
+  }
 
   async extract(bytes?: Buffer): Promise<ExtractedStatement> {
     if (!bytes || bytes.subarray(0, 5).toString('ascii') !== '%PDF-')
@@ -71,8 +82,12 @@ export class StatementPdfPool implements OnModuleDestroy {
     return new Promise<ExtractedStatement>((resolve, reject) => {
       const job: Job = { bytes, resolve, reject };
       if (this.closed) return reject(this.busy());
-      if (this.active < this.options.concurrency) return this.run(job);
-      if (this.queue.length >= this.options.queueLimit)
+      const reader = this.idle.pop();
+      if (reader) return this.run(job, reader);
+      if (
+        this.active + this.queue.length >=
+        this.options.concurrency + this.options.queueLimit
+      )
         return reject(this.busy());
       job.waitTimer = setTimeout(() => {
         this.queue.splice(this.queue.indexOf(job), 1);
@@ -80,6 +95,7 @@ export class StatementPdfPool implements OnModuleDestroy {
       }, this.options.queueWaitMs);
       job.waitTimer.unref();
       this.queue.push(job);
+      this.ensureCapacity();
     });
   }
 
@@ -89,7 +105,11 @@ export class StatementPdfPool implements OnModuleDestroy {
       clearTimeout(job.waitTimer);
       job.reject(this.busy());
     }
-    await Promise.all(this.idle.splice(0).map((reader) => this.retire(reader)));
+    await Promise.all(
+      [...this.idle.splice(0), ...this.starting.keys()].map((reader) =>
+        this.retire(reader),
+      ),
+    );
   }
 
   onModuleDestroy() {
@@ -102,9 +122,8 @@ export class StatementPdfPool implements OnModuleDestroy {
     );
   }
 
-  private run(job: Job) {
+  private run(job: Job, reader: Reader) {
     this.active++;
-    const reader = this.idle.pop() ?? this.spawn();
     reader.jobs++;
     const timer = setTimeout(
       () =>
@@ -139,38 +158,70 @@ export class StatementPdfPool implements OnModuleDestroy {
   }
 
   private next() {
-    while (this.active < this.options.concurrency && this.queue.length) {
+    while (this.idle.length && this.queue.length) {
       const job = this.queue.shift()!;
       clearTimeout(job.waitTimer);
-      this.run(job);
+      this.run(job, this.idle.pop()!);
+    }
+    this.ensureCapacity();
+  }
+
+  private ensureCapacity() {
+    while (
+      !this.closed &&
+      this.queue.length > this.starting.size &&
+      this.active + this.starting.size < this.options.concurrency
+    ) {
+      if (!this.spawn()) break;
     }
   }
 
-  private spawn(): Reader {
+  private spawn() {
     // Node can execute the source worker directly during tests. Production
     // uses the compiled module alongside this file in dist.
     const module = __filename.endsWith('.ts')
       ? 'statement-pdf.worker.mts'
       : 'statement-pdf.worker.mjs';
-    const worker = new Worker(join(__dirname, module), {
-      resourceLimits: { maxOldGenerationSizeMb: 96 },
-      stdout: true,
-      stderr: true,
-      execArgv: [],
-    });
-    // An idle reader must not keep the process alive on shutdown.
-    worker.unref();
+    let worker: Worker;
+    try {
+      worker = new Worker(join(__dirname, module), {
+        resourceLimits: { maxOldGenerationSizeMb: 96 },
+        stdout: true,
+        stderr: true,
+        execArgv: [],
+      });
+    } catch {
+      this.logger.warn('Unable to start a PDF reader worker.');
+      return false;
+    }
     const reader: Reader = { worker, jobs: 0 };
-    worker.on('message', (result: ExtractedStatement | { error: string }) =>
-      reader.settle?.(
-        (job) =>
-          'error' in result
-            ? job.reject(new BadRequestException(result.error))
-            : job.resolve(result),
-        true,
-      ),
+    const startup = setTimeout(
+      () => this.startupFailed(reader, 'timed out'),
+      READER_STARTUP_TIMEOUT_MS,
     );
-    worker.on('error', () =>
+    this.starting.set(reader, startup.unref());
+    worker.on(
+      'message',
+      (result: 'ready' | ExtractedStatement | { error: string }) => {
+        if (result === 'ready') {
+          if (!this.starting.delete(reader)) return;
+          clearTimeout(startup);
+          this.idle.push(reader);
+          this.next();
+          return;
+        }
+        reader.settle?.(
+          (job) =>
+            'error' in result
+              ? job.reject(new BadRequestException(result.error))
+              : job.resolve(result),
+          true,
+        );
+      },
+    );
+    worker.on('error', () => {
+      if (this.starting.has(reader))
+        return this.startupFailed(reader, 'failed');
       reader.settle?.(
         (job) =>
           job.reject(
@@ -179,9 +230,11 @@ export class StatementPdfPool implements OnModuleDestroy {
             ),
           ),
         false,
-      ),
-    );
+      );
+    });
     worker.on('exit', () => {
+      if (this.starting.has(reader))
+        return this.startupFailed(reader, 'exited');
       const index = this.idle.indexOf(reader);
       if (index >= 0) this.idle.splice(index, 1);
       reader.settle?.(
@@ -194,11 +247,25 @@ export class StatementPdfPool implements OnModuleDestroy {
         false,
       );
     });
-    return reader;
+    // Install message listeners before releasing the worker's event-loop reference.
+    worker.unref();
+    return true;
+  }
+
+  private startupFailed(reader: Reader, reason: string) {
+    this.logger.warn(`PDF reader startup ${reason}.`);
+    void this.retire(reader);
+    const job = this.queue.shift();
+    if (job) {
+      clearTimeout(job.waitTimer);
+      job.reject(this.busy());
+    }
+    this.ensureCapacity();
   }
 
   private async retire(reader: Reader) {
-    reader.worker.removeAllListeners();
+    clearTimeout(this.starting.get(reader));
+    this.starting.delete(reader);
     try {
       await reader.worker.terminate();
     } catch {

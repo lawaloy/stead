@@ -29,6 +29,7 @@ import {
 } from './android-emulator.mjs';
 import { IOS_SIMULATOR_RECEIPT_ENV, iosEnvironment } from './ios-setup.mjs';
 import { buildAndroidGradle } from './native-gradle.mjs';
+import { prepareFoojayRepository } from './android-foojay.mjs';
 import {
   repeatJourneys,
   runMaestroCommand,
@@ -275,6 +276,7 @@ const buildApp = async (platform, options, projectReady = false) => {
     );
     await buildAndroidGradle({
       directory: join(MOBILE, 'android'),
+      pluginRepositoryInit: await prepareFoojayRepository(),
       sdk: tools.sdk,
       env,
       signal,

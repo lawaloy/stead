@@ -1,5 +1,5 @@
 import { parentPort } from 'node:worker_threads';
-import { getDocumentProxy } from 'unpdf';
+import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
 
 type Cell = { text: string; x: number; right: number; y: number };
 const layoutError =
@@ -208,4 +208,6 @@ async function handle(bytes: Uint8Array) {
     parentPort!.postMessage({ error: message });
   }
 }
+await getResolvedPDFJS();
 parentPort!.on('message', (bytes: Uint8Array) => void handle(bytes));
+parentPort!.postMessage('ready');
