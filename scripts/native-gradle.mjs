@@ -65,6 +65,7 @@ export const buildAndroidGradle = async ({
             : []),
           '--no-daemon',
           '--max-workers=2',
+          `-Dorg.gradle.internal.repository.initial.backoff=${TOOLCHAIN.GRADLE_REPOSITORY_INITIAL_BACKOFF_MS}`,
           '-Pkotlin.compiler.execution.strategy=in-process',
           '-Pandroid.builder.sdkDownload=false',
           `-PreactNativeArchitectures=${TOOLCHAIN.ANDROID_ARCH}`,

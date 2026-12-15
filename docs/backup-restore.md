@@ -80,6 +80,9 @@ appends each customer deletion to a ledger **outside** the database:
 
 - Each entry holds only the internal account ID and the deletion time. No
   phone number, name, or other personal data.
+- The writer records UTC timestamps. When replaying older year-first dates
+  such as `2026/12/01` or `2026.12.01 14:30:00`, a missing timezone means
+  UTC. An explicit offset determines the instant on every restore host.
 - The entry is written inside the deletion's database transaction, just
   before it commits. If the ledger write fails, the transaction rolls back
   and the customer gets a 503 asking them to retry, so a deletion is never

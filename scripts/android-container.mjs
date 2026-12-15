@@ -88,8 +88,9 @@ export const containerBuildArguments = ({
   image,
   cacheFrom,
   cacheTo,
+  useBuildx = Boolean(cacheFrom || cacheTo),
 }) => [
-  ...(cacheTo ? ['buildx', 'build', '--load'] : ['build']),
+  ...(useBuildx ? ['buildx', 'build', '--load'] : ['build']),
   '--progress=plain',
   '--platform=linux/amd64',
   ...(cacheFrom ? ['--cache-from', `type=local,src=${cacheFrom}`] : []),
@@ -221,9 +222,11 @@ export const containerAndroidWorkflow = async (options) => {
     const buildCache = resolveContainerBuildCache(
       process.env.STEAD_ANDROID_BUILDKIT_CACHE,
     );
-    const nextBuildCache = buildCache
-      ? `${buildCache}.next-${randomBytes(4).toString('hex')}`
-      : null;
+    const nextBuildCache =
+      buildCache &&
+      process.env.STEAD_ANDROID_BUILDKIT_CACHE_READ_ONLY !== 'true'
+        ? `${buildCache}.next-${randomBytes(4).toString('hex')}`
+        : null;
     if (nextBuildCache)
       await rm(nextBuildCache, { recursive: true, force: true });
     try {
@@ -231,6 +234,7 @@ export const containerAndroidWorkflow = async (options) => {
         containerBuildArguments({
           context,
           image,
+          useBuildx: Boolean(buildCache),
           cacheFrom:
             buildCache && existsSync(join(buildCache, 'index.json'))
               ? buildCache
@@ -240,7 +244,7 @@ export const containerAndroidWorkflow = async (options) => {
         join(output, 'build.log'),
         signal,
       );
-      if (buildCache) {
+      if (nextBuildCache) {
         await rm(buildCache, { recursive: true, force: true });
         await rename(nextBuildCache, buildCache);
       }

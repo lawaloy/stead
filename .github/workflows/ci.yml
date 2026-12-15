@@ -170,6 +170,8 @@ jobs:
       - name: Unit tests
         env:
           NODE_OPTIONS: --max-old-space-size=5120
+          # Exercise date handling outside UTC, including daylight-saving changes.
+          TZ: America/Chicago
         run: npm run test -- --ci --runInBand --coverage
 
       - name: Install shared runner dependencies

@@ -4,6 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/.github/ci.env"
 MOBILE="$ROOT/mobile"
 OUT_DIR="${OUT_DIR:-$MOBILE/.ci/release/android}"
 SDK="${ANDROID_HOME:-$ROOT/.tmp/android-sdk}"
@@ -49,6 +50,7 @@ env "${signing_env[@]}" \
   --init-script "$ROOT/.tmp/android-foojay/repository.init.gradle" \
   --no-daemon \
   --max-workers=2 \
+  "-Dorg.gradle.internal.repository.initial.backoff=$GRADLE_REPOSITORY_INITIAL_BACKOFF_MS" \
   -Pandroid.builder.sdkDownload=false
 
 APK="app/build/outputs/apk/release/app-release.apk"
