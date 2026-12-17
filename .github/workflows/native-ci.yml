@@ -52,6 +52,9 @@ permissions:
   contents: read
   pull-requests: read
 
+env:
+  WRITE_SHARED_ANDROID_CACHES: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+
 jobs:
   config:
     name: Native CI Configuration
@@ -191,15 +194,22 @@ jobs:
           npm install --global npm@${{ needs.config.outputs.npm_version }}
           npm ci
           npm ci --prefix mobile
-      - name: Cache locked Android SDK
+      - name: Restore locked Android SDK
+        id: android-sdk-cache
         if: steps.android-app-cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .tmp/android-sdk
           key: android-sdk-${{ runner.os }}-${{ hashFiles('.github/android-sdk-lock.json') }}
       - name: Install locked Android SDK
         if: steps.android-app-cache.outputs.cache-hit != 'true'
         run: npm run tools:install:android -- --accept-licenses
+      - name: Save shared Android SDK
+        if: env.WRITE_SHARED_ANDROID_CACHES == 'true' && steps.android-sdk-cache.outcome == 'success' && steps.android-sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .tmp/android-sdk
+          key: ${{ steps.android-sdk-cache.outputs.cache-primary-key }}
       - name: Cache pinned Foojay plugin artifacts
         if: steps.android-app-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v4
@@ -413,7 +423,8 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Restore Android container build cache
-        uses: actions/cache@v4
+        id: android-container-cache
+        uses: actions/cache/restore@v4
         env:
           TOOL_CACHE_PREFIX: android-container-buildkit-${{ runner.os }}-v2-${{ hashFiles('.github/native-container/**', '.github/ci.env', '.github/android-sdk-lock.json', 'package.json', 'package-lock.json', 'scripts/install-maestro.mjs', 'scripts/android-sdk.mjs', 'scripts/archive-utils.mjs', 'scripts/toolchain.mjs', 'scripts/process-utils.mjs') }}-
         with:
@@ -423,7 +434,14 @@ jobs:
       - name: Run Android native journey
         env:
           STEAD_ANDROID_BUILDKIT_CACHE: ${{ github.workspace }}/.tmp/android-buildkit-cache
+          STEAD_ANDROID_BUILDKIT_CACHE_READ_ONLY: ${{ env.WRITE_SHARED_ANDROID_CACHES != 'true' || steps.android-container-cache.outputs.cache-hit == 'true' }}
         run: npm run native -- test --platform android --android-runner container --database-ready --app mobile/.ci/android/stead-debug.apk
+      - name: Save shared Android container build cache
+        if: env.WRITE_SHARED_ANDROID_CACHES == 'true' && steps.android-container-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .tmp/android-buildkit-cache
+          key: ${{ steps.android-container-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

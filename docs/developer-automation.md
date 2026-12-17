@@ -59,7 +59,9 @@ Windows Node and SDK tools together.
 The Android build verifies a local copy of React Native's Foojay Gradle plugin
 against pinned SHA-256 digests. Cold builds fetch the four artifacts from the
 Gradle Plugin Portal. The simulator build caches them independently of the APK
-and package lockfiles.
+and package lockfiles. Gradle gives a transient repository failure, including
+HTTP 429, up to three attempts. The pinned wrapper waits 10 seconds before the
+second attempt and 20 before the third. A persistent failure stops the build.
 
 The controlled runner needs an x86_64 Linux Docker engine exposing usable
 `/dev/kvm`, including on supported WSL2 installations, and at least 10 GiB of
@@ -67,7 +69,11 @@ engine memory (9 GiB runner plus 1 GiB reserve). Its first build downloads the
 pinned tools; later local builds reuse Docker layers. CI restores dependency
 layers from a repository-scoped BuildKit cache. When API or mobile package
 inputs change, CI can restore layers built with the same toolchain and Docker
-recipe. BuildKit checks layer inputs against the current source and transferred
+recipe. Native CI publishes the large SDK and container caches from the default
+branch. PRs can restore those entries, and build locally on the runner on a
+miss. SDK download archives stay out of the exported container layers. This
+leaves more of the Actions cache budget for Gradle's Maven dependencies.
+BuildKit checks layer inputs against the current source and transferred
 APK. On a cold install, Maestro and Android SDK archive downloads retry eligible
 transport and HTTP failures up to two times. Each archive must pass its pinned
 checksum before extraction. The cache is an acceleration only and cannot
