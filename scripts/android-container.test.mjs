@@ -314,6 +314,24 @@ test('container builds use an explicit repository cache only when CI provides on
   assert.equal(plain.includes('--cache-from'), false);
   assert.equal(plain.includes('--cache-to'), false);
 
+  const readOnly = containerBuildArguments({
+    context: '/source',
+    image: 'stead:test',
+    cacheFrom: '/cache/current',
+  });
+  assert.deepEqual(readOnly.slice(0, 3), ['buildx', 'build', '--load']);
+  assert.ok(readOnly.includes('type=local,src=/cache/current'));
+  assert.equal(readOnly.includes('--cache-to'), false);
+
+  const coldReadOnly = containerBuildArguments({
+    context: '/source',
+    image: 'stead:test',
+    useBuildx: true,
+  });
+  assert.deepEqual(coldReadOnly.slice(0, 3), ['buildx', 'build', '--load']);
+  assert.equal(coldReadOnly.includes('--cache-from'), false);
+  assert.equal(coldReadOnly.includes('--cache-to'), false);
+
   const cached = containerBuildArguments({
     context: '/source',
     image: 'stead:test',

@@ -36,6 +36,11 @@ export interface DeletionLedger {
 const isValidDate = (value: Date) =>
   value instanceof Date && !Number.isNaN(value.getTime());
 
+// Legacy numeric ledger dates without an offset represent UTC, even on a
+// restore host whose local clock crosses a daylight-saving transition.
+const legacyUtcDate =
+  /^\d{4}([/.])\d{1,2}\1\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/;
+
 function parseLine(line: string): DeletionLedgerEntry | null {
   try {
     const value = JSON.parse(line) as {
@@ -44,7 +49,10 @@ function parseLine(line: string): DeletionLedgerEntry | null {
     };
     if (typeof value.accountId !== 'string' || !value.accountId) return null;
     if (typeof value.deletedAt !== 'string') return null;
-    const deletedAt = new Date(value.deletedAt);
+    const timestamp = value.deletedAt.trim();
+    const deletedAt = new Date(
+      legacyUtcDate.test(timestamp) ? `${timestamp} UTC` : value.deletedAt,
+    );
     return isValidDate(deletedAt)
       ? { accountId: value.accountId, deletedAt }
       : null;

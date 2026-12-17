@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnOwned, stopOwned, runCommand } from './process-utils.mjs';
 import { waitForBuildExit, buildAndroidGradle } from './native-gradle.mjs';
+import { TOOLCHAIN } from './toolchain.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -20,6 +21,11 @@ test('Gradle children receive the checked SDK when the host has no SDK variables
         sdk,
         env: inherited,
         execute: async (_command, args, options) => {
+          assert.ok(
+            args.includes(
+              `-Dorg.gradle.internal.repository.initial.backoff=${TOOLCHAIN.GRADLE_REPOSITORY_INITIAL_BACKOFF_MS}`,
+            ),
+          );
           const pidFile = args
             .find((arg) => arg.startsWith('-Dstead.native.build.pidFile='))
             .split('=')

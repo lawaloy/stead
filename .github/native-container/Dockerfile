@@ -24,7 +24,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY scripts/install-maestro.mjs scripts/android-sdk.mjs scripts/archive-utils.mjs scripts/toolchain.mjs scripts/process-utils.mjs scripts/
 COPY .github/ci.env .github/android-sdk-lock.json .github/
-RUN node scripts/install-maestro.mjs && node scripts/android-sdk.mjs --accept-licenses
+RUN --mount=type=cache,target=/stead/.tmp/sdk-archives,sharing=locked \
+    node scripts/install-maestro.mjs && node scripts/android-sdk.mjs --accept-licenses
 COPY api/package.json api/package-lock.json api/prisma.config.ts api/
 COPY api/prisma/ api/prisma/
 RUN npm ci --prefix api

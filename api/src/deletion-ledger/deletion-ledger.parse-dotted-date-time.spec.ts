@@ -17,6 +17,28 @@ describe('FileDeletionLedger dotted deletion dates', () => {
 
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
+  it('uses the UTC cutoff for replay and expiry across a daylight-saving gap', async () => {
+    const cutoff = at('2026-03-08T02:30:00.123Z');
+    writeFileSync(
+      path,
+      [
+        '{"accountId":"before","deletedAt":"2026/03/08 02:30:00.122"}',
+        '{"accountId":"at","deletedAt":"2026.03.08 02:30:00.123"}',
+        '{"accountId":"after","deletedAt":"2026/03/08 04:30:00.124 +0200"}',
+      ].join('\n'),
+    );
+    const retained = {
+      entries: [
+        { accountId: 'at', deletedAt: cutoff },
+        { accountId: 'after', deletedAt: at('2026-03-08T02:30:00.124Z') },
+      ],
+      unreadable: 0,
+    };
+    await expect(ledger.readSince(cutoff)).resolves.toEqual(retained);
+    await expect(ledger.expireBefore(cutoff)).resolves.toBe(1);
+    await expect(ledger.readSince(new Date(0))).resolves.toEqual(retained);
+  });
+
   it('reads a dotted year-month-day date as midnight UTC instead of requiring hyphens or slashes', async () => {
     // Distinct from ISO date-only "2026-12-01", slash-separated
     // "2026/12/01", and space-separated "2026-12-01 00:00:00 UTC". Java
