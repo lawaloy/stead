@@ -3,7 +3,7 @@
 <details open>
 <summary><strong>Show or hide document contents</strong></summary>
 
-Last reviewed against the repository: 2026-12-04.
+Last reviewed against the repository: 2026-12-17.
 
 This document separates four states that should not be treated as equivalent:
 
@@ -28,7 +28,7 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
 | Auth and queue inspection          | Allowlisted API endpoints implemented                                                                                                                                                                                                                                                                                                                      | No operator UI                                                                                                                                     | API unit and PostgreSQL e2e coverage                                                                                                                                                                                                         | Build an operations surface; assign owners and wire the documented [production alerts](production-alerts.md) into a monitor                                                                     |
 | Goals                              | Create, read active/history, update, complete, and cancel implemented; replacement preserves prior state and the database enforces one active goal per user                                                                                                                                                                                                | Create, read, edit, intentionally replace, complete, cancel, and review history                                                                    | API service/controller/DTO and schema-invariant tests; PostgreSQL lifecycle e2e; mobile form, API-client, contract-shape, screen journeys, and Android/iOS simulator journey                                                                 | Run physical-device TalkBack/VoiceOver acceptance                                                                                                                                               |
 | Transactions                       | Create, list, update, and delete implemented                                                                                                                                                                                                                                                                                                               | Create, list, filter, edit, relink/unlink, and delete                                                                                              | API service/controller unit tests; PostgreSQL finance e2e; mobile API-client/presentation/screen tests; Android/iOS simulator correction and deletion journey                                                                                | Run physical-device TalkBack/VoiceOver; decide whether durable cold-start history or queued offline writes justify persistence and conflict-resolution complexity                               |
-| Stability dashboard                | Implemented for an active goal                                                                                                                                                                                                                                                                                                                             | Implemented with explicit accessible retry and cached-metric refresh warnings                                                                      | Scoring/service/controller unit tests; populated PostgreSQL finance e2e; mobile response and resilience screen tests; live client/API and Android/iOS simulator refresh journeys                                                             | Validate the scoring model with users and run physical-device acceptance                                                                                                                        |
+| Stability dashboard                | Protects the full active goal and reports the cash shortfall and readiness from recorded transactions                                                                                                                                                                                                                                                      | Shows the tracked balance and previews purchases, dated bills and expected pay. Hides spending estimates after a failed refresh.                   | Scoring, service and controller tests, PostgreSQL finance e2e, live API recalculation, cash flow and screen tests. Existing simulator journeys cover dashboard refresh.                                                                      | Validate the model and alert wording with customers. Exercise plan entry on Android and iOS devices.                                                                                            |
 | OTP notification queue             | Encrypted persisted jobs, leases, retry, and dead-letter behavior implemented                                                                                                                                                                                                                                                                              | Not directly user-facing                                                                                                                           | Extensive unit tests and PostgreSQL e2e coverage                                                                                                                                                                                             | Move the serial in-process worker only when an independent deployment is justified                                                                                                              |
 | SMS providers                      | Dev, Twilio, and Termii adapters implemented; provider requests share a bounded deadline (`SMS_PROVIDER_TIMEOUT_MS`); a 2xx answer without a message ID is recorded as unconfirmed, never retried, and counted in `/health/ready`                                                                                                                          | OTP UI is provider-agnostic                                                                                                                        | Mocked provider and request-deadline unit tests; HTTP contract tests against a local stub of the documented Twilio and Termii formats, errors, timeouts, and malformed responses; unconfirmed-send unit and PostgreSQL e2e; dev-provider e2e | Live Twilio or Termii delivery has not been production-validated                                                                                                                                |
 | Weekly readiness and risk alerts   | Opt-in preferences, timezone-aware weekly generation, material risk/recovery detection, cooldown, encrypted queueing, and SMS delivery implemented                                                                                                                                                                                                         | Preference and schedule controls implemented with accessible retry and cached-choice fallback                                                      | API rule/service/queue/consumer tests; generated request/response contracts; mobile API-client and resilience screen tests; Android/iOS simulator preference-save journey                                                                    | Validate templates and timing with customers; complete live-provider/native-device delivery validation                                                                                          |
@@ -36,7 +36,7 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
 | Application observability          | Structured stdout logs (JSON required in production), validated levels, sensitive-key redaction, safe request logs, request-to-notification correlation, optional Sentry reporting of unhandled server errors and background task failures, and `/health` liveness and `/health/ready` readiness (database, queue, background-task heartbeats) implemented | Optional Sentry reporting with request IDs, allowlisted context, and PII scrubbing of manual and automatic events                                  | Logger, error-reporter, background-reporting, health, and mobile unit tests; readiness PostgreSQL e2e; a real built-process log contract in the existing live API journey                                                                    | Complete the prioritized [production observability gaps](observability.md#remaining-production-gaps)                                                                                            |
 | User profile and account lifecycle | Profile, append-only optional consent history, sanitized JSON export, transactional deletion recorded in an off-database deletion ledger that a restore replays, and a purge of abandoned sign-ups and unlinked auth events after `DATA_RETENTION_DAYS` implemented                                                                                        | Account/privacy screen with profile, consent, export/share, configured support, guarded permanent deletion, and cached-data fallback               | API unit and PostgreSQL e2e; generated contracts; mobile API-client and resilience screen journeys; Android/iOS simulator profile, consent, and deletion journey                                                                             | Configure and staff production support; validate native share/email behavior and configure 30-day backup expiry and durable deletion-ledger storage per [Backup and Restore](backup-restore.md) |
 | Automatic financial data           | CSV preview, text-based PDF table extraction in a pool of reusable worker threads (configurable concurrency, a short bounded queue, then `503` with `Retry-After`, which the mobile client honours), Access Bank PDF/CSV, GTBank CSV, and Kuda CSV layouts, and idempotent import                                                                          | Native/web file picker, row review/selection, optional active-goal linking, and result feedback                                                    | Parser, bank-layout, contract, service and mobile tests, PostgreSQL ownership and deduplication e2e, and Android/iOS simulator CSV and PDF journeys                                                                                          | Validate the formats with pilot customers' exports; Opay, Zenith, UBA, First Bank, Moniepoint, and PalmPay are not supported; decide separately on direct bank connectivity                     |
-| Multiple simultaneous goals        | Intentionally unsupported; only one active goal is allowed                                                                                                                                                                                                                                                                                                 | Not supported                                                                                                                                      | Unit tests plus a schema/migration invariant test                                                                                                                                                                                            | Revisit the product rule before implementing multi-goal planning                                                                                                                                |
+| Multiple simultaneous goals        | One active goal per customer                                                                                                                                                                                                                                                                                                                               | Customers can preview additional dated bills temporarily                                                                                           | Unit tests and a schema invariant test enforce the current rule                                                                                                                                                                              | Persist concurrent obligations and allocate shared cash across them                                                                                                                             |
 
 ## Test Coverage Boundaries
 
@@ -73,7 +73,9 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
   session handoff, accessible error announcements, and the missing-phone
   recovery path. Dashboard-screen tests cover accessible loading, empty,
   populated, refresh, explicit failed-read retry, and visible cached-data
-  fallback after a failed refresh.
+  fallback after a failed refresh. Cash flow preview tests cover existing
+  shortfalls, competing bills, delayed income, exact coverage, invalid input
+  and failed refreshes.
 - Account and notification-preference screen tests cover initial-load retry,
   mutation failure, and preserving usable cached information with an explicit
   stale-data warning and retry action when a background refresh fails.
@@ -156,22 +158,48 @@ the product milestone.
 
 ### Active product milestone
 
-| Priority | Milestone                          | Customer outcome                                                                            | Current state                                                                   | Next scope                                                                                                                                                                                       |
-| -------- | ---------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Current  | Automatic financial-data ingestion | Customers can reduce manual entry through an agreed bank, import, or other ingestion source | CSV and pilot PDF import implemented with Access Bank, GTBank, and Kuda layouts | Test PDF and CSV exports with pilot customers, add further bank layouts only from verified sample exports, and decide whether direct connectivity warrants its consent and reconciliation scope. |
+**P0 — Plan through the next payday while protecting longer-term goals.**
+Customers should be able to see what their money needs to cover, when they
+might run short and what they could change in time. A useful plan must handle
+irregular earnings as well as predictable salaries.
 
-The active product milestone is **Automatic financial-data ingestion**. Its
-first bounded slice is the canonical CSV import documented in
-[Transaction File Import](transaction-file-import.md). The PDF pilot uses the
-same review and confirmation flow. Access Bank (PDF and CSV), GTBank (CSV),
-and Kuda (CSV) layouts are recognized from verified sample exports; Opay's
-signed single-amount PDF and the Zenith, UBA, First Bank, Moniepoint, and
-PalmPay layouts are not supported yet. Validate the supported formats with
-pilot customers' own exports before adding more banks. Direct
-bank connectivity remains a separate decision because its consent,
-reconciliation, and failure-handling requirements are materially different.
-Stability-model and alert-copy user validation should run alongside discovery
-before the score or alerts are treated as financial guidance.
+The [current estimate](readiness-alerts.md#dashboard-estimates) protects one
+goal in full using recorded cash. Customers can try additional dated bills,
+income changes and purchases in a temporary plan. Saving several active
+goals, carrying planned items forward, matching them to actual transactions
+and alerting on a projected gap remain open.
+
+#### Product priorities in delivery order
+
+| Priority | Customer outcome                                   | What a customer should be able to verify                                                                                                                                        |
+| -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0       | Trust the starting balance                         | Reconcile an opening balance and activity from existing accounts. Identify missing records, duplicate imports and transfers between accounts. See which balances are current.   |
+| P0       | Know what is already committed                     | Save income dates, essential costs, repayments and several goals with different deadlines. See how each naira is allocated once. Preserve goal history and alert preferences.   |
+| P0       | Keep the forecast accurate as plans change         | Match actual activity to planned entries, see which projected gap changed and why, and compare a new scenario with the saved plan.                                              |
+| P1       | Recover when plans change                          | Compare a smaller purchase, a delay or a change in savings pace. See how long cash would last after lost income and receive a warning or recovery update when the plan changes. |
+| P1       | Keep several accounts current with less work       | Add verified bank layouts and evaluate automatic syncing with consent, revocation, transfer matching and visible failed or stale updates.                                       |
+| P2       | Ask questions about the plan and choose how to act | Evaluate an assistant whose answers trace back to verified calculations. Assess optional account and payment services separately with explicit customer control.                |
+
+The [delayed-pay example](overview.md#a-delayed-payday) is an
+[automated scenario](../mobile/src/__tests__/cash-flow-preview.test.ts).
+Repeat it across sessions as the plan gains persistence and compare its
+projections to actual activity.
+
+#### Controlled pilot
+
+Start after the [release checks](#before-a-production-pilot) pass. Include
+people with different income schedules and financial commitments.
+
+1. Compare the tracked balance with account records after manual entry or
+   [statement import](transaction-file-import.md). Capture why totals differ
+   and whether the customer can correct them.
+2. Ask customers to choose a real goal, explain the pace and current cash gap,
+   and try a decision they face this week. Check whether they can distinguish
+   the score from available cash and identify costs missing from the estimate.
+3. Revisit the plan after the next income or unexpected expense. Find out
+   whether the customer returned, understood a warning or changed a decision.
+   Track repeat use, incorrect estimates and unmet needs without collecting
+   raw statements or account details in research notes.
 
 ### Enabling and release work
 
@@ -181,7 +209,8 @@ before the score or alerts are treated as financial guidance.
    real Android and iOS devices.
 2. Run physical-device acceptance for the simulator-covered authentication,
    goal, transaction, statement import, dashboard, session-restore, and logout
-   journey, including TalkBack and VoiceOver.
+   journey, including TalkBack and VoiceOver. Also check plan entry, keyboard
+   visibility, shortfall messages and refresh recovery on both platforms.
 3. Validate session expiry/revocation behavior on physical devices and keep the
    rotation/revocation incident response runbooks current.
 4. Complete the canonical
@@ -200,10 +229,6 @@ before the score or alerts are treated as financial guidance.
 
 ### Later platform expansion
 
-- Further bank export layouts, each verified against real sample exports, and
-  a separate direct-connectivity decision after customer validation of PDF and
-  CSV imports.
-- Multiple concurrent obligations and richer planning scenarios.
 - Internal support tooling.
 - Marketing website, web product, internal admin tools, and the service
   extractions described in the [Architecture Roadmap](architecture-roadmap.md).

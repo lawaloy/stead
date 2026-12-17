@@ -8,8 +8,10 @@ API and PostgreSQL 16 in the dedicated `e2e_mobile` schema. The test uses the
 mobile app's actual API client, generated response validators, request
 interceptors, and bearer handling. It requests and verifies an OTP through the
 development SMS provider, creates an active goal, creates/edits/deletes linked
-transactions, verifies dashboard recalculation, restores bearer access, and
-verifies that local logout causes an unauthenticated request. It removes its
+transactions and verifies dashboard recalculation. It compares two paydays
+against the returned goal and balance, then restores bearer access and checks
+that the preview left the tracked amounts unchanged. It verifies that local
+logout causes an unauthenticated request. It removes its
 test account after the case, including when an assertion fails after OTP
 verification. Each run uses a fresh installation ID so a failure before
 verification cannot exhaust the device OTP limit on later reruns.

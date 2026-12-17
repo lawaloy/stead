@@ -6,7 +6,10 @@ import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
 import { PrismaService } from './../src/prisma/prisma.service';
-import type { TransactionImportPreview } from './../src/contracts/generated/types.gen';
+import type {
+  DashboardStabilityResponse as DashboardBody,
+  TransactionImportPreview,
+} from './../src/contracts/generated/types.gen';
 
 type GoalBody = {
   id: string;
@@ -29,26 +32,6 @@ type TransactionBody = {
   occurredAt: string;
   note: string | null;
 };
-
-type DashboardBody =
-  | { ok: false; message: string }
-  | {
-      ok: true;
-      goal: {
-        id: string;
-        name: string;
-        amountTotalKobo: number;
-        dueDate: string;
-        monthlyIncomeKobo: number | null;
-      };
-      metrics: {
-        remainingObligationKobo: number;
-        readinessPct: number;
-        goalSavedKobo: number;
-        estimatedBalanceKobo: number;
-        safeToSpendKobo: number;
-      };
-    };
 
 describe('Finance flows (e2e)', () => {
   let app: INestApplication<App>;
@@ -272,6 +255,7 @@ describe('Finance flows (e2e)', () => {
         goalSavedKobo: 150_000,
         estimatedBalanceKobo: 180_000,
         safeToSpendKobo: 0,
+        cashShortfallKobo: 320_000,
       },
     });
 
@@ -291,6 +275,67 @@ describe('Finance flows (e2e)', () => {
         goalSavedKobo: 200_000,
         estimatedBalanceKobo: 230_000,
         remainingObligationKobo: 300_000,
+      },
+    });
+  });
+
+  it('protects rent from spending and reflects unlinked withdrawals without borrowing from future pay', async () => {
+    const { token } = await createAuthedUser();
+    const created = await authed('post', '/goals', token)
+      .send({
+        name: 'Annual rent',
+        amountTotalKobo: 120_000_000,
+        dueDate: '2099-12-01T00:00:00.000Z',
+      })
+      .expect(201);
+    const goalId = (created.body as GoalBody).id;
+    const occurredAt = new Date().toISOString();
+    const dashboard = async () => {
+      const response = await authed(
+        'get',
+        '/dashboard/stability',
+        token,
+      ).expect(200);
+      return response.body as DashboardBody;
+    };
+
+    await authed('post', '/transactions', token)
+      .send({ direction: 'in', amountKobo: 120_000_000, occurredAt, goalId })
+      .expect(201);
+    await authed('post', '/transactions', token)
+      .send({
+        direction: 'in',
+        amountKobo: 50_000_000,
+        occurredAt: '2099-01-01T12:00:00.000Z',
+      })
+      .expect(201);
+    expect(await dashboard()).toMatchObject({
+      metrics: {
+        readinessPct: 100,
+        estimatedBalanceKobo: 120_000_000,
+        safeToSpendKobo: 0,
+        cashShortfallKobo: 0,
+      },
+    });
+
+    await authed('post', '/transactions', token)
+      .send({ direction: 'in', amountKobo: 5_000_000, occurredAt })
+      .expect(201);
+    expect(await dashboard()).toMatchObject({
+      metrics: { safeToSpendKobo: 5_000_000, cashShortfallKobo: 0 },
+    });
+
+    await authed('post', '/transactions', token)
+      .send({ direction: 'out', amountKobo: 35_000_000, occurredAt })
+      .expect(201);
+    expect(await dashboard()).toMatchObject({
+      metrics: {
+        goalSavedKobo: 120_000_000,
+        estimatedBalanceKobo: 90_000_000,
+        readinessPct: 75,
+        remainingObligationKobo: 30_000_000,
+        cashShortfallKobo: 30_000_000,
+        safeToSpendKobo: 0,
       },
     });
   });

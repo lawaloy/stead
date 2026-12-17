@@ -18,8 +18,12 @@ export class DashboardService {
 
     if (!goal) return { ok: false as const, message: 'No active goal found' };
 
+    // Mobile records calendar dates at noon UTC. Include all of today's
+    // entries even on a morning refresh, but never count a future day's pay.
+    const tomorrow = new Date(today);
+    tomorrow.setUTCHours(24, 0, 0, 0);
     const transactions = await this.prisma.transaction.findMany({
-      where: { userId },
+      where: { userId, occurredAt: { lt: tomorrow } },
       select: {
         amountKobo: true,
         direction: true,

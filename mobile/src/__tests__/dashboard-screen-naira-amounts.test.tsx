@@ -37,14 +37,13 @@ const stability: DashboardStabilityResponse = {
     readinessPct: 17,
     paceRequiredMonthlyKobo: 9_000_000,
     safeToSpendKobo: 5_000_000,
+    cashShortfallKobo: 0,
     stabilityScore: 65,
     status: 'warning',
     goalSavedKobo: 20_000_000,
-    estimatedBalanceKobo: 25_000_000,
+    estimatedBalanceKobo: 125_000_000,
   },
 };
-
-const koboToNaira = (kobo: number) => `₦${(kobo / 100).toLocaleString()}`;
 
 describe('stability dashboard naira amounts', () => {
   beforeEach(() => {
@@ -61,11 +60,12 @@ describe('stability dashboard naira amounts', () => {
     );
 
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
+    expect(screen.getByText('Target: ₦1,200,000.00')).toBeOnTheScreen();
     expect(
-      screen.getByText(`Target: ${koboToNaira(120_000_000)}`),
+      screen.getByText('Tracked balance: ₦1,250,000.00'),
     ).toBeOnTheScreen();
-    expect(screen.getByText(koboToNaira(5_000_000))).toBeOnTheScreen();
-    expect(screen.getByText(koboToNaira(9_000_000))).toBeOnTheScreen();
+    expect(screen.getByText('₦50,000.00')).toBeOnTheScreen();
+    expect(screen.getByText('₦90,000.00')).toBeOnTheScreen();
     expect(screen.queryByText('120000000')).toBeNull();
     expect(screen.queryByText('5000000')).toBeNull();
     expect(screen.queryByText('9000000')).toBeNull();

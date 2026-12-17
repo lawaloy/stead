@@ -1,0 +1,106 @@
+import type { DashboardStabilityOkResponse } from '../contracts/generated/types.gen';
+import {
+  dateInputToIso,
+  isoToDateInput,
+  nairaInputToKobo,
+  optionalNairaInputToKobo,
+} from './transactions';
+
+export type PlanEntry = {
+  kind: 'bill' | 'income';
+  name: string;
+  date: string;
+  naira: string;
+};
+
+type Plan = {
+  snapshot: DashboardStabilityOkResponse;
+  today: string;
+  purchase: string;
+  bills: string;
+  entries: PlanEntry[];
+};
+
+type CashDay = { costs: number; income: number; commitments: string[] };
+
+export function previewCashFlow({
+  snapshot,
+  today,
+  purchase,
+  bills,
+  entries,
+}: Plan) {
+  const { goal, metrics } = snapshot;
+  const price = purchase.trim() ? nairaInputToKobo(purchase) : 0;
+  const otherCosts = optionalNairaInputToKobo(bills);
+  if (price === null) {
+    return {
+      error: 'Enter a positive purchase price with up to two decimal places.',
+    };
+  }
+  if (otherCosts === null) {
+    return { error: 'Enter a valid amount for bills or leave it blank.' };
+  }
+  if (!price && !otherCosts && !entries.length) return null;
+
+  // The API reserves the whole target. For a dated plan, keep assigned
+  // savings protected now and reserve only the missing part on the due date.
+  const days = new Map<string, CashDay>();
+  const dayFor = (date: string) => {
+    const day = days.get(date) ?? { costs: 0, income: 0, commitments: [] };
+    days.set(date, day);
+    return day;
+  };
+  const due = isoToDateInput(goal.dueDate);
+  if (metrics.remainingObligationKobo > 0) {
+    const goalDay = dayFor(due < today ? today : due);
+    goalDay.costs += metrics.remainingObligationKobo;
+    goalDay.commitments.push(goal.name);
+  }
+  const now = dayFor(today);
+  now.costs += price + (otherCosts ?? 0);
+  if (price) now.commitments.push('purchase');
+  if (otherCosts) now.commitments.push('other bills');
+
+  for (const [index, entry] of entries.entries()) {
+    const name =
+      entry.name.trim() ||
+      `${entry.kind === 'bill' ? 'Bill' : 'Income'} ${index + 1}`;
+    const amount = nairaInputToKobo(entry.naira);
+    if (amount === null) return { error: `${name} needs a positive amount.` };
+    if (!dateInputToIso(entry.date) || entry.date < today) {
+      return {
+        error: `Enter today or a later date for ${name} using YYYY-MM-DD.`,
+      };
+    }
+    const day = dayFor(entry.date);
+    if (entry.kind === 'income') day.income += amount;
+    else {
+      day.costs += amount;
+      day.commitments.push(name);
+    }
+  }
+
+  let balance =
+    metrics.safeToSpendKobo -
+    metrics.cashShortfallKobo +
+    metrics.remainingObligationKobo;
+  let lowest = balance;
+  let firstGap: { date: string; names: string[]; amount: number } | undefined;
+  for (const [date, day] of [...days].sort(([a], [b]) => a.localeCompare(b))) {
+    // A payment can fall due before a same-day deposit clears. A later
+    // recovery must not hide a shortfall earlier in the plan.
+    const beforePay = balance - day.costs;
+    balance = beforePay + day.income;
+    if (
+      ![day.costs, day.income, beforePay, balance].every(Number.isSafeInteger)
+    ) {
+      return { error: 'These amounts are too large to compare.' };
+    }
+    lowest = Math.min(lowest, beforePay);
+    if (!firstGap && beforePay < 0) {
+      firstGap = { date, names: day.commitments, amount: -beforePay };
+    }
+  }
+  return { firstGap, lowest, purchaseLimit: Math.max(0, lowest + price) };
+}
