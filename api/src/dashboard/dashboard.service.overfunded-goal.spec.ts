@@ -83,6 +83,8 @@ describe('DashboardService overfunded goal-linked savings', () => {
       ok: true,
       metrics: {
         readinessPct: 100,
+        safeToSpendKobo: 150_000,
+        cashShortfallKobo: 0,
         remainingObligationKobo: 0,
         paceRequiredMonthlyKobo: 0,
         goalSavedKobo: 600_000,

@@ -47,10 +47,11 @@ const stability: DashboardStabilityResponse = {
     readinessPct: 17,
     paceRequiredMonthlyKobo: 9_000_000,
     safeToSpendKobo: 5_000_000,
+    cashShortfallKobo: 0,
     stabilityScore: 65,
     status: 'warning',
     goalSavedKobo: 20_000_000,
-    estimatedBalanceKobo: 25_000_000,
+    estimatedBalanceKobo: 125_000_000,
   },
 };
 
@@ -125,9 +126,162 @@ describe('stability dashboard screen', () => {
     expect(mockDashboard).toHaveBeenCalledTimes(2);
   });
 
+  it('checks a purchase and other bills to the kobo without another request', async () => {
+    await renderScreen();
+    const price = await screen.findByLabelText('Purchase price in naira');
+    const bills = screen.getByLabelText(
+      'Other upcoming bills in naira, optional',
+    );
+    await fireEvent.changeText(price, '40,000');
+    await fireEvent.changeText(bills, '0.00');
+    expect(
+      screen.getByText(/₦10,000.00 left above the target/),
+    ).toBeOnTheScreen();
+    await fireEvent.changeText(bills, '10000');
+    expect(screen.getByText(/cover the target exactly/)).toBeOnTheScreen();
+    await fireEvent.changeText(price, '40000.01');
+    expect(screen.getByText(/₦0.01 short of the target/)).toBeOnTheScreen();
+    expect(screen.getByText(/up to ₦40,000.00/)).toBeOnTheScreen();
+    await fireEvent.changeText(bills, '');
+    expect(
+      screen.getByText(/₦9,999.99 left above the target/),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('₦50,000.00')).toBeOnTheScreen();
+    expect(mockDashboard).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the first bill at risk when income is delayed, even without a purchase', async () => {
+    await renderScreen();
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Add dated bill' }),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/Bill 1 needs/);
+    await fireEvent.changeText(
+      screen.getByLabelText('Bill 1 amount in naira'),
+      '70,000',
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);
+    await fireEvent.changeText(screen.getByLabelText('Bill 1 name'), 'Tuition');
+    await fireEvent.changeText(
+      screen.getByLabelText('Bill 1 date'),
+      '2099-01-15',
+    );
+    expect(screen.getByText(/₦20,000.00 short for Tuition/)).toBeOnTheScreen();
+    expect(screen.getByText(/Largest gap/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add income' }));
+    await fireEvent.changeText(
+      screen.getByLabelText('Income 2 amount in naira'),
+      '100000',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Income 2 date'),
+      '2099-01-14',
+    );
+    expect(screen.getByText(/All listed commitments fit/)).toBeOnTheScreen();
+    const price = screen.getByLabelText('Purchase price in naira');
+    await fireEvent.changeText(price, '60000');
+    expect(
+      screen.getByText(/Reducing today’s purchase to ₦50,000.00/),
+    ).toBeOnTheScreen();
+    await fireEvent.changeText(price, '');
+    await fireEvent.changeText(
+      screen.getByLabelText('Income 2 date'),
+      '2099-01-16',
+    );
+    expect(
+      screen.getByText(/First gap .*₦20,000.00 short for Tuition/),
+    ).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Remove Bill 1' }),
+    );
+    expect(screen.queryByText(/First gap/)).toBeNull();
+    expect(mockDashboard).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds a purchase to the existing cash gap even with unassigned money', async () => {
+    mockDashboard.mockResolvedValueOnce({
+      ...stability,
+      metrics: {
+        ...stability.metrics,
+        safeToSpendKobo: 0,
+        cashShortfallKobo: 5_000_000,
+        estimatedBalanceKobo: 115_000_000,
+      },
+    });
+    await renderScreen();
+    expect(
+      await screen.findByText(/₦50,000.00 more to cover/),
+    ).toBeOnTheScreen();
+    await fireEvent.changeText(
+      screen.getByLabelText('Purchase price in naira'),
+      '20,000',
+    );
+    expect(
+      screen.getByText(/₦70,000.00 short of the target/),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/A purchase of up to/)).toBeNull();
+  });
+
+  it('removes a previous estimate for invalid, unsafe or cleared inputs', async () => {
+    await renderScreen();
+    const price = await screen.findByLabelText('Purchase price in naira');
+    const bills = screen.getByLabelText(
+      'Other upcoming bills in naira, optional',
+    );
+    await fireEvent.changeText(price, '10');
+    expect(screen.getByText(/left above the target/)).toBeOnTheScreen();
+    await fireEvent.changeText(bills, '-10');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /valid amount for bills/,
+    );
+    expect(screen.queryByText(/left above the target/)).toBeNull();
+    await fireEvent.changeText(bills, '');
+    await fireEvent.changeText(price, '1,25');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /positive purchase price/,
+    );
+    await fireEvent.changeText(price, '90071992547409.91');
+    await fireEvent.changeText(bills, '50001');
+    expect(screen.getByRole('alert')).toHaveTextContent(/too large/);
+    await fireEvent.changeText(price, '');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(/₦1.00 short of the target/)).toBeOnTheScreen();
+    await fireEvent.changeText(bills, '');
+    expect(screen.queryByText(/short of the target/)).toBeNull();
+  });
+
+  it('shows the immediate gap and a negative tracked balance when the goal is due', async () => {
+    mockDashboard.mockResolvedValueOnce({
+      ...stability,
+      metrics: {
+        ...stability.metrics,
+        daysRemaining: 0,
+        safeToSpendKobo: 0,
+        estimatedBalanceKobo: -500_000,
+        cashShortfallKobo: 120_500_000,
+        readinessPct: 0,
+        remainingObligationKobo: 120_000_000,
+        paceRequiredMonthlyKobo: 120_000_000,
+        stabilityScore: 0,
+        status: 'critical',
+      },
+    });
+    await renderScreen();
+    expect(
+      await screen.findByText('Tracked balance: -₦5,000.00'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Amount still to set aside')).toBeOnTheScreen();
+    expect(screen.getByText(/₦1,205,000.00 more to cover/)).toBeOnTheScreen();
+    expect(screen.queryByText('Required Monthly Pace')).toBeNull();
+  });
+
   it('keeps cached metrics when a focus refresh fails', async () => {
     await renderScreen();
     expect(await screen.findByText('17%')).toBeOnTheScreen();
+    await fireEvent.changeText(
+      screen.getByLabelText('Purchase price in naira'),
+      '100',
+    );
 
     mockDashboard.mockRejectedValue(new Error('Offline'));
     await act(async () => {
@@ -153,6 +307,14 @@ describe('stability dashboard screen', () => {
         { timeout: 3_000 },
       ),
     ).toBeOnTheScreen();
+    expect(screen.queryByText('₦50,000.00')).toBeNull();
+    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
+    expect(screen.queryByText(/left above the target/)).toBeNull();
+    mockDashboard.mockResolvedValueOnce(stability);
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByLabelText('Purchase price in naira'),
+    ).toHaveDisplayValue('');
   });
 
   it('shows a missing-goal state instead of fabricated metrics', async () => {
@@ -164,6 +326,7 @@ describe('stability dashboard screen', () => {
 
     expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
     expect(screen.queryByText('Readiness')).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
   });
 
   it('keeps the missing-goal status when a focus refresh fails', async () => {

@@ -1376,6 +1376,7 @@ components:
         - readinessPct
         - paceRequiredMonthlyKobo
         - safeToSpendKobo
+        - cashShortfallKobo
         - stabilityScore
         - status
         - goalSavedKobo
@@ -1385,12 +1386,20 @@ components:
           type: integer
         remainingObligationKobo:
           type: integer
+          description: Target still unassigned after limiting linked savings to available tracked cash.
         readinessPct:
           type: number
+          description: Percentage of the goal covered by linked savings backed by tracked cash.
         paceRequiredMonthlyKobo:
           type: integer
         safeToSpendKobo:
           type: integer
+          minimum: 0
+          description: Tracked balance above the full active goal target, excluding future income and any allowance for other bills.
+        cashShortfallKobo:
+          type: integer
+          minimum: 0
+          description: Cash needed to bring the tracked balance up to the full goal target, including any negative balance.
         stabilityScore:
           type: integer
         status:
@@ -1398,8 +1407,10 @@ components:
           enum: [stable, warning, critical]
         goalSavedKobo:
           type: integer
+          description: Raw net of goal-linked transactions. May be negative or exceed the balance or target.
         estimatedBalanceKobo:
           type: integer
+          description: Net of all tracked transactions through the current UTC calendar date, including goal-linked entries.
     DashboardGoal:
       type: object
       additionalProperties: false

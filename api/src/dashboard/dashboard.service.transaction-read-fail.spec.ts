@@ -43,7 +43,8 @@ describe('DashboardService getStability when transaction load fails', () => {
       new Error('transaction read unavailable'),
     );
 
-    await expect(service.getStability('user_1')).rejects.toThrow(
+    const today = new Date('2026-01-31T23:59:59.999Z');
+    await expect(service.getStability('user_1', today)).rejects.toThrow(
       'transaction read unavailable',
     );
 
@@ -52,7 +53,10 @@ describe('DashboardService getStability when transaction load fails', () => {
       orderBy: { createdAt: 'desc' },
     });
     expect(prisma.transaction.findMany).toHaveBeenCalledWith({
-      where: { userId: 'user_1' },
+      where: {
+        userId: 'user_1',
+        occurredAt: { lt: new Date('2026-02-01T00:00:00.000Z') },
+      },
       select: {
         amountKobo: true,
         direction: true,

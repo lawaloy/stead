@@ -14,6 +14,8 @@ import {
   updateTransaction,
   verifyOtp,
 } from '../src/lib/api';
+import { previewCashFlow } from '../src/lib/cash-flow-preview';
+import { isoToDateInput } from '../src/lib/transactions';
 
 jest.mock('../src/lib/base-url', () => ({
   resolveApiBaseUrl: () => process.env.STEAD_TEST_API_URL,
@@ -116,6 +118,7 @@ describe('critical mobile client to live API journey', () => {
     expect(before.ok).toBe(true);
     if (!before.ok) throw new Error('Expected active-goal dashboard');
     expect(before.metrics.goalSavedKobo).toBe(0);
+    expect(before.metrics.cashShortfallKobo).toBe(goal.amountTotalKobo);
 
     const occurredAt = new Date().toISOString();
     const income = await createTransaction({
@@ -141,6 +144,8 @@ describe('critical mobile client to live API journey', () => {
     if (!afterEntry.ok) throw new Error('Expected populated dashboard');
     expect(afterEntry.metrics.goalSavedKobo).toBe(400_000);
     expect(afterEntry.metrics.estimatedBalanceKobo).toBe(400_000);
+    expect(afterEntry.metrics.safeToSpendKobo).toBe(0);
+    expect(afterEntry.metrics.cashShortfallKobo).toBe(119_600_000);
 
     await updateTransaction(expense.id, {
       amountKobo: 200_000,
@@ -156,6 +161,7 @@ describe('critical mobile client to live API journey', () => {
     expect(afterEdit.ok).toBe(true);
     if (!afterEdit.ok) throw new Error('Expected recalculated dashboard');
     expect(afterEdit.metrics.goalSavedKobo).toBe(300_000);
+    expect(afterEdit.metrics.cashShortfallKobo).toBe(119_700_000);
 
     await deleteTransaction(expense.id);
     expect((await listTransactions()).map((row) => row.id)).not.toContain(
@@ -165,6 +171,26 @@ describe('critical mobile client to live API journey', () => {
     expect(afterDelete.ok).toBe(true);
     if (!afterDelete.ok) throw new Error('Expected dashboard after deletion');
     expect(afterDelete.metrics.goalSavedKobo).toBe(500_000);
+    expect(afterDelete.metrics.cashShortfallKobo).toBe(119_500_000);
+
+    // Use the real API snapshot. Unconfirmed pay can cover the gap in a
+    // projection only if it arrives before the commitment falls due.
+    const today = isoToDateInput(occurredAt);
+    const due = isoToDateInput(goal.dueDate);
+    const tryPayday = (date: string) =>
+      previewCashFlow({
+        snapshot: afterDelete,
+        today,
+        purchase: '',
+        bills: '',
+        entries: [{ kind: 'income', name: 'Pay', naira: '1195000', date }],
+      });
+    expect(tryPayday(today)).toMatchObject({ lowest: 0 });
+    expect(tryPayday(due)?.firstGap).toEqual({
+      date: due,
+      names: [goal.name],
+      amount: 119_500_000,
+    });
 
     // A new client instance restores the saved bearer credential; the server
     // remains authoritative for its validity and the data it can read.
@@ -182,7 +208,10 @@ describe('critical mobile client to live API journey', () => {
       onUnauthorized: unauthorized,
     });
     expect((await getActiveGoal())?.id).toBe(goal.id);
-    expect((await getDashboardStability()).ok).toBe(true);
+    expect(await getDashboardStability()).toMatchObject({
+      ok: true,
+      metrics: { cashShortfallKobo: 119_500_000, safeToSpendKobo: 0 },
+    });
 
     // Local logout removes stored credentials. Server revoke is covered by the
     // mobile AuthProvider logout path against /auth/logout.

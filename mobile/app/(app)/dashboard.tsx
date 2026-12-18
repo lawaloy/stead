@@ -12,12 +12,16 @@ import { getDashboardStability } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { sessionQueryKeys } from '../../src/lib/session-query-cache';
 import { ScreenShell } from '../../src/components/screen-shell';
+import { CashFlowPreview } from '../../src/components/cash-flow-preview';
+import {
+  formatKoboAsNaira,
+  formatTransactionDate,
+  isoToDateInput,
+} from '../../src/lib/transactions';
 import {
   LoadingFeedback,
   RetryFeedback,
 } from '../../src/components/async-feedback';
-
-const koboToNaira = (kobo: number) => `₦${(kobo / 100).toLocaleString()}`;
 
 const StatusBadge = ({
   status,
@@ -28,7 +32,7 @@ const StatusBadge = ({
     status === 'stable'
       ? '#0a7d29'
       : status === 'warning'
-        ? '#b97a00'
+        ? '#895800'
         : '#c02020';
   return (
     <View style={[styles.badge, { borderColor: color }]}>
@@ -92,10 +96,17 @@ export default function DashboardScreen() {
     );
   }
 
+  const { goal, metrics } = query.data;
+  const canPreview = !query.isRefetchError && query.fetchStatus === 'idle';
+
   return (
     <ScreenShell title="Stability Dashboard" scroll={false}>
       <ScrollView
         testID="dashboard-refresh"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
             refreshing={query.isRefetching}
@@ -111,63 +122,106 @@ export default function DashboardScreen() {
           />
         ) : null}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>{query.data.goal.name}</Text>
-          <Text>Target: {koboToNaira(query.data.goal.amountTotalKobo)}</Text>
-          <Text>Due: {new Date(query.data.goal.dueDate).toDateString()}</Text>
-          <StatusBadge status={query.data.metrics.status} />
+          <Text accessibilityRole="header" style={styles.cardTitle}>
+            {goal.name}
+          </Text>
+          <Text>Target: {formatKoboAsNaira(goal.amountTotalKobo)}</Text>
+          <Text>Due: {formatTransactionDate(goal.dueDate)}</Text>
+          <View style={styles.metricGrid}>
+            <View>
+              <Text style={styles.metricLabel}>Readiness</Text>
+              <Text style={styles.metricValue}>{metrics.readinessPct}%</Text>
+            </View>
+            <View>
+              <Text style={styles.metricLabel}>Score</Text>
+              <Text style={styles.metricValue}>{metrics.stabilityScore}</Text>
+            </View>
+            <StatusBadge status={metrics.status} />
+          </View>
+          <Text style={styles.metricLabel}>
+            Readiness counts goal-linked savings still covered by your tracked
+            balance.
+          </Text>
         </View>
-
-        <View style={styles.metricGrid}>
-          <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Readiness</Text>
-            <Text style={styles.metricValue}>
-              {query.data.metrics.readinessPct}%
+        <View style={[styles.card, styles.spending]}>
+          <Text accessibilityRole="header" style={styles.cardTitle}>
+            Safe To Spend
+          </Text>
+          {canPreview ? (
+            <>
+              <Text style={styles.spendingValue}>
+                {formatKoboAsNaira(metrics.safeToSpendKobo)}
+              </Text>
+              <Text>
+                Tracked balance:{' '}
+                {formatKoboAsNaira(metrics.estimatedBalanceKobo)}
+              </Text>
+              {metrics.cashShortfallKobo > 0 ? (
+                <Text style={styles.shortfall}>
+                  You need {formatKoboAsNaira(metrics.cashShortfallKobo)} more
+                  to cover the full target.
+                </Text>
+              ) : null}
+              <Text style={styles.metricLabel}>
+                This estimate sets aside the full target before other bills and
+                excludes future pay. Check that your recorded balance matches
+                your accounts.
+              </Text>
+            </>
+          ) : (
+            <Text accessibilityLiveRegion="polite" style={styles.metricLabel}>
+              {query.isRefetching
+                ? 'Updating spending estimate…'
+                : 'Refresh the dashboard to try a plan.'}
             </Text>
-          </View>
-          <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Score</Text>
-            <Text style={styles.metricValue}>
-              {query.data.metrics.stabilityScore}
-            </Text>
-          </View>
-          <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Safe To Spend</Text>
-            <Text style={styles.metricValue}>
-              {koboToNaira(query.data.metrics.safeToSpendKobo)}
-            </Text>
-          </View>
-          <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Required Monthly Pace</Text>
-            <Text style={styles.metricValue}>
-              {koboToNaira(query.data.metrics.paceRequiredMonthlyKobo)}
-            </Text>
-          </View>
+          )}
         </View>
+        <View style={styles.card}>
+          <Text style={styles.metricLabel}>
+            {metrics.daysRemaining === 0
+              ? 'Amount still to set aside'
+              : 'Required Monthly Pace'}
+          </Text>
+          <Text style={styles.metricValue}>
+            {formatKoboAsNaira(metrics.paceRequiredMonthlyKobo)}
+          </Text>
+          <Text style={styles.metricLabel}>
+            Based on the amount still to assign to this goal.
+          </Text>
+        </View>
+        {canPreview ? (
+          <CashFlowPreview
+            key={`${goal.id}-${query.dataUpdatedAt}`}
+            snapshot={query.data}
+            today={isoToDateInput(new Date(query.dataUpdatedAt).toISOString())}
+          />
+        ) : null}
       </ScrollView>
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
+  content: { gap: 12, paddingBottom: 24 },
   card: {
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: '#dbe3f2',
     borderRadius: 12,
     padding: 12,
-    marginBottom: 12,
-    gap: 4,
+    gap: 6,
   },
   cardTitle: { fontWeight: '800', fontSize: 20, color: '#0f1c2f' },
-  metricGrid: { gap: 10 },
-  metricCard: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#dbe3f2',
-    borderRadius: 12,
-    padding: 12,
+  metricGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  metricLabel: { color: '#5a6881' },
+  spending: { backgroundColor: '#edf5ff', borderColor: '#c1d9f7' },
+  spendingValue: { fontSize: 30, fontWeight: '800', color: '#103c78' },
+  shortfall: { color: '#895000', fontWeight: '700' },
+  metricLabel: { color: '#465874', lineHeight: 20 },
   metricValue: { fontWeight: '800', fontSize: 22, color: '#0f1c2f' },
   badge: {
     marginTop: 8,

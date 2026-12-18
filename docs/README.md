@@ -36,8 +36,9 @@ maintaining multiple copies.
 
 - [Account and Data Self-Service](account-data-self-service.md): profile,
   consent, export, deletion, retention, and support policy.
-- [Weekly Readiness and Risk Alerts](readiness-alerts.md): customer preferences,
-  schedules, trigger rules, cooldown, delivery, and validation boundaries.
+- [Weekly Readiness and Risk Alerts](readiness-alerts.md) explains dashboard
+  estimates, cash flow previews, scoring, alert preferences, schedules,
+  trigger rules, cooldown, delivery and validation boundaries.
 - [Transaction File Import](transaction-file-import.md) covers CSV formats,
   the pilot PDF layout, row review, duplicate detection, and data handling.
 - [Auth Hardening](auth-hardening.md): authentication security controls,

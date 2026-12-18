@@ -30,7 +30,7 @@ describe('goal form helpers', () => {
         'Enter a valid due date as YYYY-MM-DD',
       );
     }
-    for (const monthlyIncomeNaira of ['-1', '50.251']) {
+    for (const monthlyIncomeNaira of ['-1', '50.251', '50,25']) {
       expect(
         goalFormValidationError({ ...validFields, monthlyIncomeNaira }),
       ).toBe('Enter a valid monthly income or leave it blank');

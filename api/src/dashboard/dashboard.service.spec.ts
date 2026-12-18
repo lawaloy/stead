@@ -101,7 +101,10 @@ describe('DashboardService', () => {
     const result = await service.getStability('user_1');
 
     expect(prisma.transaction.findMany).toHaveBeenCalledWith({
-      where: { userId: 'user_1' },
+      where: {
+        userId: 'user_1',
+        occurredAt: { lt: new Date('2026-01-16T00:00:00.000Z') },
+      },
       select: {
         amountKobo: true,
         direction: true,
@@ -123,7 +126,8 @@ describe('DashboardService', () => {
         readinessPct: 30,
         paceRequiredMonthlyKobo: 350_000,
         safeToSpendKobo: 0,
-        stabilityScore: 46,
+        cashShortfallKobo: 340_000,
+        stabilityScore: 42,
         status: 'warning',
         goalSavedKobo: 150_000,
         estimatedBalanceKobo: 160_000,
