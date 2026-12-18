@@ -303,13 +303,32 @@ export type Transaction = {
 
 export type DashboardMetrics = {
   daysRemaining: number;
+  /**
+   * Target still unassigned after limiting linked savings to available tracked cash.
+   */
   remainingObligationKobo: number;
+  /**
+   * Percentage of the goal covered by linked savings backed by tracked cash.
+   */
   readinessPct: number;
   paceRequiredMonthlyKobo: number;
+  /**
+   * Tracked balance above the full active goal target, excluding future income and any allowance for other bills.
+   */
   safeToSpendKobo: number;
+  /**
+   * Cash needed to bring the tracked balance up to the full goal target, including any negative balance.
+   */
+  cashShortfallKobo: number;
   stabilityScore: number;
   status: 'stable' | 'warning' | 'critical';
+  /**
+   * Raw net of goal-linked transactions. May be negative or exceed the balance or target.
+   */
   goalSavedKobo: number;
+  /**
+   * Net of all tracked transactions through the current UTC calendar date, including goal-linked entries.
+   */
   estimatedBalanceKobo: number;
 };
 

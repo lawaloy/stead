@@ -3,8 +3,13 @@
 <details open>
 <summary><strong>Show or hide document contents</strong></summary>
 
-Stead is a financial stability layer that turns cash flow into decision
-intelligence, helping customers plan for obligations and spend safely.
+Stead is a personal finance app for Nigerians. It helps people understand
+where their money goes, plan for everyday costs and major commitments, and
+spot shortfalls early enough to act.
+
+The goal is to help people decide what they can spend today, what to set
+aside for later, and how to get back on track when income or expenses change.
+They can start with the accounts they already use.
 
 The repository is a TypeScript monorepo containing:
 

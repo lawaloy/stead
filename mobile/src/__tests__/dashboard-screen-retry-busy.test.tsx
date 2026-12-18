@@ -37,10 +37,11 @@ const stability: DashboardStabilityResponse = {
     readinessPct: 17,
     paceRequiredMonthlyKobo: 9_000_000,
     safeToSpendKobo: 5_000_000,
+    cashShortfallKobo: 0,
     stabilityScore: 65,
     status: 'warning',
     goalSavedKobo: 20_000_000,
-    estimatedBalanceKobo: 25_000_000,
+    estimatedBalanceKobo: 125_000_000,
   },
 };
 

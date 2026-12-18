@@ -305,10 +305,11 @@ describe('api finance client', () => {
         readinessPct: 50,
         paceRequiredMonthlyKobo: 15_000_000,
         safeToSpendKobo: 10_000_000,
+        cashShortfallKobo: 0,
         stabilityScore: 72,
         status: 'stable' as const,
         goalSavedKobo: 60_000_000,
-        estimatedBalanceKobo: 70_000_000,
+        estimatedBalanceKobo: 130_000_000,
       },
     };
 

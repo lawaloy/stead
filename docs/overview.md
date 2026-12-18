@@ -9,47 +9,78 @@ current capabilities, evidence, priorities, and release gaps.
 
 ## Vision
 
-Stead is a financial stability layer that helps Nigerians prepare for future
-obligations by translating cash flow into decision intelligence.
+Stead aims to help people in Nigeria stay financially stable across paydays,
+large commitments and unexpected expenses. Someone earning a salary and
+someone paid irregularly both need to know how far the money they have will
+go and what to change when their plans slip.
 
-It answers one question: **What can I safely spend today without creating
-future financial pressure?**
+**What can I spend today, what do I need to protect, and what happens if
+something changes?**
 
-Stead begins as a decision-support system rather than a wallet, bank, payment
-processor, or lender. Over time it may grow into a broader financial platform,
-but stability and pre-spend intelligence remain the differentiator.
+The long-term goal is a plan that follows the customer across the accounts
+they use. Every recommendation should show which transactions, dates and
+assumptions led to it. Customers should be able to correct those inputs and
+see the effect before committing money.
 
 ## Problem
 
-Many customers receive periodic income but face large, infrequent obligations
-such as rent, school fees, and emergencies. Existing financial products make it
-easy to move or borrow money, but rarely show whether today's spending creates
-future pressure.
+An account balance can include money needed for transport this week, school
+fees next month and rent later in the year. A late salary or medical expense
+can force a choice between them. Even a household with enough income over a
+month can run short on the day a payment is due.
 
-Stead focuses on:
-
-- readiness for known obligations;
-- pacing and safe-to-spend guidance;
-- early warning when financial stability materially changes; and
-- understandable history so customers can correct and trust their inputs.
+[EFInA’s 2026 Access to Financial Services survey](https://efina.org.ng/2026/10/09/a2f-2026-making-financial-inclusion-work-harder-for-nigerians/)
+reported severe liquidity distress among 61% of Nigerian adults. For Stead,
+the question to test is whether seeing a gap in advance gives customers time
+to change a decision and protect their essentials.
 
 ## Product Strategy
 
-The initial wedge is annual-rent readiness: it is predictable, painful,
-widely relevant, and naturally recurring. The underlying model is goal-agnostic
-so the same system can support other obligations without changing its core
-decision logic.
+[Delight](https://www.delightfinance.ai/faqs) lets people fund budgets in
+its wallet. [ZenFi](https://www.usezenfi.com/) brings bank alerts and
+statements together and identifies recurring payments. Customers already
+have ways to organise spending and view activity across banks.
 
-The product surface spans five stable domains:
+Stead’s opportunity is to help customers see **which commitment is at risk,
+when the gap opens and which change would close it**. This is a hypothesis
+to test with customers. The product should help them do four things.
 
-1. Identity and account lifecycle.
-2. Goals and financial inputs.
-3. Readiness and stability scoring.
-4. Proactive alerts and notification delivery.
-5. Data ingestion and customer-controlled export/deletion.
+1. **Understand today.** Reconcile balances, income and spending across
+   accounts. Show missing records and avoid counting transfers as new income.
+2. **Plan ahead.** Set aside enough for essentials, debt payments, savings
+   and larger obligations, accounting for when each payment falls due.
+3. **Compare decisions.** Try a purchase, a change in rent, a delayed payday
+   or a loss of income. Show how long cash lasts and what becomes unaffordable
+   first.
+4. **Recover.** Explain why the plan changed, compare realistic adjustments
+   and confirm when the customer is back on track.
 
-Detailed behavior belongs in the feature documents listed in the
-[Documentation Guide](README.md).
+### A delayed payday
+
+Suppose someone has ₦240,000 and expects ₦100,000 on the 15th. Their active
+goal is ₦90,000 for school fees on the 8th. They need ₦70,000 for essentials
+now and ₦50,000 for a loan payment on the 16th. They are considering a
+₦50,000 purchase.
+
+If pay arrives after the 16th, the listed costs and purchase total ₦260,000.
+The loan payment would be ₦20,000 short. Reducing the purchase to ₦30,000
+would cover those costs with no buffer. Postponing it would leave ₦30,000.
+The value of the forecast is seeing those choices while there is still time.
+
+### Where we start
+
+Annual rent is one way to test whether people find a long-term savings pace
+and early warnings useful. The current app accepts any one active goal.
+Customers can enter or import transactions, review progress and opt into
+alerts. The [dashboard estimate](readiness-alerts.md#dashboard-estimates)
+uses recorded cash. Customers can separately try scenarios like the delayed
+payday above by entering expected income and bills. Those entries last only
+for the preview. [Project Status](project-status.md#active-product-milestone)
+tracks what remains to turn those experiments into an ongoing plan.
+
+Customers retain control of their money at their banks. Future account or
+payment services could help them carry out a plan they choose, provided the
+financial consequences remain clear before they act.
 
 ## Current System Shape
 
