@@ -15,26 +15,56 @@ appId: com.lawaloy.stead
 - runFlow:
     when:
       platform: iOS
-      notVisible: '${STATEMENT_STEM}-${EXT}.*'
     commands:
+      # The document service can present a blank sheet while it starts.
+      # Wait for a real destination before deciding which path to navigate.
+      - extendedWaitUntil:
+          visible: 'Browse|On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
+          timeout: 45000
       - runFlow:
           when:
-            notVisible: On My iPhone
+            notVisible: 'On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
           commands:
             - tapOn: Browse
+            - waitForAnimationToEnd
+            - extendedWaitUntil:
+                visible: 'On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
+                timeout: 30000
       - runFlow:
           when:
-            notVisible: 'Pilot Statements(,.*)?'
+            notVisible: 'Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
           commands:
             - tapOn: On My iPhone
+            - waitForAnimationToEnd
+            - extendedWaitUntil:
+                visible: 'Pilot (CSV|PDF)(,.*)?'
+                timeout: 30000
+      # The PDF picker can reopen inside the previous CSV source. The
+      # Actions Menu label belongs to the open folder, not its parent tile.
+      - runFlow:
+          when:
+            true: ${FORMAT == 'PDF'}
+            visible: 'Pilot CSV, Actions Menu'
+          commands:
+            - tapOn:
+                id: BackButton
+            - waitForAnimationToEnd
+            - extendedWaitUntil:
+                visible: 'Pilot PDF(,.*)?'
+                timeout: 30000
       - runFlow:
           when:
             notVisible:
               id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           commands:
             - tapOn:
-                text: 'Pilot Statements(,.*)?'
+                text: 'Pilot ${FORMAT}(,.*)?'
                 point: 50%,25%
+      - extendedWaitUntil:
+          visible:
+            id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
+            enabled: true
+          timeout: 30000
 - runFlow:
     when:
       platform: Android
@@ -48,13 +78,24 @@ appId: com.lawaloy.stead
     commands:
       - tapOn:
           id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
+          enabled: true
           point: 50%,25%
+      - waitForAnimationToEnd
 - runFlow:
     when:
       platform: iOS
       visible: Open
     commands:
       - tapOn: Open
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # A successful tap alone does not prove Files returned the document.
+      - extendedWaitUntil:
+          notVisible:
+            id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
+          timeout: 15000
 - extendedWaitUntil:
     visible: Review before importing
     timeout: 60000

@@ -234,6 +234,26 @@ describe('dependency overrides', () => {
     });
   });
 
+  it('keeps the Android mounting listener fix through Expo maintenance', () => {
+    // software-mansion/react-native-screens#4413 first shipped in 4.28.0.
+    // Expo matches versioned exclusions against its suggested range.
+    const name = 'react-native-screens';
+    const manifest = readJson<{
+      dependencies: Record<string, string>;
+      expo: { install: { exclude: string[] } };
+    }>('package.json');
+    const lock = readJson<PackageLock>('package-lock.json');
+    const version = lock.packages[`node_modules/${name}`].version!;
+    const bundled = readJson<Record<string, string>>(
+      'node_modules/expo/bundledNativeModules.json',
+    )[name];
+    expect(satisfies(version, '>=4.28.0')).toBe(true);
+    expect(satisfies(version, manifest.dependencies[name])).toBe(true);
+    expect(
+      manifest.expo.install.exclude.filter((item) => item.startsWith(name)),
+    ).toEqual(satisfies(version, bundled) ? [] : [`${name}@${bundled}`]);
+  });
+
   it('pins Reanimated and worklets as Expo SDK-aligned direct dependencies', () => {
     // The app never imports these, but react-native-drawer-layout (via
     // expo-router) pulls Reanimated in and expo-modules-core peers on

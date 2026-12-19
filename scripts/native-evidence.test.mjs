@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { findXCTestFailure, summarizeMaestro } from './native-evidence.mjs';
-import { runMaestroCommand, repeatJourneys } from './native-attempts.mjs';
+import {
+  runMaestroCommand,
+  repeatJourneys,
+  runMaestroWithBootstrapRecovery,
+} from './native-attempts.mjs';
 import { parseNativeArguments } from './native-config.mjs';
 
 const screenshotFailure = `
@@ -18,6 +22,118 @@ const fixture = (t) => {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   return directory;
 };
+
+const appId = 'com.lawaloy.stead';
+const tombstone = `1797556201.509 2930 2930 F DEBUG   : Cmdline: ${appId}`;
+
+test('new app tombstones stop Maestro and override a coincident bootstrap error', async (t) => {
+  const directory = fixture(t);
+  let reads = 0;
+  let runs = 0;
+  const adb = async (args) => {
+    assert.deepEqual(args.slice(0, 3), ['logcat', '-b', 'crash']);
+    return reads++ ? tombstone : '';
+  };
+  await assert.rejects(
+    runMaestroWithBootstrapRecovery(
+      () =>
+        runMaestroCommand(
+          'unused',
+          [],
+          {},
+          {
+            android: { appId, adb },
+            pollIntervalMs: 5,
+            execute: async (_command, _args, { signal }) => {
+              runs++;
+              writeFileSync(
+                join(directory, 'maestro.log'),
+                "DeviceServerDiedException: Device server died during 'deviceInfo'\nStatusRuntimeException: UNAVAILABLE",
+              );
+              await delay(1000, undefined, { signal });
+              assert.fail('expected the crash monitor to stop the flow');
+            },
+          },
+        ),
+      {
+        platform: 'android',
+        debugOutput: directory,
+        recover: () => assert.fail('must not retry'),
+      },
+    ),
+    (error) =>
+      error.nativeFailure?.kind === 'android-app-crash' &&
+      error.nativeFailure.log === tombstone,
+  );
+  assert.equal(runs, 1);
+  assert.equal(reads, 2);
+});
+
+test('old crashes and similarly named apps do not fail a new flow', async () => {
+  let launched = false;
+  await runMaestroCommand(
+    'unused',
+    [],
+    {},
+    {
+      android: {
+        appId,
+        adb: async () =>
+          launched ? tombstone + '\n' + tombstone + '.other' : tombstone,
+      },
+      execute: async () => {
+        launched = true;
+      },
+    },
+  );
+});
+
+test('a Java crash on the last command fails a successful Maestro exit', async () => {
+  let launched = false;
+  await assert.rejects(
+    runMaestroCommand(
+      'unused',
+      [],
+      {},
+      {
+        android: {
+          appId,
+          adb: async () =>
+            launched
+              ? `1797556202.432 201 201 E AndroidRuntime: Process: ${appId}, PID: 201\nprivate error details`
+              : '',
+        },
+        execute: async () => {
+          launched = true;
+        },
+      },
+    ),
+    (error) =>
+      error.nativeFailure.kind === 'android-app-crash' &&
+      !error.message.includes('private error details'),
+  );
+});
+
+test('a fatal XCTest hierarchy handler timeout is retained without replay', async (t) => {
+  const directory = fixture(t);
+  await assert.rejects(
+    runMaestroCommand(
+      'unused',
+      [],
+      {},
+      {
+        xctestOutput: directory,
+        execute: async () => {
+          writeFileSync(
+            join(directory, 'device-xctest.log'),
+            '[FlyingFox] handler error: Task timed out before completion. Timeout: 100.0 seconds.',
+          );
+        },
+      },
+    ),
+    /xctest-handler-timeout/,
+  );
+});
 
 test('a fatal XCTest screenshot failure stops the owned process before the journey deadline', async (t) => {
   const directory = fixture(t);
