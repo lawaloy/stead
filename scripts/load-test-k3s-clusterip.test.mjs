@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('./load-test.mjs', import.meta.url));
+
+const run = (args) =>
+  spawnSync(process.execPath, [script, ...args], {
+    encoding: 'utf8',
+    timeout: 5_000,
+  });
+
+test('the load test refuses the k3s default ClusterIP before opening a connection', () => {
+  // Distinct from kubernetes.default / kubernetes.default.svc /
+  // kubernetes.default.svc.cluster.local (hostname-only in-cluster API
+  // Service DNS), from kind-control-plane (KIND node hostname), from
+  // 10.88.0.1 (Podman CNI default bridge), from 10.0.3.1 (LXC/LXD
+  // lxcbr0/lxdbr0 host gateway), and from allowlisted localhost. k3s
+  // installs the kubernetes.default Service on Cluster CIDR 10.43.0.0/16
+  // and exposes 10.43.0.1 as that Service's ClusterIP. Node keeps
+  // hostname 10.43.0.1, which is not the exact loopback allowlist; a
+  // kubernetes.default* hostname-only blocklist that still treated the
+  // numeric ClusterIP as local would still miss it. A soak there would
+  // hit the k3s apiserver ClusterIP, not the API on localhost.
+  const url = 'http://10.43.0.1:3000';
+  const result = run(['--base-url', url, '--users', '1', '--duration', '1']);
+  assert.notEqual(result.status, 0);
+  assert.match(
+    `${result.stderr}${result.stdout}`,
+    /Refusing a non-loopback API/,
+  );
+});
