@@ -3,7 +3,11 @@ import { TOOLCHAIN } from './toolchain.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { findXCTestFailure, xctestLogFiles } from './native-evidence.mjs';
+import {
+  androidCrashMarkers,
+  findXCTestFailure,
+  xctestLogFiles,
+} from './native-evidence.mjs';
 
 const TRANSIENT_ANDROID_MAESTRO_BOOTSTRAP =
   /DeviceServerDiedException: Device server died during 'deviceInfo'[\s\S]*StatusRuntimeException: UNAVAILABLE/;
@@ -41,6 +45,7 @@ export const runMaestroWithBootstrapRecovery = async (
       return { result: await operation(attempt), recoveries: attempt - 1 };
     } catch (error) {
       signal?.throwIfAborted();
+      if (error.nativeFailure) throw error;
       const newLogs = maestroLogPaths(debugOutput).filter(
         (path) => !previousLogs.has(path),
       );
@@ -72,6 +77,7 @@ export const runMaestroCommand = async (
     timeoutMs = Number(TOOLCHAIN.MAESTRO_FLOW_TIMEOUT_MS),
     startupTimeoutMs = 0,
     xctestOutput,
+    android,
     pollIntervalMs = 1_000,
   } = {},
 ) => {
@@ -84,23 +90,52 @@ export const runMaestroCommand = async (
     throw new Error('The combined Maestro timeout must be a safe integer.');
   if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs <= 0)
     throw new Error(
-      'The XCTest log polling interval must be a positive integer.',
+      'The native log polling interval must be a positive integer.',
     );
   const previousLogs = new Set(xctestLogFiles(xctestOutput));
   const driver = new AbortController();
   let driverFailure;
-  const checkDriver = () => {
-    if (!xctestOutput || driver.signal.aborted) return;
+  const readCrashes = async () => {
+    const output = await android.adb(
+      ['logcat', '-b', 'crash', '-v', 'threadtime', '-v', 'epoch', '-d'],
+      {
+        quiet: true,
+        stdoutOnly: true,
+        signal: AbortSignal.any([
+          AbortSignal.timeout(5_000),
+          ...(options.signal ? [options.signal] : []),
+        ]),
+      },
+    );
+    return androidCrashMarkers(output, android.appId);
+  };
+  // Snapshot instead of clearing a developer's device-wide crash buffer.
+  const previousCrashes = android ? new Set(await readCrashes()) : undefined;
+  const checkDriver = async () => {
+    if (driver.signal.aborted || options.signal?.aborted) return;
     try {
-      driverFailure = findXCTestFailure(xctestOutput, previousLogs);
+      if (android) {
+        const crash = (await readCrashes()).find(
+          (line) => !previousCrashes.has(line),
+        );
+        if (crash) driverFailure = { kind: 'android-app-crash', log: crash };
+      } else if (xctestOutput) {
+        driverFailure = findXCTestFailure(xctestOutput, previousLogs);
+      }
     } catch (error) {
       driverFailure = { kind: 'evidence-monitor-failed', error: error.message };
     }
     if (driverFailure) driver.abort();
   };
-  const monitor = xctestOutput
-    ? setInterval(checkDriver, pollIntervalMs)
-    : undefined;
+  let pending;
+  const monitor =
+    xctestOutput || android
+      ? setInterval(() => {
+          pending ??= checkDriver().finally(() => {
+            pending = undefined;
+          });
+        }, pollIntervalMs)
+      : undefined;
   monitor?.unref();
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), processTimeoutMs);
@@ -111,12 +146,17 @@ export const runMaestroCommand = async (
     ...(options.signal ? [options.signal] : []),
   ]);
   try {
-    const result = await execute(command, args, { ...options, signal });
-    checkDriver();
+    let result;
+    try {
+      result = await execute(command, args, { ...options, signal });
+    } finally {
+      clearInterval(monitor);
+      await pending;
+      await checkDriver();
+    }
     signal.throwIfAborted();
     return result;
   } catch (error) {
-    checkDriver();
     if (driverFailure && !options.signal?.aborted) {
       const failure = new Error(
         `Maestro stopped because ${driverFailure.kind}. The attempt failed and will not be retried. Evidence: ${driverFailure.log ?? driverFailure.error}`,
@@ -133,7 +173,6 @@ export const runMaestroCommand = async (
     throw error;
   } finally {
     clearTimeout(timer);
-    clearInterval(monitor);
   }
 };
 

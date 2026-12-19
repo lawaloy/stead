@@ -171,8 +171,13 @@ complete. Each PR execution runs the complete financial and signed-in
 cold-start journey once; repetition is not additional functional coverage.
 Test-only changes run the matching unit, integration, or e2e suites without
 replaying an unchanged native app. Runtime API/mobile code, contracts,
-dependencies, packaging, native tooling, and Maestro flow changes still trigger
-both applicable native journeys. Native app caches use selected build inputs
+runtime dependencies, packaging, native tooling, and Maestro flow changes still
+trigger both applicable native journeys. A PR or main push that changes only
+isolated ESLint development dependencies in the API or mobile npm files keeps
+the regular CI and audit checks. Native CI compares the actual manifests and
+lockfiles before skipping the platform jobs. A changed shared dependency,
+build tool, install script or unavailable comparison keeps both journeys.
+Native app caches use selected build inputs
 and toolchain fingerprints; bump `NATIVE_BUILD_CACHE_SCHEMA` only when an
 incompatible build-recipe change is not already represented by those inputs.
 

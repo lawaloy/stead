@@ -1,7 +1,7 @@
 #import <Foundation/Foundation.h>
 
-// This simulator-only app publishes its bundled statements through its own
-// shared Documents directory, like a bank app exporting a statement to Files.
+// Each simulator-only source exports one document through its own shared
+// Documents directory. Let Files assign its own local provider identifier.
 int main(void) {
   @autoreleasepool {
     NSFileManager *files = NSFileManager.defaultManager;
@@ -9,28 +9,25 @@ int main(void) {
     NSURL *documents = [files URLForDirectory:NSDocumentDirectory
                                      inDomain:NSUserDomainMask
                             appropriateForURL:nil create:YES error:&error];
-    if (!documents) {
-      NSLog(@"Cannot locate Documents: %@", error);
+    NSBundle *bundle = NSBundle.mainBundle;
+    NSString *name = [bundle objectForInfoDictionaryKey:@"StatementFile"];
+    NSURL *source = [bundle.resourceURL URLByAppendingPathComponent:name];
+    NSURL *target = [documents URLByAppendingPathComponent:name];
+    NSData *contents = [NSData dataWithContentsOfURL:source options:0 error:&error];
+    if (!documents || !contents.length) {
+      NSLog(@"Cannot prepare statement: %@", error);
       return 1;
     }
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
-    for (NSString *ext in @[@"csv", @"pdf"]) {
-      NSArray<NSURL *> *sources = [NSBundle.mainBundle URLsForResourcesWithExtension:ext subdirectory:nil];
-      if (sources.count != 1) {
-        NSLog(@"Expected one bundled %@ fixture", ext);
-        return 1;
-      }
-      NSURL *source = sources.firstObject;
-      NSURL *target = [documents URLByAppendingPathComponent:source.lastPathComponent];
-      __block NSError *copyError = nil;
-      [coordinator coordinateWritingItemAtURL:target options:0 error:&error byAccessor:^(NSURL *url) {
-        [files copyItemAtURL:source toURL:url error:&copyError];
-      }];
-      if (error || copyError) {
-        NSLog(@"Cannot publish %@: %@", ext, error ?: copyError);
-        return 1;
-      }
+    __block NSError *writeError = nil;
+    [coordinator coordinateWritingItemAtURL:target options:0 error:&error byAccessor:^(NSURL *url) {
+      [contents writeToURL:url options:NSDataWritingWithoutOverwriting error:&writeError];
+    }];
+    if (error || writeError) {
+      NSLog(@"Cannot publish %@: %@", name, error ?: writeError);
+      return 1;
     }
+    NSLog(@"Published %@", name);
   }
   return 0;
 }

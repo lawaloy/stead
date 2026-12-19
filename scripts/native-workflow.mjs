@@ -501,27 +501,27 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
         // Use a fresh name even when the picker remembers a previous run.
         const stem = `stead-${randomBytes(5).toString('hex')}`;
         const fixtures = join(MOBILE, '.maestro', 'fixtures');
-        if (platform === 'android') {
-          for (const ext of ['csv', 'pdf']) {
+        for (const ext of ['csv', 'pdf']) {
+          if (platform === 'android') {
             const source = join(fixtures, `statement.${ext}`);
             const file = `/sdcard/Download/${stem}-${ext}.${ext}`;
             removeStatementFixtures.push(() =>
               adb(['shell', 'rm', '-f', file]),
             );
             await adb(['push', source, file], { signal: options.signal });
+          } else {
+            const sourceApp = `com.lawaloy.stead.test.${stem}.${ext}`;
+            await runCommand(
+              'bash',
+              [join(fixtures, 'ios', 'stage.sh'), device, sourceApp, stem, ext],
+              { env, signal: options.signal },
+            );
+            removeStatementFixtures.push(() =>
+              runCommand('xcrun', ['simctl', 'uninstall', device, sourceApp], {
+                env,
+              }),
+            );
           }
-        } else {
-          const sourceApp = `com.lawaloy.stead.test.${stem}`;
-          await runCommand(
-            'bash',
-            [join(fixtures, 'ios', 'stage.sh'), device, sourceApp, stem],
-            { env, signal: options.signal },
-          );
-          removeStatementFixtures.push(() =>
-            runCommand('xcrun', ['simctl', 'uninstall', device, sourceApp], {
-              env,
-            }),
-          );
         }
         statementArgs.push('-e', `STATEMENT_STEM=${stem}`);
       }
@@ -566,6 +566,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
               ],
               { cwd: MOBILE, env, signal: options.signal },
               {
+                android: platform === 'android' ? { adb, appId } : undefined,
                 xctestOutput:
                   platform === 'ios' ? maestroDebugOutput : undefined,
                 startupTimeoutMs:

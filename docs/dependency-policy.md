@@ -14,6 +14,14 @@ execution, and malformed-report errors; it only converts successfully parsed
 dependency findings into a successful reporting step. Workflows must not use
 `continue-on-error` for audit commands.
 
+## Expo Android startup compatibility
+
+Stead pins `react-native-screens` 4.28.0 for the
+[Android startup race fix](https://github.com/software-mansion/react-native-screens/pull/4413).
+Expo SDK 57 recommends `~4.26.0`. The versioned `expo.install.exclude` entry
+prevents that specific recommendation from undoing the fix during maintenance.
+Remove it when Expo recommends a fixed release and verify both native journeys.
+
 ## Pull request automation
 
 The repository's **PR metadata automation** Actions policy allows

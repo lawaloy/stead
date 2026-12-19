@@ -54,9 +54,12 @@ a second process restart that must stay on the login screen. Both platforms
 execute both restart checks; iOS restoration has no skip or login fallback.
 
 Before logout, the runner supplies a synthetic debit/credit CSV in Android
-Downloads or in Files under **On My iPhone → Pilot Statements**. A separate
-simulator-only app publishes both statements through its shared Documents
-folder. Maestro picks the CSV through the system document picker. Selecting
+Downloads or in Files under **On My iPhone → Pilot CSV**. On iOS, separate
+simulator-only apps each publish one statement through their shared Documents
+folders, **Pilot CSV** and **Pilot PDF**. The runner checks the published bytes
+against each fixture. Maestro waits for Files to present a
+destination and the enabled file, then checks that the picker releases the
+selection before waiting for the import preview. Selecting
 just the salary raises goal progress from 0% to 10%. Picking the same file
 again must mark the salary as already imported
 and allow only groceries. Confirming that debit brings progress to 8%.
@@ -64,6 +67,11 @@ The journey then picks a two-page PDF containing the same salary and groceries
 plus a transport debit. It must identify both duplicates and lower progress to
 7% after the transport debit is confirmed. The runner removes both synthetic
 files after each attempt.
+
+An Android process crash stops the flow as soon as its new tombstone or
+Java crash record is detected. The runner leaves the device crash buffer
+intact and ignores earlier entries and other apps. On iOS, a timed-out
+XCTest handler is recorded as a driver failure. Neither triggers a replay.
 
 The runner then starts `mobile/.maestro/account-settings-journey.yaml` as a
 second Maestro process, so it has its own flow time budget. It signs the same

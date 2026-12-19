@@ -82,6 +82,8 @@ jobs:
       ios_build_fingerprint: ${{ steps.versions.outputs.ios_build_fingerprint }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - name: Detect native-impacting changes
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         id: changes
@@ -93,6 +95,7 @@ jobs:
         id: decision
         env:
           CHANGED: ${{ steps.changes.outputs.native }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           EVENT_NAME: ${{ github.event_name }}
           SCENARIO: ${{ inputs.scenario || 'journey' }}
           PLATFORM: ${{ inputs.platform || 'all' }}
@@ -105,6 +108,12 @@ jobs:
           if [[ "$EVENT_NAME" == "pull_request" && "$DRAFT" == "true" ]]; then
             echo "run_native=false" >> "$GITHUB_OUTPUT"
           elif [[ "$EVENT_NAME" == "pull_request" || "$EVENT_NAME" == "push" ]]; then
+            if [[ "$CHANGED" == "true" ]]; then
+              CHANGED="$(node scripts/native-impact.mjs "$BASE_SHA")"
+              if [[ "$CHANGED" == "false" ]]; then
+                echo "Only isolated ESLint development dependencies changed. Native journeys skipped." >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
             echo "run_native=$CHANGED" >> "$GITHUB_OUTPUT"
           else
             echo "run_native=true" >> "$GITHUB_OUTPUT"

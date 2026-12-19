@@ -4,6 +4,13 @@ set -euo pipefail
 device=$1
 bundle_id=$2
 stem=$3
+ext=$4
+case "$ext" in
+  csv) label="Pilot CSV" ;;
+  pdf) label="Pilot PDF" ;;
+  *) echo "Unknown statement format: $ext" >&2; exit 1 ;;
+esac
+name="$stem-$ext.$ext"
 fixtures=$(cd "$(dirname "$0")/.." && pwd)
 build=$(mktemp -d)
 installed=false
@@ -18,13 +25,14 @@ trap cleanup EXIT
 
 # Register a separate document source with iOS. Copying host files directly
 # into Apple's private File Provider Storage can leave unresolvable item IDs.
-app="$build/Pilot Statements.app"
+app="$build/$label.app"
 mkdir "$app"
 cat > "$app/Info.plist" <<PLIST
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>$bundle_id</string>
-  <key>CFBundleName</key><string>Pilot Statements</string>
-  <key>CFBundleDisplayName</key><string>Pilot Statements</string>
+  <key>CFBundleName</key><string>$label</string>
+  <key>CFBundleDisplayName</key><string>$label</string>
+  <key>StatementFile</key><string>$name</string>
   <key>CFBundleExecutable</key><string>StatementSource</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
@@ -35,9 +43,7 @@ cat > "$app/Info.plist" <<PLIST
   <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 </dict></plist>
 PLIST
-for ext in csv pdf; do
-  cp "$fixtures/statement.$ext" "$app/$stem-$ext.$ext"
-done
+cp "$fixtures/statement.$ext" "$app/$name"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
 xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios$sdk-simulator" \
   -fobjc-arc -framework Foundation "$fixtures/ios/main.m" -o "$app/StatementSource"
@@ -46,6 +52,5 @@ xcrun simctl install "$device" "$app"
 installed=true
 xcrun simctl launch --console "$device" "$bundle_id"
 data=$(xcrun simctl get_app_container "$device" "$bundle_id" data)
-for ext in csv pdf; do
-  cmp "$fixtures/statement.$ext" "$data/Documents/$stem-$ext.$ext"
-done
+# simctl can succeed even when the helper exits unsuccessfully.
+cmp "$fixtures/statement.$ext" "$data/Documents/$name"

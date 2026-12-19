@@ -24,6 +24,16 @@ const isXCTestLog = (name) =>
 export const xctestLogFiles = (directory) =>
   nativeEvidenceFiles(directory, isXCTestLog);
 
+// Keep the epoch timestamp and PID for identity, never the exception payload.
+// Native tombstones and AndroidRuntime exceptions name the process differently.
+export const androidCrashMarkers = (log, appId) =>
+  log.split(/\r?\n/).filter((line) => {
+    const processName =
+      /\bDEBUG\s*:\s*Cmdline: (\S+)\s*$/.exec(line)?.[1] ??
+      /\bAndroidRuntime\s*:\s*Process: ([^,]+), PID: \d+\s*$/.exec(line)?.[1];
+    return processName === appId;
+  });
+
 // Read only the tail: simulator logs can be hundreds of MB. Maestro 2.11
 // streams xctest_runner_*.log into --debug-output before harvesting the
 // per-flow device-xctest.log during cleanup.
@@ -49,6 +59,10 @@ export const findXCTestFailure = (directory, previous = new Set()) => {
   for (const path of xctestLogFiles(directory)) {
     if (previous.has(path)) continue;
     const log = tail(path);
+    if (
+      /\[FlyingFox\] handler error: Task timed out before completion/.test(log)
+    )
+      return { kind: 'xctest-handler-timeout', log: path };
     if (!/Test Case '[^\r\n]*testHttpServer[^\r\n]*' failed/.test(log))
       continue;
     return {
