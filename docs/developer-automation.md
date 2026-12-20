@@ -11,7 +11,7 @@ workflow, see [Contributing](../CONTRIBUTING.md).
 | Command                                              | Purpose                                                                                                        |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `npm run bootstrap`                                  | Install all dependencies, initialize missing env files, start PostgreSQL, and apply development migrations.    |
-| `npm run env:init`                                   | Create missing env files from examples and generate three independent API secrets. Preserve existing files.    |
+| `npm run env:init`                                   | Create missing local environment files using the [safety properties](#safety-properties) below.                |
 | `npm run db:start` / `npm run db:stop`               | Start and wait for PostgreSQL, or stop it while preserving its volume.                                         |
 | `npm run dev:prepare`                                | Initialize missing env files, start PostgreSQL, and migrate the development database.                          |
 | `npm run dev:api` / `npm run dev:mobile`             | Start the API or Expo using its package's `.env`.                                                              |
@@ -34,6 +34,18 @@ workflow, see [Contributing](../CONTRIBUTING.md).
 
 Package-level scripts remain available for focused iteration. Use the root
 gates before pushing; they enforce ordering and test database isolation.
+
+## Safety Properties
+
+`npm run env:init` creates missing `api/.env` and `mobile/.env` files from
+their respective examples. Existing files are left untouched, including
+when setup runs through `bootstrap` or `dev:prepare`. If an example changes,
+compare it with your local file and add any missing settings yourself.
+Restart the API or Expo process after editing its environment.
+
+When creating `api/.env`, the [initializer](../scripts/local-workflow.mjs)
+generates four distinct secrets and checks that the template contains
+exactly four placeholders. Keep local values private and out of Git.
 
 ## Native and Security Setup
 

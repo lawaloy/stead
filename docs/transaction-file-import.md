@@ -5,17 +5,15 @@
 
 ## Purpose
 
-Transaction file import is the first automatic financial-data ingestion slice.
-It reduces repetitive manual entry without requiring Stead to hold bank
-credentials or depend on a bank-connectivity provider.
+Customers choose a CSV or text-based PDF and review rows before saving them.
+This is a one-time import. Stead does not connect to the bank or fetch later
+activity. See [supported layouts](#supported-bank-layouts) and the
+[CSV formats](#csv-format) for accepted files.
 
-This first release accepts a bounded Stead CSV format. A provisional
-debit/credit statement layout is also accepted when the Stead columns are
-absent (see below). A few branded Nigerian bank layouts that were confirmed from
-real, publicly available statements are also accepted (see Supported bank
-layouts). Other banks remain discovery work until consented customer samples
-validate their exports. The pilot also accepts text-based PDF statements with
-the table layout below.
+**A successful import confirms transactions only.** Opening and running
+balances do not establish a starting balance in Stead. Check for missing
+history, manually recorded expenses and transfers already reflected
+elsewhere before using the [dashboard estimate](readiness-alerts.md#dashboard-estimates).
 
 ## PDF pilot
 
@@ -174,9 +172,10 @@ This means:
 
 ## Pilot walkthrough checklist
 
-Run each session on the customer's own device with their own export. Export
-menus change, so the steps below are starting points that have not been
-confirmed with the banks; note what the customer actually clicks.
+After the [pilot checks](project-status.md#before-a-production-pilot), run
+each consented session on the customer's own device with their own export.
+Use invented rows for earlier discovery. Export menus change. Treat the
+steps below as starting points and record what the customer actually clicks.
 
 | Bank        | Export to ask for                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------- |
@@ -195,29 +194,23 @@ For each session:
    understood it.
 4. Confirm a selection, check the goal total and repeat the import to see that
    duplicates are skipped.
-5. Ask for a redacted layout example for follow-up only with consent.
+5. Compare the tracked amount with the customer's own records at the same
+   cutoff. Record the type of mismatch without collecting balances or raw
+   files. For layout follow-up, request only headers and invented rows with
+   the original delimiter, quoting, date and debit/credit conventions. Obtain
+   consent and omit names, account numbers and references. Keep customer
+   files out of Git and CI.
 
 ## Remaining discovery
 
 - Validate the canonical CSV template with launch customers.
-- For a pilot walkthrough, first ask which formats the customer can actually
-  export. If they can export CSV and agree to share a sample, ask for headers
-  and a few anonymized or invented rows that retain the original delimiter,
-  quoting, date format, and debit/credit conventions. Omit names, account
-  numbers, references, and real balances. Keep customer files out of Git and CI.
-  Compare the customer's expected rows, directions, and amounts with the
-  preview, then confirm a selection and check the goal total and repeat import.
-  For PDF, have the customer use their export directly and compare the preview
-  against the original. Record the bank, export channel, format, and whether
-  the expected rows matched. If the layout fails, record the reason shown.
-  Use the customer's own device for the walkthrough. Request a redacted layout
-  example for follow-up only with consent. Record Excel-only exports for future discovery.
+- Record Excel-only exports and formats that customers cannot obtain.
 - Validate the provisional debit/credit adapter against consented customer
   samples before labeling any institution-specific export as supported.
 - Confirm the supported bank layouts above on customers' own devices, and
   re-check them when a bank changes its export.
-- Collect representative exports from target Nigerian banks with explicit
-  customer consent and build branded adapters only for validated formats.
+- Use the [pilot walkthrough](#pilot-walkthrough-checklist) to verify new
+  bank layouts before adding branded adapters.
 - Decide whether direct bank connectivity provides enough additional value to
   justify provider consent, account-linking, synchronization, and reconciliation
   complexity.

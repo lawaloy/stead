@@ -70,6 +70,39 @@ Long term:
 - Adopt database-per-service only when independent scaling, ownership, or
   compliance needs justify the consistency and operational trade-offs.
 
+### Planning across accounts
+
+The following design supports the [product milestones](project-status.md#active-product-milestone)
+within the existing API and PostgreSQL deployment. These boundaries are
+proposed. The [current calculation](readiness-alerts.md#dashboard-estimates)
+uses one transaction history and a temporary mobile preview.
+
+- **Accounts and recorded activity.** Associate activity with a financial
+  account, its owner, an opening balance and a cutoff. Retain the source and
+  date of each balance check. Reconcile later activity against a closing
+  balance without booking that balance as income. Match both sides of a
+  transfer and preserve unresolved differences for review.
+- **Plans.** Store expected income, obligations, dates and allocations
+  separately from posted transactions. Link each settled item to the
+  corresponding activity so it stops counting as a future payment. Make
+  corrections reversible and repeated imports safe.
+- **Forecasts.** Calculate from a dated snapshot of reconciled activity,
+  open commitments and explicit assumptions. Comparing a scenario must
+  leave the saved plan unchanged. Keep the source amounts, dates and
+  calculation version available to explain changes. Before sending
+  plan-based alerts, verify that the same inputs produce the same first
+  shortfall in the preview and on the server.
+- **Future bank connections.** Feed consented data through the same
+  reconciliation rules as manual entries and imports. Track the last
+  successful update per account. Distinguish an unavailable account from
+  a zero balance and stop new reads after consent is revoked.
+
+Before introducing account-scoped identifiers, decide how to attribute
+existing transactions with no source account and how to handle the current
+per-user [import fingerprint](transaction-file-import.md#duplicate-behavior).
+Test the migration with overlapping statements and identical payments from
+different accounts.
+
 ## Contract and Repository Strategy
 
 `contracts/openapi.yaml` remains authoritative while API and mobile share this

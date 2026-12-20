@@ -164,8 +164,9 @@ export default function DashboardScreen() {
               ) : null}
               <Text style={styles.metricLabel}>
                 This estimate sets aside the full target before other bills and
-                excludes future pay. Check that your recorded balance matches
-                your accounts.
+                excludes future pay. Your tracked balance only includes recorded
+                transactions. Check for missing entries or a missing opening
+                balance.
               </Text>
             </>
           ) : (

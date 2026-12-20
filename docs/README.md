@@ -15,6 +15,7 @@ maintaining multiple copies.
 | Contribute a change from clone through PR | [`CONTRIBUTING.md`](../CONTRIBUTING.md)         |
 | Look up local commands and safety         | [Developer Automation](developer-automation.md) |
 | Understand the product and system         | [Product and System Overview](overview.md)      |
+| Evaluate evidence and customer needs      | [Product Research](product-research.md)         |
 | Find current scope, evidence, or priority | [Project Status](project-status.md)             |
 | Understand future technical direction     | [Architecture Roadmap](architecture-roadmap.md) |
 
@@ -25,6 +26,9 @@ maintaining multiple copies.
 - [Product and System Overview](overview.md): stable vision, problem, strategy,
   product shape, and current architectural boundaries. It should summarize,
   not reproduce the live capability matrix.
+- [Product Research](product-research.md) records dated market evidence,
+  alternatives, hypotheses, study methods and findings. Keep participant
+  details and raw financial records out of the repository.
 - [Project Status](project-status.md): the only detailed source for what is
   implemented, exposed in mobile, automatically covered, production-validated,
   currently prioritized, or still blocking a pilot.
@@ -77,6 +81,8 @@ When a change affects:
   OpenAPI contract;
 - implementation, test evidence, milestone state, or next priority, update
   Project Status;
+- customer research or competitive evidence, update Product Research and
+  link any resulting priority change from Project Status;
 - a local command or its guarantees, update Developer Automation and its tests;
 - a future service boundary or architectural decision, update Architecture
   Roadmap;

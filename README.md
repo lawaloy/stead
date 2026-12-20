@@ -3,13 +3,14 @@
 <details open>
 <summary><strong>Show or hide document contents</strong></summary>
 
-Stead is a personal finance app for Nigerians. It helps people understand
-where their money goes, plan for everyday costs and major commitments, and
-spot shortfalls early enough to act.
+Stead helps people in Nigeria check whether a decision today could leave
+them short for rent, school fees or an everyday expense. For example,
+**if my pay arrives a week late, can I still send money home today?**
 
-The goal is to help people decide what they can spend today, what to set
-aside for later, and how to get back on track when income or expenses change.
-They can start with the accounts they already use.
+Record transactions manually or import a supported statement, set a goal
+and try different pay dates, bills or purchase amounts. The preview shows
+the first shortfall in the plan. Money stays in your existing accounts.
+Stead works from the records you provide and has no live bank connection.
 
 The repository is a TypeScript monorepo containing:
 
@@ -17,9 +18,10 @@ The repository is a TypeScript monorepo containing:
 - `mobile/`: Expo React Native application using Expo Router.
 - `contracts/`: authoritative OpenAPI contract for mobile-consumed endpoints.
 
-Read the [Product and System Overview](docs/overview.md) for the stable product
-model. What is currently delivered, validated, prioritized, or still blocking
-a pilot is maintained only in [Project Status](docs/project-status.md).
+Read the [Product and System Overview](docs/overview.md) for a worked example,
+[Product Research](docs/product-research.md) for the evidence behind the
+idea and [Project Status](docs/project-status.md) for priorities and pilot
+readiness.
 
 ## New Contributor Quick Start
 

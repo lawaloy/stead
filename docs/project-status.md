@@ -3,9 +3,126 @@
 <details open>
 <summary><strong>Show or hide document contents</strong></summary>
 
-Last reviewed against the repository: 2026-12-17.
+Product priorities reviewed 20 December 2026. The [product overview](overview.md)
+explains the longer-term goal.
 
-This document separates four states that should not be treated as equivalent:
+[Active milestone](#active-product-milestone) · [Pilot blockers](#before-a-production-pilot) · [Capability matrix](#capability-matrix) · [Test coverage](#test-coverage-boundaries)
+
+## Current product status
+
+**Ready for discovery with fictional data. The production pilot is still
+blocked.** Customers can record activity, import supported statements,
+track one active goal, preview a decision and opt into goal alerts. A
+[dashboard estimate](readiness-alerts.md#dashboard-estimates) can be wrong
+when records are incomplete. The preview clears on refresh. Stead cannot
+yet reconcile accounts, maintain several commitments across sessions or
+send alerts about a projected shortfall.
+
+## Milestone Tracking
+
+Choose the next customer feature from the product priorities below. Track
+[release work](#before-a-production-pilot) separately. A release blocker can
+prevent a pilot even when a feature has automated coverage.
+
+### Active product milestone
+
+**P0 — Plan through the next payday while protecting longer-term goals.**
+The immediate step is **Trust the starting balance**. Before someone tries
+a purchase, they need to know which money the plan includes, when the figure
+was last checked and what could be missing.
+
+#### Product priorities in delivery order
+
+| Priority  | Customer outcome                             | Evidence needed to close the work                                                                                                                                        |
+| --------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P0 · Now  | Trust the starting balance                   | Reconcile opening balances and activity across accounts. [Acceptance criteria](#starting-balance-acceptance-criteria) cover discrepancies and corrections.               |
+| P0 · Next | Know what is already committed               | Reopen a saved plan containing income dates, essentials, repayments and several goals. Each naira is allocated once. Goal history and alert preferences survive.         |
+| P0        | Keep the forecast accurate                   | Match an actual payment to its planned entry once. Show why the first gap changed. Trying another scenario leaves the saved plan intact.                                 |
+| P1        | Recover when plans change                    | Compare a smaller purchase, delay or different savings pace. Show when cash runs out after lost income and warn when a projected gap appears or clears.                  |
+| P1        | Keep several accounts current with less work | Add verified statement layouts based on observed gaps. For any future sync, demonstrate consent, revocation, transfer matching and visible failures or stale data.       |
+| P2        | Ask questions about a plan                   | Evaluate whether an assistant can explain the inputs and calculation behind each answer. Assess account and payment services separately, with explicit customer control. |
+
+The [delayed payday example](overview.md#a-delayed-payday) already has a
+[preview test](../mobile/src/__tests__/cash-flow-preview.test.ts). Replay it
+across sessions and match actual payments when saved plans are available.
+
+### Customer discovery
+
+Start the [two-week comparison](product-research.md#discovery-plan) before
+the live pilot. It uses invented figures and needs no live SMS or customer
+bank records. Establish whether customers can find a discrepancy, identify
+the first payment at risk and explain a useful change more easily than with
+their current method. Record results and contrary evidence in Product Research.
+
+### Starting balance acceptance criteria
+
+These proposed cases define what a customer should be able to verify.
+
+- [ ] A customer can confirm each included account's opening amount and
+      cutoff date. An opening ₦40,000 plus ₦30,000 in and ₦10,000 out
+      gives ₦60,000. Reopening the app preserves the amount and its source.
+- [ ] Importing overlapping activity or recording an expense manually and
+      then importing it does not silently count it twice. The customer can
+      resolve an uncertain match and keep two genuinely separate payments.
+- [ ] Moving ₦10,000 between two included accounts changes each account
+      while leaving the combined total and external income unchanged.
+      A missing side of the transfer is visible for review.
+- [ ] Money assigned to a goal stays within the recorded total and is
+      protected once. The customer can tell what remains unassigned.
+- [ ] For incomplete activity, an outdated balance or a discrepancy with a
+      supplied closing balance, show what needs checking. Let the customer
+      correct it, recalculate the plan and verify the result after refresh.
+      Withhold a confident spending figure while the discrepancy is unresolved.
+
+Verify the arithmetic, storage and screen behavior with automated cases.
+Separately observe whether someone can explain and correct a mismatch
+without coaching. Link both kinds of evidence in the capability matrix.
+
+### Enabling and release work
+
+#### Before a production pilot
+
+1. Validate OTP delivery and verification with the chosen live SMS provider on
+   real Android and iOS devices.
+2. Run physical-device acceptance for the simulator-covered authentication,
+   goal, transaction, statement import, dashboard, session-restore, and logout
+   journey, including TalkBack and VoiceOver. Also check plan entry, keyboard
+   visibility, shortfall messages and refresh recovery on both platforms.
+3. Validate session expiry/revocation behavior on physical devices and keep the
+   rotation/revocation incident response runbooks current.
+4. Complete the canonical
+   [production observability gaps](observability.md#remaining-production-gaps).
+   Establish deployment. Choose backup storage with 30-day expiry and run the
+   [restore drill](backup-restore.md#restore-drill) there (it has passed only
+   locally, including the deletion-ledger replay). Assign owners in [Production Alerts](production-alerts.md) and
+   run its incident drill. Configure production support and enforce the
+   documented privacy and deletion procedures. Set the API and mobile Sentry
+   DSNs.
+5. Choose the distribution channel, add Android and iOS signing credentials,
+   and produce the pilot builds with the
+   [release-build workflow](release-builds.md).
+6. Run TalkBack and VoiceOver checks for the simulator-covered account/privacy
+   and notification-preference flows on physical devices.
+
+#### Controlled pilot
+
+Start only after the release checks above pass. Compare recorded amounts
+with the customer's own records after manual entry or
+[statement import](transaction-file-import.md#pilot-walkthrough-checklist).
+Ask the customer to explain the goal pace, available cash, omitted costs and
+a decision they face this week. Check the result after an income change or
+expense. Use the [pilot measures](product-research.md#pilot-measures) to
+separate voluntary returns from prompted sessions.
+
+### Later platform expansion
+
+- Internal support tooling.
+- Marketing website, web product, internal admin tools, and the service
+  extractions described in the [Architecture Roadmap](architecture-roadmap.md).
+
+## Capability Matrix
+
+Read the evidence for each capability at four levels.
 
 - **Implemented**: production code exists in this repository.
 - **Exposed in mobile**: a user can reach the capability in the Expo app.
@@ -13,11 +130,6 @@ This document separates four states that should not be treated as equivalent:
   boundary.
 - **Production-validated**: the capability has been exercised with its real
   external dependencies and target device/runtime.
-
-An implemented endpoint is not automatically a finished product feature, and
-unit coverage is not the same as a full mobile-to-database acceptance test.
-
-## Capability Matrix
 
 | Capability                         | API                                                                                                                                                                                                                                                                                                                                                        | Mobile                                                                                                                                             | Current verification                                                                                                                                                                                                                         | Remaining work                                                                                                                                                                                  |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,7 +147,8 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
 | API/mobile contracts               | OpenAPI generation for mobile-consumed routes and shared HTTP headers implemented                                                                                                                                                                                                                                                                          | Generated types, Zod response validation, route builders, and header constants used                                                                | CI regeneration/drift check and schema/runtime contract tests                                                                                                                                                                                | Add every newly consumed route before mobile integration; inspection routes remain intentionally internal                                                                                       |
 | Application observability          | Structured stdout logs (JSON required in production), validated levels, sensitive-key redaction, safe request logs, request-to-notification correlation, optional Sentry reporting of unhandled server errors and background task failures, and `/health` liveness and `/health/ready` readiness (database, queue, background-task heartbeats) implemented | Optional Sentry reporting with request IDs, allowlisted context, and PII scrubbing of manual and automatic events                                  | Logger, error-reporter, background-reporting, health, and mobile unit tests; readiness PostgreSQL e2e; a real built-process log contract in the existing live API journey                                                                    | Complete the prioritized [production observability gaps](observability.md#remaining-production-gaps)                                                                                            |
 | User profile and account lifecycle | Profile, append-only optional consent history, sanitized JSON export, transactional deletion recorded in an off-database deletion ledger that a restore replays, and a purge of abandoned sign-ups and unlinked auth events after `DATA_RETENTION_DAYS` implemented                                                                                        | Account/privacy screen with profile, consent, export/share, configured support, guarded permanent deletion, and cached-data fallback               | API unit and PostgreSQL e2e; generated contracts; mobile API-client and resilience screen journeys; Android/iOS simulator profile, consent, and deletion journey                                                                             | Configure and staff production support; validate native share/email behavior and configure 30-day backup expiry and durable deletion-ledger storage per [Backup and Restore](backup-restore.md) |
-| Automatic financial data           | CSV preview, text-based PDF table extraction in a pool of reusable worker threads (configurable concurrency, a short bounded queue, then `503` with `Retry-After`, which the mobile client honours), Access Bank PDF/CSV, GTBank CSV, and Kuda CSV layouts, and idempotent import                                                                          | Native/web file picker, row review/selection, optional active-goal linking, and result feedback                                                    | Parser, bank-layout, contract, service and mobile tests, PostgreSQL ownership and deduplication e2e, and Android/iOS simulator CSV and PDF journeys                                                                                          | Validate the formats with pilot customers' exports; Opay, Zenith, UBA, First Bank, Moniepoint, and PalmPay are not supported; decide separately on direct bank connectivity                     |
+| Transaction statement import       | CSV preview, text-based PDF extraction in a bounded worker pool and idempotent import. Busy workers return `503` with `Retry-After`.                                                                                                                                                                                                                       | Native/web file picker, row selection, optional goal linking, retry handling and import results                                                    | Parser, bank layout, contract, service and mobile tests, PostgreSQL ownership and deduplication e2e, Android/iOS simulator CSV and PDF journeys                                                                                              | Validate [supported layouts](transaction-file-import.md#supported-bank-layouts) on customers' devices. Direct bank connectivity remains open.                                                   |
+| Starting balance reconciliation    | Net of recorded transactions through today (UTC). No per-account opening balance.                                                                                                                                                                                                                                                                          | Tracked balance and temporary preview                                                                                                              | [Dashboard tests](../api/src/dashboard/dashboard.service.spec.ts) cover recorded activity                                                                                                                                                    | [Reconcile and correct the starting balance](#starting-balance-acceptance-criteria)                                                                                                             |
 | Multiple simultaneous goals        | One active goal per customer                                                                                                                                                                                                                                                                                                                               | Customers can preview additional dated bills temporarily                                                                                           | Unit tests and a schema invariant test enforce the current rule                                                                                                                                                                              | Persist concurrent obligations and allocate shared cash across them                                                                                                                             |
 
 ## Test Coverage Boundaries
@@ -140,98 +253,6 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
 
 The recorded manual acceptance pass covers Expo web only. See
 [Auth Hardening](auth-hardening.md#validation-record) for its exact scope.
-
-## Milestone Tracking
-
-Stead uses two planning tracks so engineering safeguards are not mistaken for
-customer outcomes:
-
-- **Product milestones** deliver a capability or outcome a customer can use.
-  This is the default track for deciding what product work comes next.
-- **Enabling and release work** reduces delivery, security, operational, or
-  quality risk. It can block a release, but it is not presented as customer
-  value by itself.
-
-Priority labels apply within a track. A release-blocking engineering item may
-need to happen before a product milestone ships, but that does not turn it into
-the product milestone.
-
-### Active product milestone
-
-**P0 — Plan through the next payday while protecting longer-term goals.**
-Customers should be able to see what their money needs to cover, when they
-might run short and what they could change in time. A useful plan must handle
-irregular earnings as well as predictable salaries.
-
-The [current estimate](readiness-alerts.md#dashboard-estimates) protects one
-goal in full using recorded cash. Customers can try additional dated bills,
-income changes and purchases in a temporary plan. Saving several active
-goals, carrying planned items forward, matching them to actual transactions
-and alerting on a projected gap remain open.
-
-#### Product priorities in delivery order
-
-| Priority | Customer outcome                                   | What a customer should be able to verify                                                                                                                                        |
-| -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P0       | Trust the starting balance                         | Reconcile an opening balance and activity from existing accounts. Identify missing records, duplicate imports and transfers between accounts. See which balances are current.   |
-| P0       | Know what is already committed                     | Save income dates, essential costs, repayments and several goals with different deadlines. See how each naira is allocated once. Preserve goal history and alert preferences.   |
-| P0       | Keep the forecast accurate as plans change         | Match actual activity to planned entries, see which projected gap changed and why, and compare a new scenario with the saved plan.                                              |
-| P1       | Recover when plans change                          | Compare a smaller purchase, a delay or a change in savings pace. See how long cash would last after lost income and receive a warning or recovery update when the plan changes. |
-| P1       | Keep several accounts current with less work       | Add verified bank layouts and evaluate automatic syncing with consent, revocation, transfer matching and visible failed or stale updates.                                       |
-| P2       | Ask questions about the plan and choose how to act | Evaluate an assistant whose answers trace back to verified calculations. Assess optional account and payment services separately with explicit customer control.                |
-
-The [delayed-pay example](overview.md#a-delayed-payday) is an
-[automated scenario](../mobile/src/__tests__/cash-flow-preview.test.ts).
-Repeat it across sessions as the plan gains persistence and compare its
-projections to actual activity.
-
-#### Controlled pilot
-
-Start after the [release checks](#before-a-production-pilot) pass. Include
-people with different income schedules and financial commitments.
-
-1. Compare the tracked balance with account records after manual entry or
-   [statement import](transaction-file-import.md). Capture why totals differ
-   and whether the customer can correct them.
-2. Ask customers to choose a real goal, explain the pace and current cash gap,
-   and try a decision they face this week. Check whether they can distinguish
-   the score from available cash and identify costs missing from the estimate.
-3. Revisit the plan after the next income or unexpected expense. Find out
-   whether the customer returned, understood a warning or changed a decision.
-   Track repeat use, incorrect estimates and unmet needs without collecting
-   raw statements or account details in research notes.
-
-### Enabling and release work
-
-#### Before a production pilot
-
-1. Validate OTP delivery and verification with the chosen live SMS provider on
-   real Android and iOS devices.
-2. Run physical-device acceptance for the simulator-covered authentication,
-   goal, transaction, statement import, dashboard, session-restore, and logout
-   journey, including TalkBack and VoiceOver. Also check plan entry, keyboard
-   visibility, shortfall messages and refresh recovery on both platforms.
-3. Validate session expiry/revocation behavior on physical devices and keep the
-   rotation/revocation incident response runbooks current.
-4. Complete the canonical
-   [production observability gaps](observability.md#remaining-production-gaps).
-   Establish deployment; choose backup storage with 30-day expiry and run the
-   [restore drill](backup-restore.md#restore-drill) there (it has passed only
-   locally, including the deletion-ledger replay); assign owners in [Production Alerts](production-alerts.md) and
-   run its incident drill; configure production support and enforce the
-   documented privacy and deletion procedures. Set the API and mobile Sentry
-   DSNs.
-5. Choose the distribution channel, add Android and iOS signing credentials,
-   and produce the pilot builds with the
-   [release-build workflow](release-builds.md).
-6. Run TalkBack and VoiceOver checks for the simulator-covered account/privacy
-   and notification-preference flows on physical devices.
-
-### Later platform expansion
-
-- Internal support tooling.
-- Marketing website, web product, internal admin tools, and the service
-  extractions described in the [Architecture Roadmap](architecture-roadmap.md).
 
 ## Keeping This Current
 

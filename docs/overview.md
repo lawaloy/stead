@@ -29,21 +29,26 @@ fees next month and rent later in the year. A late salary or medical expense
 can force a choice between them. Even a household with enough income over a
 month can run short on the day a payment is due.
 
-[EFInA’s 2026 Access to Financial Services survey](https://efina.org.ng/2026/10/09/a2f-2026-making-financial-inclusion-work-harder-for-nigerians/)
-reported severe liquidity distress among 61% of Nigerian adults. For Stead,
-the question to test is whether seeing a gap in advance gives customers time
-to change a decision and protect their essentials.
+Start with people who have a deadline approaching, money set aside and a
+choice they can still change. A renter with a fixed salary may need to
+decide how much to send home. A freelancer waiting for a client payment may
+need to decide which expense can wait. A parent may need to know whether
+school fees are covered before agreeing to a purchase.
+
+Sometimes even cancelling the purchase leaves a gap. Stead should make
+that visible so the customer can see how much is still missing and when.
 
 ## Product Strategy
 
-[Delight](https://www.delightfinance.ai/faqs) lets people fund budgets in
-its wallet. [ZenFi](https://www.usezenfi.com/) brings bank alerts and
-statements together and identifies recurring payments. Customers already
-have ways to organise spending and view activity across banks.
+Customers can already keep separate savings pots, limit spending, check a
+purchase or track activity across banks. [Product Research](product-research.md#alternatives)
+compares those options, including Delight, Spendek and ZenFi.
 
-Stead’s opportunity is to help customers see **which commitment is at risk,
-when the gap opens and which change would close it**. This is a hypothesis
-to test with customers. The product should help them do four things.
+Our hypothesis is that people will return if they can quickly update one
+assumption and see **which commitment is at risk, when the gap opens and
+what change would close it**, even beyond the next payday. They must be
+able to do this with money held where they already bank. Four outcomes
+guide the product.
 
 1. **Understand today.** Reconcile balances, income and spending across
    accounts. Show missing records and avoid counting transfers as new income.
@@ -62,21 +67,24 @@ goal is ₦90,000 for school fees on the 8th. They need ₦70,000 for essentials
 now and ₦50,000 for a loan payment on the 16th. They are considering a
 ₦50,000 purchase.
 
-If pay arrives after the 16th, the listed costs and purchase total ₦260,000.
-The loan payment would be ₦20,000 short. Reducing the purchase to ₦30,000
-would cover those costs with no buffer. Postponing it would leave ₦30,000.
-The value of the forecast is seeing those choices while there is still time.
+| What changes?                                         | Effect on the plan                                                |
+| ----------------------------------------------------- | ----------------------------------------------------------------- |
+| Pay arrives on the 15th                               | All listed payments fit. The lowest remaining balance is ₦30,000. |
+| Pay arrives after the 16th                            | The loan payment falls ₦20,000 short on the 16th.                 |
+| Pay is late and the purchase drops to ₦30,000         | The loan is covered with nothing to spare.                        |
+| Pay is late and the purchase waits until after payday | ₦30,000 remains before payday.                                    |
+
+Only the assumptions changed. See [Dashboard estimates](readiness-alerts.md#dashboard-estimates)
+for how the temporary forecast differs from the recorded balance.
 
 ### Where we start
 
-Annual rent is one way to test whether people find a long-term savings pace
-and early warnings useful. The current app accepts any one active goal.
-Customers can enter or import transactions, review progress and opt into
-alerts. The [dashboard estimate](readiness-alerts.md#dashboard-estimates)
-uses recorded cash. Customers can separately try scenarios like the delayed
-payday above by entering expected income and bills. Those entries last only
-for the preview. [Project Status](project-status.md#active-product-milestone)
-tracks what remains to turn those experiments into an ongoing plan.
+Annual rent gives us a deadline to study. The more frequent decision is
+whether to change an expense or its timing while protecting that deadline.
+The app supports one active goal, manual entries and statement imports.
+Customers can try scenarios like the one above. Refresh clears the preview.
+[Project Status](project-status.md#active-product-milestone) tracks the
+work required to maintain a plan across pay cycles.
 
 Customers retain control of their money at their banks. Future account or
 payment services could help them carry out a plan they choose, provided the
