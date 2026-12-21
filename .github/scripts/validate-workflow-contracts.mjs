@@ -288,8 +288,23 @@ const iosJourneyJob = nativeWorkflow
   ?.split(/\n  [a-z][\w-]*:/)[0];
 assert.doesNotMatch(
   iosJourneyJob ?? '',
-  /--repeat|npm ci --prefix mobile|ruby\/setup-ruby|Restore iOS Metro/,
-  'The transferred iOS app must run one complete journey without build-only dependencies or Metro.',
+  /--repeat/,
+  'The iOS journey must run one complete journey without repeating the flow.',
+);
+assert.match(
+  iosJourneyJob ?? '',
+  /if: inputs\.ios_samples != '3'[\s\S]*Restore iOS simulator app[\s\S]*ruby\/setup-ruby[\s\S]*Cache iOS JavaScript transforms[\s\S]*npm ci --prefix mobile/,
+  'Normal iOS runs must rebuild in the journey job only after the simulator app cache misses.',
+);
+assert.match(
+  iosJourneyJob ?? '',
+  /name: Download iOS simulator app\n\s+if: inputs\.ios_samples == '3'[\s\S]*name: ios-simulator-app[\s\S]*name: Unpack iOS simulator app\n\s+if: inputs\.ios_samples == '3'/,
+  'Multi-sample iOS runs must reuse the shared simulator app artifact.',
+);
+assert.doesNotMatch(
+  iosJourneyJob ?? '',
+  /if: inputs\.ios_samples == '3'[\s\S]*npm ci --prefix mobile/,
+  'Multi-sample iOS journey hosts must not rebuild the transferred app.',
 );
 assert.match(
   iosBuild,
@@ -633,10 +648,15 @@ for (const [job, excluded] of [
   assert.match(
     nativeWorkflow,
     new RegExp(
-      `${job}:\\n\\s+needs: config\\n\\s+if: .*inputs\\.platform != '${excluded}'`,
+      `${job}:\\n\\s+needs: config\\n\\s+(?:#.*\\n\\s+)*if: .*inputs\\.platform != '${excluded}'`,
     ),
     `Manual platform selection must control ${job}.`,
   );
+assert.match(
+  nativeWorkflow,
+  /build-ios:\n\s+needs: config\n(?:\s+#.*\n)*\s+if: .*inputs\.ios_samples == '3'/,
+  'The dedicated iOS build job must run only for independent multi-host samples.',
+);
 assert.match(
   nativeWorkflow,
   /echo "ios_enabled=\$IOS_NATIVE_ENABLED"/,
@@ -762,6 +782,11 @@ assert.match(
   'The aggregate native result must reject configuration failure, missing decisions, and disabled iOS.',
 );
 assert.match(
+  readiness ?? '',
+  /IOS_SAMPLES[\s\S]*abandoned \(no runner assigned\)[\s\S]*cancelled \(job cancelled\)[\s\S]*dedicated build=/,
+  'Native Readiness must report abandoned or cancelled runners and treat a skipped dedicated iOS build as normal.',
+);
+assert.match(
   nativeWorkflow,
   /working-directory: mobile\n/,
   'iOS bundler must use the committed mobile Gemfile.',
@@ -803,8 +828,13 @@ assert.match(
 );
 assert.match(
   nativeIosJob,
-  /if: needs\.config\.outputs\.run_native == 'true' && needs\.config\.outputs\.ios_enabled == 'true' && inputs\.platform != 'android'/,
-  'The iOS journey job must skip drafts, path-filtered runs, and Android-only dispatch.',
+  /if: \$\{\{ always\(\) && !cancelled\(\) && needs\.config\.result == 'success' && needs\.config\.outputs\.run_native == 'true' && needs\.config\.outputs\.ios_enabled == 'true' && inputs\.platform != 'android' && \(inputs\.ios_samples != '3' \|\| needs\.build-ios\.result == 'success'\) \}\}/,
+  'The iOS journey job must skip drafts, path-filtered runs, and Android-only dispatch, and wait for the shared build only when sampling.',
+);
+assert.match(
+  nativeIosJob,
+  /timeout-minutes: \$\{\{ inputs\.ios_samples == '3' && 45 \|\| 90 \}\}/,
+  'The combined iOS job must allow cache-miss builds to finish, while sampled journey hosts keep the shorter timeout.',
 );
 assert.match(
   readiness ?? '',

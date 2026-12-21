@@ -116,9 +116,13 @@ still passes, and the jobs run when the PR is marked ready for review. The
 suite also supports an explicit `workflow_dispatch`; there is no
 separate nightly or release variant. Earlier successful runs covered a narrower flow: they did
 not exercise transaction editing or signed-in iOS cold-start restoration.
-Evidence for those cases must come from runs of the expanded flow. Dedicated `build-android` /
-`build-ios` jobs produce installable binaries (cached by native inputs) and
-hand them to Maestro jobs as artifacts. The iOS simulator build uses ad-hoc
+Evidence for those cases must come from runs of the expanded flow. Dedicated `build-android`
+jobs produce installable binaries (cached by native inputs) and
+hand them to Maestro jobs as artifacts. Normal iOS PR and `main` runs build
+and test in one `native-ios` job so the workflow acquires a macOS runner once;
+the same simulator `.app` cache still skips a full Xcode rebuild. Manual
+`ios_samples=3` keeps a dedicated `build-ios` job so every sample tests the
+same artifact. The iOS simulator build uses ad-hoc
 signing with a bundle-scoped keychain group and checks the resulting signature
 and embedded simulator entitlements in each architecture before publishing
 the artifact. This enables SecureStore
@@ -134,9 +138,11 @@ change is not represented by those inputs.
 Android CI also restores BuildKit dependency layers across hosted runners, but
 always rebuilds the source and transferred-APK layers and verifies their image
 identity. Both platform jobs retain journey evidence for three days when a
-journey fails. Simulator app artifacts are deleted when both journey jobs
-succeed or are skipped, including after a later successful rerun, and are
-kept for one day when a journey fails so Re-run failed jobs can download them.
+journey fails. Android and multi-sample iOS simulator app artifacts are deleted
+when both journey jobs succeed or are skipped, including after a later
+successful rerun, and are kept for one day when a journey fails so Re-run
+failed jobs can download them. Combined iOS runs keep the built app in cache
+for the same rerun path.
 A cancelled workflow does not run readiness cleanup: any simulator app already
 uploaded expires automatically at its GitHub `expires_at`, one day after
 upload. `native-artifact-cleanup.yml` deletes it sooner when the originating PR
