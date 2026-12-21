@@ -196,11 +196,13 @@ export const zExtractedStatement = z.object({
 });
 
 export const zPreviewTransactionImportRequest = z.object({
+  cashAccountId: z.string().optional(),
   csv: z.string().min(1).max(200000),
   goalId: z.string().min(1).optional(),
 });
 
 export const zConfirmTransactionImportRequest = z.object({
+  cashAccountId: z.string().optional(),
   csv: z.string().min(1).max(200000),
   rowNumbers: z.array(z.int().gte(2)).min(1).max(500),
   goalId: z.string().min(1).optional(),
@@ -214,6 +216,8 @@ export const zTransactionImportResult = z.object({
 export const zTransactionDirection = z.enum(['in', 'out']);
 
 export const zExportTransaction = z.object({
+  cashAccountId: z.string().nullish(),
+  transferRef: z.string().max(40).nullish(),
   id: z.string(),
   goalId: z.string().nullable(),
   amountKobo: z.int(),
@@ -223,20 +227,9 @@ export const zExportTransaction = z.object({
   createdAt: z.iso.datetime(),
 });
 
-export const zAccountDataExport = z.object({
-  schemaVersion: z.literal(1),
-  exportedAt: z.iso.datetime(),
-  profile: zAccountProfile,
-  consents: zAccountConsents,
-  consentHistory: z.array(zConsentHistoryRecord),
-  goals: z.array(zExportGoal),
-  transactions: z.array(zExportTransaction),
-  alertPreferences: zExportAlertPreferences.nullable(),
-  authHistory: z.array(zExportAuthEvent),
-  notificationHistory: z.array(zExportNotification),
-});
-
 export const zCreateTransactionRequest = z.object({
+  cashAccountId: z.string().nullish(),
+  transferRef: z.string().max(40).nullish(),
   direction: zTransactionDirection,
   amountKobo: z.int().gte(1),
   occurredAt: z.iso.datetime(),
@@ -245,6 +238,7 @@ export const zCreateTransactionRequest = z.object({
 });
 
 export const zTransactionImportRow = z.object({
+  possibleDuplicate: z.boolean().optional(),
   rowNumber: z.int().gte(2),
   occurredAt: z.iso.datetime().nullable(),
   direction: zTransactionDirection.nullable(),
@@ -263,6 +257,8 @@ export const zTransactionImportPreview = z.object({
 });
 
 export const zUpdateTransactionRequest = z.object({
+  cashAccountId: z.string().nullish(),
+  transferRef: z.string().max(40).nullish(),
   direction: zTransactionDirection.optional(),
   amountKobo: z.int().gte(1).optional(),
   occurredAt: z.iso.datetime().optional(),
@@ -271,6 +267,8 @@ export const zUpdateTransactionRequest = z.object({
 });
 
 export const zTransaction = z.object({
+  cashAccountId: z.string().nullish(),
+  transferRef: z.string().max(40).nullish(),
   id: z.string().min(1),
   userId: z.string().min(1),
   goalId: z.string().nullable(),
@@ -279,6 +277,59 @@ export const zTransaction = z.object({
   occurredAt: z.iso.datetime(),
   note: z.string().nullable(),
   createdAt: z.iso.datetime(),
+});
+
+export const zBalanceInput = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1).max(60),
+  currency: z.enum(['NGN']),
+  openingOn: z.iso.date(),
+  openingKobo: z.int(),
+  checkedOn: z.iso.date(),
+  closingKobo: z.int(),
+  coverage: z.enum(['complete', 'incomplete']),
+});
+
+export const zAccountDataExport = z.object({
+  cashAccounts: z.array(zBalanceInput).optional(),
+  schemaVersion: z.literal(1),
+  exportedAt: z.iso.datetime(),
+  profile: zAccountProfile,
+  consents: zAccountConsents,
+  consentHistory: z.array(zConsentHistoryRecord),
+  goals: z.array(zExportGoal),
+  transactions: z.array(zExportTransaction),
+  alertPreferences: zExportAlertPreferences.nullable(),
+  authHistory: z.array(zExportAuthEvent),
+  notificationHistory: z.array(zExportNotification),
+});
+
+export const zBalanceAccount = z.object({
+  id: z.string(),
+  name: z.string().min(1).max(60),
+  currency: z.enum(['NGN']),
+  openingOn: z.iso.date(),
+  openingKobo: z.int(),
+  checkedOn: z.iso.date(),
+  closingKobo: z.int(),
+  coverage: z.enum(['complete', 'incomplete']),
+  calculatedKobo: z.int(),
+  differenceKobo: z.int(),
+  updatedAt: z.iso.datetime(),
+});
+
+export const zSeparatePaymentsRequest = z.object({
+  ids: z.array(z.string()).min(2),
+});
+
+export const zBalanceSheet = z.object({
+  asOf: z.iso.date(),
+  currency: z.enum(['NGN']),
+  accounts: z.array(zBalanceAccount),
+  totalKobo: z.int(),
+  externalIncomeKobo: z.int(),
+  issues: z.array(z.string()),
+  possibleDuplicates: z.array(z.array(zTransaction)),
 });
 
 export const zDashboardMetrics = z.object({
@@ -303,6 +354,9 @@ export const zDashboardGoal = z.object({
 });
 
 export const zDashboardStabilityOkResponse = z.object({
+  balanceIssues: z.array(z.string()),
+  unassignedKobo: z.int(),
+  checkedThrough: z.iso.date().nullable(),
   ok: z.literal(true),
   goal: zDashboardGoal,
   metrics: zDashboardMetrics,
@@ -534,6 +588,25 @@ export const zUpdateTransactionPath = z.object({
  * Transaction updated.
  */
 export const zUpdateTransactionResponse = zTransaction;
+
+/**
+ * Account balances and outstanding checks through the current UTC day.
+ */
+export const zGetBalancesResponse = zBalanceSheet;
+
+export const zKeepSeparatePaymentsBody = zSeparatePaymentsRequest;
+
+/**
+ * Reviewed transactions marked as separate payments.
+ */
+export const zKeepSeparatePaymentsResponse = zOkResponse;
+
+export const zSaveBalanceBody = zBalanceInput;
+
+/**
+ * Created or corrected an owned account.
+ */
+export const zSaveBalanceResponse = zOkResponse;
 
 /**
  * Current stability metrics or the no-active-goal state.

@@ -19,6 +19,7 @@ model User {
   refreshTokens     RefreshToken[]
   goals             Goal[]
   transactions      Transaction[]
+  cashAccounts      CashAccount[]
   alertPreference   AlertPreference?
   alertStates       AlertState[]
   consentPreference ConsentPreference?
@@ -186,6 +187,24 @@ model Goal {
   @@index([userId, createdAt])
 }
 
+model CashAccount {
+  id           String        @id @default(uuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  currency     String        @default("NGN")
+  openingOn    DateTime      @db.Date
+  openingKobo  BigInt
+  checkedOn    DateTime      @db.Date
+  closingKobo  BigInt
+  coverage     String
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+
+  @@unique([userId, id])
+  @@unique([userId, name])
+}
+
 model Transaction {
   id     String @id @default(uuid())
   userId String
@@ -199,9 +218,14 @@ model Transaction {
   occurredAt        DateTime
   note              String?
   importFingerprint String?
-  createdAt         DateTime @default(now())
+  cashAccountId     String?
+  cashAccount       CashAccount? @relation(fields: [userId, cashAccountId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
+  transferRef       String?
+  distinctPayment   Boolean      @default(false)
+  createdAt         DateTime     @default(now())
 
-  @@unique([userId, importFingerprint])
+  @@unique([userId, importFingerprint], map: "Transaction_unassigned_import_key", where: { cashAccountId: null })
+  @@unique([userId, cashAccountId, importFingerprint])
 }
 
 model NotificationJob {

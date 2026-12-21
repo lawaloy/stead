@@ -41,7 +41,13 @@ describe('TransactionsService ownership lookup failure', () => {
     expect(error).not.toBeInstanceOf(NotFoundException);
     expect(prisma.transaction.findFirst).toHaveBeenCalledWith({
       where: { id: 'tx_1', userId: 'user_1' },
-      select: { id: true },
+      select: {
+        id: true,
+        cashAccountId: true,
+        transferRef: true,
+        goalId: true,
+        distinctPayment: true,
+      },
     });
     expect(prisma.goal.findFirst).not.toHaveBeenCalled();
     expect(prisma.transaction.update).not.toHaveBeenCalled();

@@ -179,6 +179,7 @@ describe('AccountService', () => {
           createdAt: date,
         },
       ],
+      cashAccounts: [],
       transactions: [
         {
           id: 'txn_1',

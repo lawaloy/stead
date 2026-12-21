@@ -107,6 +107,17 @@ describe('Readiness alerts (e2e)', () => {
       },
     });
     const now = new Date('2026-09-07T10:00:00.000Z');
+    await prisma.cashAccount.create({
+      data: {
+        userId: user.id,
+        name: 'Test',
+        openingKobo: 0n,
+        closingKobo: 0n,
+        openingOn: now,
+        checkedOn: now,
+        coverage: 'complete',
+      },
+    });
     await alerts.evaluateUser(user.id, now);
     await alerts.evaluateUser(user.id, now);
 

@@ -37,6 +37,7 @@ describe('TransactionsService previewImport when duplicate lookup fails', () => 
     expect(prisma.transaction.findMany).toHaveBeenCalledWith({
       where: {
         userId: 'user_1',
+        cashAccountId: null,
         importFingerprint: { in: [row.fingerprint] },
       },
       select: { importFingerprint: true },

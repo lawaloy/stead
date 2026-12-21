@@ -3,14 +3,19 @@
 <details open>
 <summary><strong>Show or hide document contents</strong></summary>
 
-Stead helps people in Nigeria check whether a decision today could leave
-them short for rent, school fees or an everyday expense. For example,
-**if my pay arrives a week late, can I still send money home today?**
+Stead helps people plan around paydays, everyday expenses and major
+commitments. **If my pay arrives a week late, can I still help my family
+today and cover next month's bills?**
 
-Record transactions manually or import a supported statement, set a goal
-and try different pay dates, bills or purchase amounts. The preview shows
-the first shortfall in the plan. Money stays in your existing accounts.
-Stead works from the records you provide and has no live bank connection.
+Record transactions manually or import a supported statement. Check each
+account's opening balance and activity against the money you have today.
+Set a goal and try different pay dates, bills or purchase amounts to see
+which payment could fall short first. Stead works from the records you
+provide. Your money stays in your accounts and there is no live bank connection.
+
+The first pilot is for Nigeria and uses naira. The United States is the
+next planned market, with other countries to follow. Each expansion will
+adapt to local payment schedules, financial institutions and customer needs.
 
 The repository is a TypeScript monorepo containing:
 

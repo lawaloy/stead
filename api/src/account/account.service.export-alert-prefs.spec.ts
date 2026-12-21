@@ -12,6 +12,7 @@ const user = {
   consentPreference: null,
   consentRecords: [],
   goals: [],
+  cashAccounts: [],
   transactions: [],
   alertPreference: {
     weeklySummaryEnabled: true,

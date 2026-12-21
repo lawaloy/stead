@@ -1,3 +1,4 @@
+import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { NotFoundException } from '@nestjs/common';
 import { GoalStatus } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -61,6 +62,7 @@ describe('Dashboard vs Goals active-goal filter divergence', () => {
       transaction: {
         findMany: jest.fn().mockResolvedValue([
           {
+            occurredAt: createdAt,
             amountKobo: 120_000n,
             direction: 'in',
             goalId: 'goal_replaced',
@@ -73,7 +75,7 @@ describe('Dashboard vs Goals active-goal filter divergence', () => {
       providers: [
         DashboardService,
         GoalsService,
-        { provide: PrismaService, useValue: prisma },
+        { provide: PrismaService, useValue: dashboardPrisma(prisma) },
       ],
     }).compile();
 

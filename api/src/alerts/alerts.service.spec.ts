@@ -69,6 +69,25 @@ describe('AlertsService', () => {
     });
   });
 
+  it('defers summaries and risk decisions until balances are reconciled', async () => {
+    prisma.alertPreference.findUnique.mockResolvedValue({
+      weeklySummaryEnabled: true,
+      riskAlertsEnabled: true,
+      timeZone: 'UTC',
+      weeklyDay: 1,
+      weeklyHourLocal: 9,
+      user: { phone: '+2348012345678' },
+    });
+    dashboard.getStability.mockResolvedValue({
+      ok: true,
+      balanceIssues: ['Check the closing balance'],
+    });
+    await service.evaluateUser('user_1', updatedAt);
+    expect(dashboard.getStability).toHaveBeenCalled();
+    expect(prisma.alertState.upsert).not.toHaveBeenCalled();
+    expect(notifications.publishReadinessAlert).not.toHaveBeenCalled();
+  });
+
   it('queues a due weekly summary and first material risk once', async () => {
     prisma.alertPreference.findUnique.mockResolvedValue({
       weeklySummaryEnabled: true,

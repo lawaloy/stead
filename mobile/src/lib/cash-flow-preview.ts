@@ -6,6 +6,11 @@ import {
   optionalNairaInputToKobo,
 } from './transactions';
 
+export type CashFlowSnapshot = Pick<
+  DashboardStabilityOkResponse,
+  'ok' | 'goal' | 'metrics'
+>;
+
 export type PlanEntry = {
   kind: 'bill' | 'income';
   name: string;
@@ -14,7 +19,7 @@ export type PlanEntry = {
 };
 
 type Plan = {
-  snapshot: DashboardStabilityOkResponse;
+  snapshot: CashFlowSnapshot;
   today: string;
   purchase: string;
   bills: string;

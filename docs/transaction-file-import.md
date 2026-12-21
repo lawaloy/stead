@@ -11,9 +11,10 @@ activity. See [supported layouts](#supported-bank-layouts) and the
 [CSV formats](#csv-format) for accepted files.
 
 **A successful import confirms transactions only.** Opening and running
-balances do not establish a starting balance in Stead. Check for missing
-history, manually recorded expenses and transfers already reflected
-elsewhere before using the [dashboard estimate](readiness-alerts.md#dashboard-estimates).
+balances in the file are ignored. Choose the source account before preview
+and [check its balances](readiness-alerts.md#check-the-starting-amount)
+separately. Unassigned rows need an account before the spending estimate
+is available.
 
 ## PDF pilot
 
@@ -146,7 +147,8 @@ request-body surface.
 
 Each valid row receives a deterministic fingerprint derived from its normalized
 date, direction, amount, description, and occurrence number among identical
-rows in the same file. The database enforces uniqueness per customer.
+rows in the same file. The database enforces uniqueness per customer and
+account. Each customer also has a separate group for unassigned records.
 
 This means:
 
@@ -155,13 +157,16 @@ This means:
   their normalized fields and occurrence numbers match;
 - two identical legitimate rows in one file remain distinct;
 - another customer can import the same statement-shaped data independently;
-- manually entered transactions are not guessed to be duplicates;
+- a payment with the same UTC day, direction and amount already in the
+  selected account triggers a possible match even if entered manually.
+  Preview leaves it unchecked. If imported, review the group in **Check
+  balances** before relying on a spending estimate;
 - deleting an imported transaction permits a later re-import.
 
 ## Data and security boundaries
 
-- Extraction, preview and confirmation require authentication. Goal ownership
-  is checked when a goal is supplied.
+- Extraction, preview and confirmation require authentication. Preview and
+  confirmation check ownership of the selected account and goal.
 - The server processes the original PDF or CSV in memory. Only the transaction
   table is returned from PDF extraction. Raw files are never stored by the API.
 - Only confirmed, normalized transaction fields and the non-reversible

@@ -9,7 +9,7 @@ current capabilities, evidence, priorities, and release gaps.
 
 ## Vision
 
-Stead aims to help people in Nigeria stay financially stable across paydays,
+Stead aims to help people stay financially stable across paydays,
 large commitments and unexpected expenses. Someone earning a salary and
 someone paid irregularly both need to know how far the money they have will
 go and what to change when their plans slip.
@@ -21,6 +21,16 @@ The long-term goal is a plan that follows the customer across the accounts
 they use. Every recommendation should show which transactions, dates and
 assumptions led to it. Customers should be able to correct those inputs and
 see the effect before committing money.
+
+### Markets
+
+Nigeria is the first pilot market. Test the core decisions with local
+income patterns, annual rent, family commitments and naira statements.
+The United States is the next planned expansion. Study monthly rent,
+mortgages, cards, student and auto loans, data access and local requirements
+with US customers before adapting the product. Further markets follow the
+same discovery process. Country selection at sign-in alone does not imply
+support for a country's currency, banks or financial products.
 
 ## Problem
 
@@ -81,8 +91,10 @@ for how the temporary forecast differs from the recorded balance.
 
 Annual rent gives us a deadline to study. The more frequent decision is
 whether to change an expense or its timing while protecting that deadline.
-The app supports one active goal, manual entries and statement imports.
-Customers can try scenarios like the one above. Refresh clears the preview.
+Customers can [check balances across accounts](readiness-alerts.md#check-the-starting-amount)
+using manual entries and statement imports. Once the figures agree, they
+can try scenarios like the one above with one active goal. Refresh clears
+the preview.
 [Project Status](project-status.md#active-product-milestone) tracks the
 work required to maintain a plan across pay cycles.
 

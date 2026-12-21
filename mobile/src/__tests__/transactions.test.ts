@@ -109,6 +109,7 @@ describe('transaction presentation helpers', () => {
   });
 
   it('converts stored kobo back to an editable naira value', () => {
+    expect(koboToNairaInput(-40)).toBe('-0.40');
     expect(koboToNairaInput(1)).toBe('0.01');
     expect(koboToNairaInput(99)).toBe('0.99');
     expect(koboToNairaInput(250_050)).toBe('2500.50');

@@ -1,7 +1,10 @@
-import type { DashboardStabilityOkResponse } from '../contracts/generated/types.gen';
-import { previewCashFlow, type PlanEntry } from '../lib/cash-flow-preview';
+import {
+  type CashFlowSnapshot,
+  previewCashFlow,
+  type PlanEntry,
+} from '../lib/cash-flow-preview';
 
-const snapshot: DashboardStabilityOkResponse = {
+const snapshot: CashFlowSnapshot = {
   ok: true,
   goal: {
     id: 'school',

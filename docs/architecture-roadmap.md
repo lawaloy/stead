@@ -70,18 +70,27 @@ Long term:
 - Adopt database-per-service only when independent scaling, ownership, or
   compliance needs justify the consistency and operational trade-offs.
 
+### Market boundaries
+
+Keep payment ordering and allocation rules independent of the pilot market.
+Use explicit currency and minor units for each account. The initial ledger
+supports NGN only. Never combine amounts across currencies without a
+documented conversion rate, source and timestamp. Localise onboarding,
+disclosures, financial data providers and obligation templates for each
+[market](overview.md#markets).
+
 ### Planning across accounts
 
 The following design supports the [product milestones](project-status.md#active-product-milestone)
-within the existing API and PostgreSQL deployment. These boundaries are
-proposed. The [current calculation](readiness-alerts.md#dashboard-estimates)
-uses one transaction history and a temporary mobile preview.
+within the existing API and PostgreSQL deployment. The [current calculation](readiness-alerts.md#dashboard-estimates)
+uses reconciled accounts, one active goal and a temporary mobile preview.
 
-- **Accounts and recorded activity.** Associate activity with a financial
-  account, its owner, an opening balance and a cutoff. Retain the source and
-  date of each balance check. Reconcile later activity against a closing
-  balance without booking that balance as income. Match both sides of a
-  transfer and preserve unresolved differences for review.
+- **Accounts and recorded activity.** Each account stores its owner, opening
+  amount and date, latest customer-supplied closing check and coverage.
+  The dashboard and balance review read consistent database snapshots.
+  Existing transactions remain unassigned until the owner identifies the
+  account. [Import fingerprints](transaction-file-import.md#duplicate-behavior)
+  are unique within each account, with a separate scope for unassigned rows.
 - **Plans.** Store expected income, obligations, dates and allocations
   separately from posted transactions. Link each settled item to the
   corresponding activity so it stops counting as a future payment. Make
@@ -96,12 +105,6 @@ uses one transaction history and a temporary mobile preview.
   reconciliation rules as manual entries and imports. Track the last
   successful update per account. Distinguish an unavailable account from
   a zero balance and stop new reads after consent is revoked.
-
-Before introducing account-scoped identifiers, decide how to attribute
-existing transactions with no source account and how to handle the current
-per-user [import fingerprint](transaction-file-import.md#duplicate-behavior).
-Test the migration with overlapping statements and identical payments from
-different accounts.
 
 ## Contract and Repository Strategy
 

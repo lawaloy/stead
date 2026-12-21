@@ -1,3 +1,7 @@
+import {
+  BalanceInputs,
+  useBalances,
+} from '../../src/components/balance-inputs';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -60,6 +64,10 @@ const refreshFinanceQueries = async (sessionId: string | null) => {
 
 export default function TransactionsScreen() {
   const { token } = useAuth();
+  const balances = useBalances();
+  const accounts = balances.data?.accounts ?? [];
+  const [cashAccountId, setAccount] = useState<string>();
+  const [transferRef, setReference] = useState('');
   const [filter, setFilter] = useState<TransactionFilter>('all');
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [direction, setDirection] = useState<Transaction['direction']>('in');
@@ -143,6 +151,8 @@ export default function TransactionsScreen() {
     if (editorLocked) return;
     updateMutation.reset();
     setEditing(transaction);
+    setAccount(transaction.cashAccountId ?? undefined);
+    setReference(transaction.transferRef ?? '');
     setDirection(transaction.direction);
     setAmountNaira(koboToNairaInput(transaction.amountKobo));
     setOccurredOn(isoToDateInput(transaction.occurredAt));
@@ -165,7 +175,15 @@ export default function TransactionsScreen() {
     });
     if (!payload) return;
 
-    updateMutation.mutate({ id: editing.id, payload });
+    updateMutation.mutate({
+      id: editing.id,
+      payload: {
+        ...payload,
+        cashAccountId,
+        transferRef:
+          transferRef.trim() || (editing.transferRef ? null : undefined),
+      },
+    });
   };
 
   const confirmDelete = (transaction: Transaction) => {
@@ -215,6 +233,9 @@ export default function TransactionsScreen() {
         </Link>
       </View>
 
+      <Link href="/(app)/balances" style={styles.linkText}>
+        <Text>Check balances</Text>
+      </Link>
       <View style={styles.filters} accessibilityRole="tablist">
         {filters.map((item) => (
           <Pressable
@@ -277,6 +298,14 @@ export default function TransactionsScreen() {
             ))}
           </View>
 
+          <BalanceInputs
+            accounts={accounts}
+            selected={cashAccountId}
+            onSelect={setAccount}
+            reference={transferRef}
+            onReference={setReference}
+            disabled={editorLocked}
+          />
           <Text style={styles.label}>Amount (naira)</Text>
           <TextInput
             testID="transaction-edit-amount"
@@ -435,7 +464,11 @@ export default function TransactionsScreen() {
                       : styles.expenseText
                   }
                 >
-                  {transaction.direction === 'in' ? 'INCOME' : 'EXPENSE'}
+                  {transaction.transferRef
+                    ? 'TRANSFER'
+                    : transaction.direction === 'in'
+                      ? 'INCOME'
+                      : 'EXPENSE'}
                 </Text>
               </View>
               <Text style={styles.transactionDate}>
@@ -455,6 +488,13 @@ export default function TransactionsScreen() {
             </Text>
           </View>
 
+          {accounts.length ? (
+            <Text style={styles.muted}>
+              {accounts.find((a) => a.id === transaction.cashAccountId)?.name ??
+                'Unassigned'}
+              {transaction.transferRef ? ' · ' + transaction.transferRef : ''}
+            </Text>
+          ) : null}
           <Text style={styles.note}>{transaction.note || 'No note'}</Text>
           <Text style={styles.goalTag}>
             {transaction.goalId

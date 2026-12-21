@@ -9,6 +9,7 @@ import { PrismaService } from './../src/prisma/prisma.service';
 import type {
   DashboardStabilityResponse as DashboardBody,
   TransactionImportPreview,
+  BalanceSheet,
 } from './../src/contracts/generated/types.gen';
 
 type GoalBody = {
@@ -98,6 +99,213 @@ describe('Finance flows (e2e)', () => {
       [method](path)
       .set('Authorization', `Bearer ${token}`);
   }
+
+  it('reconciles account cutoffs, goal allocations and transfers before releasing spending estimates', async () => {
+    const { token } = await createAuthedUser();
+    const other = await createAuthedUser();
+    const today = new Date().toISOString().slice(0, 10);
+    const occurredAt = today + 'T12:00:00.000Z';
+    const input = {
+      name: 'Current',
+      currency: 'NGN',
+      openingKobo: 4_000_000,
+      openingOn: today,
+      closingKobo: 6_000_000,
+      checkedOn: today,
+      coverage: 'complete',
+    };
+    const sheet = async (): Promise<BalanceSheet> =>
+      (await authed('get', '/balances', token).expect(200))
+        .body as BalanceSheet;
+    const dashboard = async (): Promise<DashboardBody> =>
+      (await authed('get', '/dashboard/stability', token).expect(200))
+        .body as DashboardBody;
+    await request(app.getHttpServer()).get('/balances').expect(401);
+    const goal = (
+      await authed('post', '/goals', token)
+        .send({
+          name: 'Rent',
+          amountTotalKobo: 3_500_000,
+          dueDate: '2099-12-01T12:00:00Z',
+        })
+        .expect(201)
+    ).body as GoalBody;
+    expect(await dashboard()).toMatchObject({
+      balanceIssues: expect.arrayContaining([
+        expect.stringContaining('Add an account'),
+      ]) as unknown,
+      metrics: { safeToSpendKobo: 0 },
+    });
+    await authed('post', '/balances', token)
+      .send({ ...input, currency: 'USD' })
+      .expect(400);
+    for (const invalid of [
+      { openingKobo: '' },
+      { closingKobo: false },
+      { name: 42 },
+    ]) {
+      await authed('post', '/balances', token)
+        .send({ ...input, ...invalid })
+        .expect(400);
+    }
+    await authed('post', '/balances', token)
+      .send({ ...input, openingOn: '2025-02-29' })
+      .expect(400);
+    await authed('post', '/balances', token).send(input).expect(201);
+    const [first] = (await sheet()).accounts;
+    const cashAccountId = first.id;
+    await authed('post', '/balances', other.token)
+      .send({ ...input, id: cashAccountId })
+      .expect(404);
+    const income = {
+      direction: 'in',
+      occurredAt,
+      amountKobo: 3_000_000,
+      cashAccountId,
+    };
+    await authed('post', '/transactions', other.token).send(income).expect(404);
+    await authed('post', '/transactions', token)
+      .send({ ...income, occurredAt: '2020-01-01T12:00:00Z' })
+      .expect(201);
+    await authed('post', '/transactions', token)
+      .send({ ...income, goalId: goal.id })
+      .expect(201);
+    expect(await dashboard()).toMatchObject({
+      metrics: { estimatedBalanceKobo: 7_000_000, safeToSpendKobo: 0 },
+    });
+    await authed('post', '/transactions', token)
+      .send({ ...income, direction: 'out', amountKobo: 1_000_000 })
+      .expect(201);
+    expect(await sheet()).toMatchObject({
+      issues: [],
+      totalKobo: 6_000_000,
+      externalIncomeKobo: 3_000_000,
+      accounts: [
+        { openingOn: today, calculatedKobo: 6_000_000, differenceKobo: 0 },
+      ],
+    });
+    expect(await dashboard()).toMatchObject({
+      balanceIssues: [],
+      unassignedKobo: 3_000_000,
+      metrics: {
+        goalSavedKobo: 3_000_000,
+        remainingObligationKobo: 500_000,
+        safeToSpendKobo: 2_500_000,
+      },
+    });
+    await authed('post', '/balances', token)
+      .send({
+        ...input,
+        name: 'Savings',
+        openingKobo: 0,
+        closingKobo: 1_000_000,
+      })
+      .expect(201);
+    const savings = (await sheet()).accounts[1].id;
+    const transfer = {
+      ...income,
+      transferRef: 'move-1',
+      amountKobo: 1_000_000,
+    };
+    await authed('post', '/transactions', token)
+      .send({ ...transfer, direction: 'out' })
+      .expect(201);
+    expect(await dashboard()).toMatchObject({
+      balanceIssues: expect.arrayContaining([
+        expect.stringContaining('move-1'),
+      ]) as unknown,
+      metrics: { safeToSpendKobo: 0 },
+    });
+    await authed('post', '/transactions', token)
+      .send({ ...transfer, cashAccountId: savings })
+      .expect(201);
+    await authed('post', '/balances', token)
+      .send({ ...input, id: cashAccountId, closingKobo: 5_000_000 })
+      .expect(201);
+    expect(await sheet()).toMatchObject({
+      issues: [],
+      totalKobo: 6_000_000,
+      externalIncomeKobo: 3_000_000,
+      accounts: [{ calculatedKobo: 5_000_000 }, { calculatedKobo: 1_000_000 }],
+    });
+    const exported = await authed('get', '/account/export', token).expect(200);
+    expect(exported.body).toMatchObject({
+      cashAccounts: expect.arrayContaining([
+        expect.objectContaining({ id: cashAccountId, openingKobo: 4_000_000 }),
+      ]) as unknown,
+    });
+    await authed('delete', '/account', token)
+      .send({ confirmation: 'DELETE' })
+      .expect(200);
+    expect(
+      await prisma.cashAccount.count({ where: { id: cashAccountId } }),
+    ).toBe(0);
+  });
+
+  it('scopes import retries by account and requires explicit review of potential duplicate spending', async () => {
+    const { token } = await createAuthedUser();
+    const { token: foreign } = await createAuthedUser();
+    const day = new Date().toISOString().slice(0, 10);
+    const input = {
+      currency: 'NGN',
+      openingOn: day,
+      checkedOn: day,
+      openingKobo: 3_000_000,
+      closingKobo: 1_000_000,
+      coverage: 'complete',
+    };
+    for (const name of ['A', 'B'])
+      await authed('post', '/balances', token)
+        .send({ ...input, name })
+        .expect(201);
+    const sheet = async (): Promise<BalanceSheet> =>
+      (await authed('get', '/balances', token).expect(200))
+        .body as BalanceSheet;
+    const [a, b] = (await sheet()).accounts;
+    const csv = 'date,description,amount,type\n' + day + ',Bank text,10000,out';
+    const data = { csv, cashAccountId: a.id, rowNumbers: [2] };
+    await authed('post', '/transactions', token)
+      .send({
+        cashAccountId: a.id,
+        amountKobo: 1_000_000,
+        direction: 'out',
+        occurredAt: day + 'T05:00:00Z',
+        note: 'Manual',
+      })
+      .expect(201);
+    await authed('post', '/transactions/import', foreign)
+      .send(data)
+      .expect(404);
+    const preview = await authed('post', '/transactions/import/preview', token)
+      .send(data)
+      .expect(201);
+    expect(preview.body).toMatchObject({
+      readyCount: 0,
+      rows: [{ possibleDuplicate: true, duplicate: false }],
+    });
+    await authed('post', '/transactions/import', token)
+      .send(data)
+      .expect(201, { importedCount: 1, duplicateCount: 0 });
+    await authed('post', '/transactions/import', token)
+      .send(data)
+      .expect(201, { importedCount: 0, duplicateCount: 1 });
+    await authed('post', '/transactions/import', token)
+      .send({ ...data, cashAccountId: b.id })
+      .expect(201, { importedCount: 1, duplicateCount: 0 });
+    const before = await sheet();
+    expect(before.possibleDuplicates).toHaveLength(1);
+    const ids = before.possibleDuplicates[0].map((row) => row.id);
+    await authed('patch', '/balances', foreign).send({ ids }).expect(409);
+    await authed('patch', '/balances', token).send({ ids }).expect(200);
+    expect((await sheet()).possibleDuplicates).toEqual([]);
+    await authed('patch', '/balances', token).send({ ids }).expect(409);
+    await authed('patch', '/transactions/' + ids[0], token)
+      .send({ note: 'review again' })
+      .expect(200);
+    expect((await sheet()).possibleDuplicates).toHaveLength(1);
+    await authed('delete', '/transactions/' + ids[0], token).expect(200);
+    expect((await sheet()).possibleDuplicates).toHaveLength(0);
+  });
 
   it('rejects unauthenticated finance reads and writes', async () => {
     await request(app.getHttpServer()).get('/goals/active').expect(401);
@@ -290,6 +498,20 @@ describe('Finance flows (e2e)', () => {
       .expect(201);
     const goalId = (created.body as GoalBody).id;
     const occurredAt = new Date().toISOString();
+    const date = occurredAt.slice(0, 10);
+    const balance = {
+      name: 'Test',
+      openingOn: date,
+      checkedOn: date,
+      openingKobo: 0,
+      closingKobo: 125_000_000,
+      currency: 'NGN',
+      coverage: 'complete',
+    };
+    await authed('post', '/balances', token).send(balance).expect(201);
+    const result = await authed('get', '/balances', token).expect(200);
+    const cashAccountId = (result.body as { accounts: { id: string }[] })
+      .accounts[0].id;
     const dashboard = async () => {
       const response = await authed(
         'get',
@@ -300,7 +522,13 @@ describe('Finance flows (e2e)', () => {
     };
 
     await authed('post', '/transactions', token)
-      .send({ direction: 'in', amountKobo: 120_000_000, occurredAt, goalId })
+      .send({
+        direction: 'in',
+        amountKobo: 120_000_000,
+        occurredAt,
+        goalId,
+        cashAccountId,
+      })
       .expect(201);
     await authed('post', '/transactions', token)
       .send({
@@ -319,14 +547,24 @@ describe('Finance flows (e2e)', () => {
     });
 
     await authed('post', '/transactions', token)
-      .send({ direction: 'in', amountKobo: 5_000_000, occurredAt })
+      .send({
+        direction: 'in',
+        amountKobo: 5_000_000,
+        occurredAt,
+        cashAccountId,
+      })
       .expect(201);
     expect(await dashboard()).toMatchObject({
       metrics: { safeToSpendKobo: 5_000_000, cashShortfallKobo: 0 },
     });
 
     await authed('post', '/transactions', token)
-      .send({ direction: 'out', amountKobo: 35_000_000, occurredAt })
+      .send({
+        direction: 'out',
+        amountKobo: 35_000_000,
+        occurredAt,
+        cashAccountId,
+      })
       .expect(201);
     expect(await dashboard()).toMatchObject({
       metrics: {

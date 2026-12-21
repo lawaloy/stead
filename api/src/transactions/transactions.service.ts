@@ -1,5 +1,8 @@
+import { transactionView, utcDate } from '../balances/ledger';
+import { Prisma } from '@prisma/client';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -29,11 +32,16 @@ export class TransactionsService {
     dto: CreateTransactionDto,
   ): Promise<Transaction> {
     if (dto.goalId) await this.ensureGoalBelongsToUser(dto.goalId, userId);
+    if (dto.cashAccountId) await this.ensureAccount(dto.cashAccountId, userId);
 
+    const transferRef = dto.transferRef?.trim() || null;
+    this.checkTransfer(transferRef, dto.cashAccountId, dto.goalId);
     const transaction = await this.prisma.transaction.create({
       data: {
         userId,
         goalId: dto.goalId || null,
+        cashAccountId: dto.cashAccountId,
+        transferRef: transferRef ?? undefined,
         direction: dto.direction,
         amountKobo: BigInt(dto.amountKobo),
         occurredAt: new Date(dto.occurredAt),
@@ -41,7 +49,7 @@ export class TransactionsService {
       },
     });
 
-    return this.serializeTransaction(transaction);
+    return transactionView(transaction);
   }
 
   async list(
@@ -62,9 +70,7 @@ export class TransactionsService {
       orderBy: { occurredAt: 'desc' },
     });
 
-    return transactions.map((transaction) =>
-      this.serializeTransaction(transaction),
-    );
+    return transactions.map((transaction) => transactionView(transaction));
   }
 
   async previewImport(
@@ -72,6 +78,7 @@ export class TransactionsService {
     dto: PreviewTransactionImportDto,
   ): Promise<TransactionImportPreview> {
     if (dto.goalId) await this.ensureGoalBelongsToUser(dto.goalId, userId);
+    if (dto.cashAccountId) await this.ensureAccount(dto.cashAccountId, userId);
     const rows = parseTransactionImport(dto.csv);
     const fingerprints = rows.flatMap((row) =>
       row.fingerprint ? [row.fingerprint] : [],
@@ -79,22 +86,51 @@ export class TransactionsService {
     const duplicates = new Set(
       (
         await this.prisma.transaction.findMany({
-          where: { userId, importFingerprint: { in: fingerprints } },
+          where: {
+            userId,
+            cashAccountId: dto.cashAccountId ?? null,
+            importFingerprint: { in: fingerprints },
+          },
           select: { importFingerprint: true },
         })
       ).flatMap((row) =>
         row.importFingerprint ? [row.importFingerprint] : [],
       ),
     );
+    const possible = new Set<string>();
+    if (dto.cashAccountId) {
+      const existing = await this.prisma.transaction.findMany({
+        where: { userId, cashAccountId: dto.cashAccountId },
+        select: { occurredAt: true, direction: true, amountKobo: true },
+      });
+      for (const entry of existing)
+        possible.add(
+          [utcDate(entry.occurredAt), entry.direction, entry.amountKobo].join(
+            '/',
+          ),
+        );
+    }
     const previewRows = rows.map((row) => ({
+      possibleDuplicate:
+        row.occurredAt &&
+        row.fingerprint &&
+        !duplicates.has(row.fingerprint) &&
+        possible.has(
+          [row.occurredAt.slice(0, 10), row.direction, row.amountKobo].join(
+            '/',
+          ),
+        )
+          ? true
+          : undefined,
       ...row,
       duplicate: row.fingerprint ? duplicates.has(row.fingerprint) : false,
     }));
 
     return {
       rows: previewRows,
-      readyCount: previewRows.filter((row) => !row.error && !row.duplicate)
-        .length,
+      readyCount: previewRows.filter(
+        (row) => !row.error && !row.duplicate && !row.possibleDuplicate,
+      ).length,
       duplicateCount: previewRows.filter((row) => row.duplicate).length,
       invalidCount: previewRows.filter((row) => Boolean(row.error)).length,
     };
@@ -105,6 +141,7 @@ export class TransactionsService {
     dto: ConfirmTransactionImportDto,
   ): Promise<TransactionImportResult> {
     if (dto.goalId) await this.ensureGoalBelongsToUser(dto.goalId, userId);
+    if (dto.cashAccountId) await this.ensureAccount(dto.cashAccountId, userId);
     const selected = new Set(dto.rowNumbers);
     const rows = parseTransactionImport(dto.csv).filter((row) =>
       selected.has(row.rowNumber),
@@ -137,6 +174,7 @@ export class TransactionsService {
       data: rows.map((row) => ({
         userId,
         goalId: dto.goalId ?? null,
+        cashAccountId: dto.cashAccountId,
         direction: row.direction as TransactionDirection,
         amountKobo: BigInt(row.amountKobo as number),
         occurredAt: new Date(row.occurredAt as string),
@@ -157,25 +195,66 @@ export class TransactionsService {
     id: string,
     dto: UpdateTransactionDto,
   ): Promise<Transaction> {
-    await this.ensureTransactionBelongsToUser(id, userId);
+    const current = await this.ensureTransactionBelongsToUser(id, userId);
     if (dto.goalId) await this.ensureGoalBelongsToUser(dto.goalId, userId);
+    if (dto.cashAccountId) await this.ensureAccount(dto.cashAccountId, userId);
 
-    const transaction = await this.prisma.transaction.update({
-      where: { id },
-      data: {
-        direction: dto.direction,
-        amountKobo:
-          dto.amountKobo === undefined ? undefined : BigInt(dto.amountKobo),
-        occurredAt:
-          dto.occurredAt === undefined ? undefined : new Date(dto.occurredAt),
-        goalId: dto.goalId,
-        note: dto.note,
-      },
-    });
-
-    return this.serializeTransaction(transaction);
+    const transferRef =
+      dto.transferRef === undefined
+        ? undefined
+        : dto.transferRef?.trim() || null;
+    this.checkTransfer(
+      transferRef === undefined ? current.transferRef : transferRef,
+      dto.cashAccountId === undefined
+        ? current.cashAccountId
+        : dto.cashAccountId,
+      dto.goalId === undefined ? current.goalId : dto.goalId,
+    );
+    const transaction = await this.prisma.transaction
+      .update({
+        where: { id },
+        data: {
+          cashAccountId: dto.cashAccountId,
+          transferRef,
+          distinctPayment: current.distinctPayment ? false : undefined,
+          direction: dto.direction,
+          amountKobo:
+            dto.amountKobo === undefined ? undefined : BigInt(dto.amountKobo),
+          occurredAt:
+            dto.occurredAt === undefined ? undefined : new Date(dto.occurredAt),
+          goalId: dto.goalId,
+          note: dto.note,
+        },
+      })
+      .catch((error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        )
+          throw new ConflictException(
+            'This import already exists in that account. Review both entries.',
+          );
+        throw error;
+      });
+    return transactionView(transaction);
   }
-
+  private checkTransfer(
+    ref: string | null | undefined,
+    account: string | null | undefined,
+    goal: string | null | undefined,
+  ) {
+    if (ref && (!account || goal))
+      throw new BadRequestException(
+        'Transfers need an account and cannot be linked to a goal.',
+      );
+  }
+  private async ensureAccount(id: string, userId: string) {
+    const account = await this.prisma.cashAccount.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!account) throw new NotFoundException('Account not found.');
+  }
   async remove(userId: string, id: string): Promise<OkResponse> {
     await this.ensureTransactionBelongsToUser(id, userId);
     await this.prisma.transaction.delete({ where: { id } });
@@ -193,39 +272,15 @@ export class TransactionsService {
   private async ensureTransactionBelongsToUser(id: string, userId: string) {
     const transaction = await this.prisma.transaction.findFirst({
       where: { id, userId },
-      select: { id: true },
+      select: {
+        id: true,
+        cashAccountId: true,
+        transferRef: true,
+        goalId: true,
+        distinctPayment: true,
+      },
     });
     if (!transaction) throw new NotFoundException('Transaction not found');
-  }
-
-  private serializeTransaction(transaction: {
-    id: string;
-    userId: string;
-    goalId: string | null;
-    amountKobo: bigint;
-    direction: string;
-    occurredAt: Date;
-    note: string | null;
-    createdAt: Date;
-    importFingerprint?: string | null;
-  }): Transaction {
-    if (transaction.direction !== 'in' && transaction.direction !== 'out') {
-      throw new Error(
-        `Unsupported transaction direction: ${transaction.direction}`,
-      );
-    }
-
-    const direction: TransactionDirection = transaction.direction;
-
-    return {
-      id: transaction.id,
-      userId: transaction.userId,
-      goalId: transaction.goalId,
-      amountKobo: Number(transaction.amountKobo),
-      direction,
-      occurredAt: transaction.occurredAt.toISOString(),
-      note: transaction.note,
-      createdAt: transaction.createdAt.toISOString(),
-    };
+    return transaction;
   }
 }

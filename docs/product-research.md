@@ -23,6 +23,10 @@ whether the product is useful more often.
 
 ## Market evidence
 
+This evidence covers the Nigerian pilot. Repeat discovery in the
+[next market](overview.md#markets) before using these findings to set its
+priorities or pricing.
+
 - [EFInA's 2026 survey](https://a2f.ng/a2f-2026-making-financial-inclusion-work-harder-for-nigerians/)
   reports severe liquidity distress among 61% of Nigerian adults. A household
   can face a timing problem, an income shortfall or both. Ask whether any

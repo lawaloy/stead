@@ -102,6 +102,9 @@ describe('api response contract shapes', () => {
     expect(
       DashboardStabilityResponseSchema.parse({
         ok: true,
+        balanceIssues: [],
+        unassignedKobo: 45_000_000,
+        checkedThrough: new Date().toISOString().slice(0, 10),
         goal: {
           id: 'goal_1',
           name: 'Rent',
@@ -169,6 +172,9 @@ describe('api response contract shapes', () => {
     expect(() =>
       DashboardStabilityResponseSchema.parse({
         ok: true,
+        balanceIssues: [],
+        unassignedKobo: 45_000_000,
+        checkedThrough: new Date().toISOString().slice(0, 10),
         goal: {
           id: 'goal_1',
           name: 'Rent',

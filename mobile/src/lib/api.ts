@@ -10,6 +10,7 @@ import { resolveApiBaseUrl } from './base-url';
 import { ApiError } from './api-error';
 import { installationIdStore } from './installation-id-store';
 import {
+  BalanceSheetSchema,
   AuthCountriesResponseSchema,
   ExtractedStatementSchema,
   AuthRequestOtpResponseSchema,
@@ -26,6 +27,8 @@ import {
   TransactionImportResultSchema,
 } from '../types/api';
 import type {
+  BalanceInput,
+  SeparatePaymentsRequest,
   CreateGoalRequest,
   CreateTransactionRequest,
   EndGoalRequest,
@@ -495,6 +498,17 @@ export const confirmTransactionImport = async (
   );
   return TransactionImportResultSchema.parse(response.data);
 };
+
+export const getBalances = async () =>
+  BalanceSheetSchema.parse((await apiClient.get(API_ROUTES.getBalances)).data);
+export const saveBalance = async (payload: BalanceInput) =>
+  OkResponseSchema.parse(
+    (await apiClient.post(API_ROUTES.saveBalance, payload)).data,
+  );
+export const keepSeparatePayments = async (payload: SeparatePaymentsRequest) =>
+  OkResponseSchema.parse(
+    (await apiClient.patch(API_ROUTES.keepSeparatePayments, payload)).data,
+  );
 
 export const getDashboardStability = async () => {
   const response = await apiClient.get(API_ROUTES.getDashboardStability);

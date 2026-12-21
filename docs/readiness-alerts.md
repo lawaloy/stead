@@ -11,11 +11,12 @@ one preference does not implicitly enable the other.
 
 ### What do the numbers mean?
 
-| On screen       | Question it answers                                                              | Limit                                                                                                                                                              |
-| --------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tracked balance | How much has come in, less what has gone out, in my records through today (UTC)? | Stead starts the sum at zero. It does not fetch a live bank balance or read an opening balance from a statement.                                                   |
-| Safe To Spend   | How much of that balance is left after reserving the full active goal now?       | The estimate excludes other unpaid bills and expected pay. It shows zero when the target exceeds the balance and reports the gap separately.                       |
-| Try a plan      | If the dates and amounts I enter hold, which payment could fall short first?     | This temporary forecast only includes the active goal and the extra costs and income you enter. It cannot anticipate missing expenses or a later payday by itself. |
+| On screen                     | Question it answers                                                          | Limit                                                                                                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tracked balance               | How much is in the accounts I checked through today (UTC)?                   | Each account starts from the opening amount you supply. Stead does not fetch live balances.                                                                        |
+| Unassigned after goal savings | How much cash have I yet to assign to this goal?                             | Some of this cash may still be needed to reach the goal or pay bills.                                                                                              |
+| Safe To Spend                 | How much of that balance is left after reserving the full active goal now?   | The estimate excludes other unpaid bills and expected pay. It shows zero when the target exceeds the balance and reports the gap separately.                       |
+| Try a plan                    | If the dates and amounts I enter hold, which payment could fall short first? | This temporary forecast only includes the active goal and the extra costs and income you enter. It cannot anticipate missing expenses or a later payday by itself. |
 
 For example, the [delayed payday scenario](overview.md#a-delayed-payday)
 starts with ₦240,000 tracked and a ₦90,000 goal. **Safe To Spend shows
@@ -26,13 +27,36 @@ the preview leaves the ₦240,000 and ₦150,000 figures unchanged.
 
 ### Check the starting amount
 
-Compare the tracked balance with the accounts you meant to include, using
-the same cutoff date. For example, a statement starting with ₦40,000 and
-showing ₦30,000 in and ₦10,000 out contributes only ₦20,000 of activity.
-The account could hold ₦60,000. Check for earlier activity, missing spending
-and entries recorded both manually and by [import](transaction-file-import.md#duplicate-behavior).
-An unmatched transfer between your accounts can also distort the total.
-Refreshing reloads Stead's records and cannot fill these gaps.
+1. Open **Check balances** from Activity. Give each account a nickname and
+   enter the amount just before its first entry on the opening date (UTC).
+   Record the closing amount from your own records and the date it covers.
+   Keep the activity checkbox clear until all entries are in place.
+2. Select the account when adding or [importing activity](transaction-file-import.md#duplicate-behavior).
+   Edit older unassigned records in Activity to identify their account.
+   Entries before the opening date are already reflected in the opening
+   amount. Earlier goal assignments still count toward the goal.
+3. For a transfer between included accounts, give the debit and credit
+   the same unique reference. Use equal amounts in different accounts
+   and leave goal linking off. Each side changes its own balance. A
+   matched pair adds no income and leaves the combined total unchanged.
+4. Review possible duplicates. Delete an extra entry in Activity or
+   choose **Keep as separate payments** if both happened. Check each
+   difference against your records. A positive difference means Stead
+   calculated more than the closing balance you entered.
+5. Once the activity is complete, check the box and save. Recheck each
+   closing amount through today after changes and on a new UTC day.
+
+For example, ₦40,000 at opening plus ₦30,000 received less ₦10,000 spent
+leaves ₦60,000. Assigning ₦30,000 to a ₦35,000 goal leaves ₦30,000
+unassigned and ₦25,000 above the full target. Neither the opening amount
+nor the closing check is a transaction.
+
+Until the accounts agree, the dashboard shows provisional goal progress,
+pauses the spending figure and preview, and lists what to check. The API
+returns zero for the withheld estimate and no confirmed date. The alert
+evaluator defers new summaries and risk decisions. Matching amounts cannot
+detect every missing or misclassified entry. Refreshing reloads your saved
+records without fetching anything from a bank.
 
 ### How the forecast treats time
 

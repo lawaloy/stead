@@ -1,4 +1,5 @@
 export {
+  zBalanceSheet as BalanceSheetSchema,
   zExtractedStatement as ExtractedStatementSchema,
   zAccountDataExport as AccountDataExportSchema,
   zAccountResponse as AccountResponseSchema,

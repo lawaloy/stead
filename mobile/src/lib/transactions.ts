@@ -11,7 +11,10 @@ export const filterTransactions = (
 ) =>
   filter === 'all'
     ? transactions
-    : transactions.filter((transaction) => transaction.direction === filter);
+    : transactions.filter(
+        (transaction) =>
+          !transaction.transferRef && transaction.direction === filter,
+      );
 
 export const calculateNetKobo = (transactions: Transaction[]) =>
   transactions.reduce(
@@ -85,7 +88,8 @@ export const resolveTransactionGoalId = (
 ) => (tagGoal ? (activeGoalId ?? currentGoalId) : null);
 
 export const koboToNairaInput = (amountKobo: number) => {
-  const whole = Math.trunc(amountKobo / 100);
+  const whole =
+    (amountKobo < 0 ? '-' : '') + Math.trunc(Math.abs(amountKobo) / 100);
   const fraction = Math.abs(amountKobo % 100);
   return fraction === 0
     ? String(whole)

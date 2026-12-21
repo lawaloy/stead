@@ -1,3 +1,4 @@
+import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
 import { computeStability } from './engine';
@@ -26,7 +27,7 @@ describe('DashboardService corrupt transaction direction', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
-        { provide: PrismaService, useValue: prisma },
+        { provide: PrismaService, useValue: dashboardPrisma(prisma) },
       ],
     }).compile();
 
@@ -49,8 +50,18 @@ describe('DashboardService corrupt transaction direction', () => {
       createdAt,
     });
     prisma.transaction.findMany.mockResolvedValue([
-      { amountKobo: 100_000n, direction: 'in', goalId: 'goal_1' },
-      { amountKobo: 40_000n, direction: 'transfer', goalId: 'goal_1' },
+      {
+        occurredAt: createdAt,
+        amountKobo: 100_000n,
+        direction: 'in',
+        goalId: 'goal_1',
+      },
+      {
+        occurredAt: createdAt,
+        amountKobo: 40_000n,
+        direction: 'transfer',
+        goalId: 'goal_1',
+      },
     ]);
 
     const result = await service.getStability('user_1', today);
@@ -65,6 +76,11 @@ describe('DashboardService corrupt transaction direction', () => {
 
     expect(result).toEqual({
       ok: true,
+      balanceIssues: expect.arrayContaining([
+        expect.stringContaining('Add an account'),
+      ]) as unknown,
+      checkedThrough: null,
+      unassignedKobo: expect.any(Number) as unknown,
       goal: {
         id: 'goal_1',
         name: 'School fees',

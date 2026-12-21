@@ -26,6 +26,7 @@ export class PreviewTransactionImportDto implements PreviewTransactionImportRequ
   @IsString()
   @MinLength(1)
   goalId?: string;
+  @IsOptional() @IsString() @MinLength(1) cashAccountId?: string;
 }
 
 export class ConfirmTransactionImportDto implements ConfirmTransactionImportRequest {
@@ -47,4 +48,5 @@ export class ConfirmTransactionImportDto implements ConfirmTransactionImportRequ
   @IsString()
   @MinLength(1)
   goalId?: string;
+  @IsOptional() @IsString() @MinLength(1) cashAccountId?: string;
 }

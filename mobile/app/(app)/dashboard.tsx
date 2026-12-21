@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import {
   RefreshControl,
   ScrollView,
@@ -48,6 +48,10 @@ export default function DashboardScreen() {
     queryFn: getDashboardStability,
     enabled: Boolean(token),
     retry: 1,
+    refetchInterval: () => {
+      const now = new Date();
+      return new Date(now).setUTCHours(24, 0, 0, 0) - now.getTime() + 100;
+    },
   });
   const { refetch } = query;
 
@@ -97,7 +101,13 @@ export default function DashboardScreen() {
   }
 
   const { goal, metrics } = query.data;
-  const canPreview = !query.isRefetchError && query.fetchStatus === 'idle';
+  const issues =
+    query.data.balanceIssues.length ||
+    query.data.checkedThrough === new Date().toISOString().slice(0, 10)
+      ? query.data.balanceIssues
+      : ['Check the closing balances for today before trying a plan.'];
+  const fresh = !query.isRefetchError && query.fetchStatus === 'idle';
+  const canPreview = fresh && !issues.length;
 
   return (
     <ScreenShell title="Stability Dashboard" scroll={false}>
@@ -147,7 +157,19 @@ export default function DashboardScreen() {
           <Text accessibilityRole="header" style={styles.cardTitle}>
             Safe To Spend
           </Text>
-          {canPreview ? (
+          {fresh && issues.length ? (
+            <View>
+              <Text accessibilityRole="alert">Spending estimate paused</Text>
+              {issues.map((issue) => (
+                <Text key={issue} style={styles.shortfall}>
+                  {issue}
+                </Text>
+              ))}
+              <Link style={styles.cardTitle} href="/(app)/balances">
+                <Text>Check balances</Text>
+              </Link>
+            </View>
+          ) : canPreview ? (
             <>
               <Text style={styles.spendingValue}>
                 {formatKoboAsNaira(metrics.safeToSpendKobo)}
@@ -155,6 +177,13 @@ export default function DashboardScreen() {
               <Text>
                 Tracked balance:{' '}
                 {formatKoboAsNaira(metrics.estimatedBalanceKobo)}
+              </Text>
+              <Text>
+                Unassigned after goal savings:{' '}
+                {formatKoboAsNaira(query.data.unassignedKobo)}
+              </Text>
+              <Text>
+                Balances checked through {query.data.checkedThrough} (UTC)
               </Text>
               {metrics.cashShortfallKobo > 0 ? (
                 <Text style={styles.shortfall}>
@@ -164,9 +193,8 @@ export default function DashboardScreen() {
               ) : null}
               <Text style={styles.metricLabel}>
                 This estimate sets aside the full target before other bills and
-                excludes future pay. Your tracked balance only includes recorded
-                transactions. Check for missing entries or a missing opening
-                balance.
+                excludes future pay. Your tracked balance includes account
+                openings and recorded activity since then.
               </Text>
             </>
           ) : (

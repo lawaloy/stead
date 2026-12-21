@@ -30,6 +30,9 @@ const mockAuth = jest.mocked(useAuth);
 const mockDashboard = jest.mocked(getDashboardStability);
 const stability: DashboardStabilityResponse = {
   ok: true,
+  balanceIssues: [],
+  unassignedKobo: 45_000_000,
+  checkedThrough: new Date().toISOString().slice(0, 10),
   goal: {
     id: 'goal_1',
     name: 'Annual rent',

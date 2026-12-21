@@ -1,3 +1,7 @@
+import {
+  BalanceInputs,
+  useBalances,
+} from '../../src/components/balance-inputs';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -32,6 +36,9 @@ import {
 
 export default function ImportTransactionsScreen() {
   const { token } = useAuth();
+  const balances = useBalances();
+  const accounts = balances.data?.accounts ?? [];
+  const [cashAccountId, setAccount] = useState<string>();
   const [fileName, setFileName] = useState('');
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState<TransactionImportPreview | null>(null);
@@ -55,7 +62,9 @@ export default function ImportTransactionsScreen() {
       setSelectedRows(
         new Set(
           nextPreview.rows
-            .filter((row) => !row.error && !row.duplicate)
+            .filter(
+              (row) => !row.error && !row.duplicate && !row.possibleDuplicate,
+            )
             .map((row) => row.rowNumber),
         ),
       );
@@ -107,7 +116,7 @@ export default function ImportTransactionsScreen() {
       setSelectedRows(new Set());
       setFileName(picked.name);
       setCsv(picked.csv);
-      previewMutation.mutate({ csv: picked.csv });
+      previewMutation.mutate({ csv: picked.csv, cashAccountId });
     } catch (error) {
       setPreview(null);
       setSelectedRows(new Set());
@@ -135,6 +144,7 @@ export default function ImportTransactionsScreen() {
   const confirmImport = () => {
     if (selectedRows.size === 0) return;
     confirmMutation.mutate({
+      cashAccountId,
       csv,
       rowNumbers: [...selectedRows].sort((left, right) => left - right),
       goalId: tagGoal ? activeGoalQuery.data?.id : undefined,
@@ -158,6 +168,19 @@ export default function ImportTransactionsScreen() {
     <ScreenShell title="Import activity">
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Import a statement</Text>
+        <BalanceInputs
+          accounts={accounts}
+          selected={cashAccountId}
+          disabled={busy}
+          onSelect={(id) => {
+            setAccount(id);
+            setPreview(null);
+            setSelectedRows(new Set());
+            setResult(null);
+            if (csv && preview)
+              previewMutation.mutate({ csv, cashAccountId: id });
+          }}
+        />
         <Text style={styles.muted}>
           Choose a naira statement. CSV supports date, description, amount and
           type, or separate debit and credit columns. For PDF, use an unlocked,
@@ -287,6 +310,12 @@ export default function ImportTransactionsScreen() {
                     {formatTransactionDate(row.occurredAt)} ·{' '}
                     {row.direction === 'in' ? 'Income' : 'Expense'} ·{' '}
                     {formatKoboAsNaira(row.amountKobo)}
+                  </Text>
+                ) : null}
+                {row.possibleDuplicate ? (
+                  <Text style={styles.warning}>
+                    Possible match in this account. Leave unchecked to skip it,
+                    or select and review in Check balances.
                   </Text>
                 ) : null}
                 {row.duplicate ? (

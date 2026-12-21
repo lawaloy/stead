@@ -1,3 +1,4 @@
+import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
 import { computeStability } from './engine';
@@ -26,7 +27,22 @@ describe('DashboardService overfunded goal-linked savings', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
-        { provide: PrismaService, useValue: prisma },
+        {
+          provide: PrismaService,
+          useValue: dashboardPrisma(prisma, [
+            {
+              id: 'cash',
+              currency: 'NGN',
+              name: 'Bank',
+              openingOn: createdAt,
+              checkedOn: today,
+              updatedAt: today,
+              openingKobo: 0n,
+              closingKobo: 650_000n,
+              coverage: 'complete',
+            },
+          ]),
+        },
       ],
     }).compile();
 
@@ -49,9 +65,27 @@ describe('DashboardService overfunded goal-linked savings', () => {
       createdAt,
     });
     prisma.transaction.findMany.mockResolvedValue([
-      { amountKobo: 700_000n, direction: 'in', goalId: 'goal_1' },
-      { amountKobo: 100_000n, direction: 'out', goalId: 'goal_1' },
-      { amountKobo: 50_000n, direction: 'in', goalId: null },
+      {
+        occurredAt: createdAt,
+        cashAccountId: 'cash',
+        amountKobo: 700_000n,
+        direction: 'in',
+        goalId: 'goal_1',
+      },
+      {
+        occurredAt: createdAt,
+        cashAccountId: 'cash',
+        amountKobo: 100_000n,
+        direction: 'out',
+        goalId: 'goal_1',
+      },
+      {
+        occurredAt: createdAt,
+        cashAccountId: 'cash',
+        amountKobo: 50_000n,
+        direction: 'in',
+        goalId: null,
+      },
     ]);
 
     const result = await service.getStability('user_1');
@@ -66,6 +100,9 @@ describe('DashboardService overfunded goal-linked savings', () => {
 
     expect(result).toEqual({
       ok: true,
+      balanceIssues: [],
+      checkedThrough: '2026-01-15',
+      unassignedKobo: expect.any(Number) as unknown,
       goal: {
         id: 'goal_1',
         name: 'School fees',
