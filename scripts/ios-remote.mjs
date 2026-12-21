@@ -57,7 +57,6 @@ export const assertIosRun = (run, expected) => {
     );
   for (const name of [
     'Native CI Configuration',
-    'build-ios',
     'native-ios',
     'Native Readiness',
   ]) {
@@ -65,7 +64,7 @@ export const assertIosRun = (run, expected) => {
     if (job?.status !== 'completed' || job.conclusion !== 'success')
       throw new Error(`Required job ${name} did not pass.`);
   }
-  for (const name of ['build-android', 'native-android']) {
+  for (const name of ['build-android', 'native-android', 'build-ios']) {
     if (run.jobs.find((job) => job.name === name)?.conclusion !== 'skipped')
       throw new Error(`Expected ${name} to be skipped for this iOS-only run.`);
   }
