@@ -141,18 +141,19 @@ Evidence stays in ignored directories:
 Native CI retains focused Android and iOS journey evidence for three days
 when a journey fails. The evidence includes logs, screenshots, videos,
 and JSON failure metadata; it excludes simulator applications, generated
-JavaScript bundles, and build caches. The separately transferred simulator
-applications are deleted when both journey jobs succeed or are skipped,
+JavaScript bundles, and build caches. The separately transferred Android
+simulator application is deleted when both journey jobs succeed or are skipped,
 including after a later successful rerun. If a journey fails or is
-cancelled, they remain available to reruns without rebuilding a successful
-app. Combined iOS PR and `main` runs keep that rebuilt app in the simulator
+cancelled, it remains available to reruns without rebuilding a successful
+app. iOS PR, `main`, and dispatch runs keep that rebuilt app in the simulator
 `.app` cache instead of uploading a transfer artifact. Failure cleanup keeps
 uploaded apps for one day. Cancellation skips readiness
 cleanup, so an uploaded app expires automatically at its GitHub `expires_at`,
 one day after upload. The independent native artifact cleanup deletes it sooner
 when the originating PR or branch has closed, been deleted, or advanced beyond
 the cancelled commit. It deliberately retains a cancelled current-head app for
-rerun; a successful rerun deletes it sooner.
+rerun; a successful rerun deletes it sooner. Cleanup still deletes leftover
+`ios-simulator-app` artifacts from older split or sampled runs.
 
 ## Local Validation
 
@@ -200,12 +201,8 @@ ios --scenario sign-in` or `--scenario input` through `npm run native --`.
 The input probe reuses sign-in and goal-field entry, stopping before saving.
 These diagnostic scenarios cannot replace `verify` or publish a Native
 Readiness pass. The `native-ci` manual workflow exposes the same scenario
-selection with `platform=ios`. Normal `platform=ios` runs build and test in
-one macOS job. Its `ios_samples=3` option builds once and runs
-on three independent macOS hosts, with separate artifacts and no fail-fast
-cancellation. Full-journey readiness requires every sample to pass. Unlike
-`--repeat`, these samples do not reuse a host; reruns are not first-attempt
-reliability evidence.
+selection with `platform=ios`. `platform=ios` runs build and test in one
+macOS job.
 
 `npm run native -- remote-ios` is the Windows/Linux bridge: it requires a clean
 committed public-repository checkout, uploads that exact commit to an owned

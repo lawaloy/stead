@@ -813,7 +813,6 @@ export const nativeWorkflow = async (options) => {
                 ? {
                     workflowRun: process.env.GITHUB_RUN_ID,
                     workflowAttempt: process.env.GITHUB_RUN_ATTEMPT,
-                    hostSample: process.env.STEAD_IOS_HOST_SAMPLE,
                   }
                 : {}),
               results,
