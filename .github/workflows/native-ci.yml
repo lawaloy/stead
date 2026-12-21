@@ -19,9 +19,8 @@ run-name: >-
 # Journey logs are uploaded only when a test fails.
 # Manual runs can select a platform. Android binaries are built in a
 # dedicated job and handed to the Maestro job as an artifact (build once
-# → test). Normal iOS PR/main runs build and test in one macOS job so a
-# run acquires a macos-26 runner once. Manual ios_samples=3 still builds
-# once in build-ios and fans the same artifact out to three fresh hosts.
+# → test). iOS PR/main/dispatch runs build and test in one macOS job so a
+# run acquires a macos-26 runner once.
 # Android boots a dedicated AVD from checksum-locked SDK archives;
 # iOS uses mtime/inode-aware DerivedData + Pods caches when the .app misses.
 
@@ -38,11 +37,6 @@ on:
         type: choice
         options: [journey, sign-in, input]
         default: journey
-      ios_samples:
-        description: Independent fresh macOS hosts (each result is retained)
-        type: choice
-        options: ['1', '3']
-        default: '1'
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -246,13 +240,107 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  build-ios:
-    needs: config
-    # Keep a dedicated build only for independent multi-host samples so every
-    # sample tests the same binary. Normal PR/main iOS work stays in native-ios.
-    if: needs.config.outputs.run_native == 'true' && needs.config.outputs.ios_enabled == 'true' && inputs.platform != 'android' && inputs.ios_samples == '3'
-    runs-on: ${{ needs.config.outputs.ios_runner }}
+  native-android:
+    needs: [config, build-android]
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
+    services:
+      postgres:
+        image: ${{ needs.config.outputs.postgres_image }}
+        env:
+          POSTGRES_USER: stead
+          POSTGRES_PASSWORD: stead
+          POSTGRES_DB: stead
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stead -d stead"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://stead:stead@127.0.0.1:5432/stead?schema=e2e_native
+      JWT_SECRET: stead-native-ci-jwt-secret
+      NOTIFICATION_PAYLOAD_ENCRYPTION_KEY: stead-native-ci-notification-key-1234567890
+      AUTH_DEVICE_IDENTIFIER_SECRET: stead-native-ci-device-key-1234567890
+      AUTH_OTP_VERIFICATION_ENCRYPTION_KEY: stead-native-ci-otp-verification-key-1234567890
+      SMS_PROVIDER: dev
+      DEV_EXPOSE_OTP: 'true'
+      EXPO_PUBLIC_API_URL: http://127.0.0.1:3000
+      EXPO_PUBLIC_E2E_PHONE: '08030000001'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ needs.config.outputs.node_version }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            api/package-lock.json
+      - name: Download Android simulator app
+        uses: actions/download-artifact@v4
+        with:
+          name: android-simulator-app
+          path: mobile/.ci/android
+      - name: Install shared runner command
+        run: |
+          npm install --global npm@${{ needs.config.outputs.npm_version }}
+          npm ci
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Restore Android container build cache
+        id: android-container-cache
+        uses: actions/cache/restore@v4
+        env:
+          TOOL_CACHE_PREFIX: android-container-buildkit-${{ runner.os }}-v2-${{ hashFiles('.github/native-container/**', '.github/ci.env', '.github/android-sdk-lock.json', 'package.json', 'package-lock.json', 'scripts/install-maestro.mjs', 'scripts/android-sdk.mjs', 'scripts/archive-utils.mjs', 'scripts/toolchain.mjs', 'scripts/process-utils.mjs') }}-
+        with:
+          path: .tmp/android-buildkit-cache
+          key: ${{ env.TOOL_CACHE_PREFIX }}${{ hashFiles('api/package.json', 'api/package-lock.json', 'api/prisma.config.ts', 'api/prisma/**', 'mobile/package.json', 'mobile/package-lock.json') }}
+          restore-keys: ${{ env.TOOL_CACHE_PREFIX }}
+      - name: Run Android native journey
+        env:
+          STEAD_ANDROID_BUILDKIT_CACHE: ${{ github.workspace }}/.tmp/android-buildkit-cache
+          STEAD_ANDROID_BUILDKIT_CACHE_READ_ONLY: ${{ env.WRITE_SHARED_ANDROID_CACHES != 'true' || steps.android-container-cache.outputs.cache-hit == 'true' }}
+        run: npm run native -- test --platform android --android-runner container --database-ready --app mobile/.ci/android/stead-debug.apk
+      - name: Save shared Android container build cache
+        if: env.WRITE_SHARED_ANDROID_CACHES == 'true' && steps.android-container-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .tmp/android-buildkit-cache
+          key: ${{ steps.android-container-cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-native-journey-logs
+          include-hidden-files: true
+          path: |
+            .tmp/native-container/**/attempt-*/**
+            .tmp/native-container/**/attempts.json
+            .tmp/native-container/**/build.log
+            .tmp/native-container/**/source.json
+            !.tmp/native-container/**/*.bundle
+            !.tmp/native-container/**/*.apk
+            !.tmp/native-container/**/*.aab
+            !.tmp/native-container/**/*.zip
+          if-no-files-found: error
+          retention-days: ${{ needs.config.outputs.native_evidence_retention_days }}
+
+  native-ios:
+    needs: config
+    if: needs.config.outputs.run_native == 'true' && needs.config.outputs.ios_enabled == 'true' && inputs.platform != 'android'
+    runs-on: ${{ needs.config.outputs.ios_runner }}
+    timeout-minutes: 90
+    env:
+      DATABASE_URL: postgresql://stead:stead@127.0.0.1:5432/stead?schema=e2e_native
+      JWT_SECRET: stead-native-ci-jwt-secret
+      NOTIFICATION_PAYLOAD_ENCRYPTION_KEY: stead-native-ci-notification-key-1234567890
+      AUTH_DEVICE_IDENTIFIER_SECRET: stead-native-ci-device-key-1234567890
+      AUTH_OTP_VERIFICATION_ENCRYPTION_KEY: stead-native-ci-otp-verification-key-1234567890
+      SMS_PROVIDER: dev
+      DEV_EXPOSE_OTP: 'true'
+      EXPO_PUBLIC_API_URL: http://127.0.0.1:3000
+      EXPO_PUBLIC_E2E_PHONE: '08030000001'
+      STEAD_NATIVE_SCENARIO: ${{ inputs.scenario || 'journey' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -263,13 +351,25 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
+            api/package-lock.json
             mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.config.outputs.java_version }}
       - name: Install shared runner dependencies
         run: |
           npm install --global npm@${{ needs.config.outputs.npm_version }}
           npm ci
-      - name: Select pinned Xcode and simulator
-        run: npm run native -- setup --platform ios
+      - name: Select pinned Xcode
+        run: |
+          set -eu
+          source .github/ci.env
+          developer="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          test -d "$developer"
+          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$developer"
+          xcodebuild -version
       # Resolved before the app-cache restore so the cached .app is keyed on
       # the Xcode that built it (runner images can change Xcode in place).
       - name: Resolve Xcode version
@@ -369,291 +469,6 @@ jobs:
             mobile/.ci/ios/mobile.app
             mobile/.ci/ios/stead-native-config.json
           key: ${{ steps.ios-app-cache.outputs.cache-primary-key }}
-      - name: Package iOS app zip for artifact transfer
-        run: |
-          set -eu
-          test -d mobile/.ci/ios/mobile.app
-          test -f mobile/.ci/ios/mobile.app/Info.plist
-          test -f mobile/.ci/ios/stead-native-config.json
-          rm -f mobile/.ci/ios/mobile.app.zip
-          # Zip preserves .app layout across Actions artifact upload/download.
-          ditto -c -k --sequesterRsrc --keepParent \
-            mobile/.ci/ios/mobile.app \
-            mobile/.ci/ios/mobile.app.zip
-          ls -lh mobile/.ci/ios/mobile.app.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios-simulator-app
-          path: |
-            mobile/.ci/ios/mobile.app.zip
-            mobile/.ci/ios/stead-native-config.json
-          if-no-files-found: error
-          retention-days: 1
-
-  native-android:
-    needs: [config, build-android]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    services:
-      postgres:
-        image: ${{ needs.config.outputs.postgres_image }}
-        env:
-          POSTGRES_USER: stead
-          POSTGRES_PASSWORD: stead
-          POSTGRES_DB: stead
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U stead -d stead"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql://stead:stead@127.0.0.1:5432/stead?schema=e2e_native
-      JWT_SECRET: stead-native-ci-jwt-secret
-      NOTIFICATION_PAYLOAD_ENCRYPTION_KEY: stead-native-ci-notification-key-1234567890
-      AUTH_DEVICE_IDENTIFIER_SECRET: stead-native-ci-device-key-1234567890
-      AUTH_OTP_VERIFICATION_ENCRYPTION_KEY: stead-native-ci-otp-verification-key-1234567890
-      SMS_PROVIDER: dev
-      DEV_EXPOSE_OTP: 'true'
-      EXPO_PUBLIC_API_URL: http://127.0.0.1:3000
-      EXPO_PUBLIC_E2E_PHONE: '08030000001'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ needs.config.outputs.node_version }}
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            api/package-lock.json
-      - name: Download Android simulator app
-        uses: actions/download-artifact@v4
-        with:
-          name: android-simulator-app
-          path: mobile/.ci/android
-      - name: Install shared runner command
-        run: |
-          npm install --global npm@${{ needs.config.outputs.npm_version }}
-          npm ci
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-      - name: Restore Android container build cache
-        id: android-container-cache
-        uses: actions/cache/restore@v4
-        env:
-          TOOL_CACHE_PREFIX: android-container-buildkit-${{ runner.os }}-v2-${{ hashFiles('.github/native-container/**', '.github/ci.env', '.github/android-sdk-lock.json', 'package.json', 'package-lock.json', 'scripts/install-maestro.mjs', 'scripts/android-sdk.mjs', 'scripts/archive-utils.mjs', 'scripts/toolchain.mjs', 'scripts/process-utils.mjs') }}-
-        with:
-          path: .tmp/android-buildkit-cache
-          key: ${{ env.TOOL_CACHE_PREFIX }}${{ hashFiles('api/package.json', 'api/package-lock.json', 'api/prisma.config.ts', 'api/prisma/**', 'mobile/package.json', 'mobile/package-lock.json') }}
-          restore-keys: ${{ env.TOOL_CACHE_PREFIX }}
-      - name: Run Android native journey
-        env:
-          STEAD_ANDROID_BUILDKIT_CACHE: ${{ github.workspace }}/.tmp/android-buildkit-cache
-          STEAD_ANDROID_BUILDKIT_CACHE_READ_ONLY: ${{ env.WRITE_SHARED_ANDROID_CACHES != 'true' || steps.android-container-cache.outputs.cache-hit == 'true' }}
-        run: npm run native -- test --platform android --android-runner container --database-ready --app mobile/.ci/android/stead-debug.apk
-      - name: Save shared Android container build cache
-        if: env.WRITE_SHARED_ANDROID_CACHES == 'true' && steps.android-container-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: .tmp/android-buildkit-cache
-          key: ${{ steps.android-container-cache.outputs.cache-primary-key }}
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: android-native-journey-logs
-          include-hidden-files: true
-          path: |
-            .tmp/native-container/**/attempt-*/**
-            .tmp/native-container/**/attempts.json
-            .tmp/native-container/**/build.log
-            .tmp/native-container/**/source.json
-            !.tmp/native-container/**/*.bundle
-            !.tmp/native-container/**/*.apk
-            !.tmp/native-container/**/*.aab
-            !.tmp/native-container/**/*.zip
-          if-no-files-found: error
-          retention-days: ${{ needs.config.outputs.native_evidence_retention_days }}
-
-  native-ios:
-    name: ${{ matrix.sample == 1 && 'native-ios' || format('native-ios-{0}', matrix.sample) }}
-    needs: [config, build-ios]
-    # build-ios is skipped on normal runs. always() lets this job start after
-    # that skip, while still requiring a successful shared build for samples=3.
-    if: ${{ always() && !cancelled() && needs.config.result == 'success' && needs.config.outputs.run_native == 'true' && needs.config.outputs.ios_enabled == 'true' && inputs.platform != 'android' && (inputs.ios_samples != '3' || needs.build-ios.result == 'success') }}
-    runs-on: ${{ needs.config.outputs.ios_runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        sample: ${{ fromJSON(inputs.ios_samples == '3' && '[1,2,3]' || '[1]') }}
-    timeout-minutes: ${{ inputs.ios_samples == '3' && 45 || 90 }}
-    env:
-      DATABASE_URL: postgresql://stead:stead@127.0.0.1:5432/stead?schema=e2e_native
-      JWT_SECRET: stead-native-ci-jwt-secret
-      NOTIFICATION_PAYLOAD_ENCRYPTION_KEY: stead-native-ci-notification-key-1234567890
-      AUTH_DEVICE_IDENTIFIER_SECRET: stead-native-ci-device-key-1234567890
-      AUTH_OTP_VERIFICATION_ENCRYPTION_KEY: stead-native-ci-otp-verification-key-1234567890
-      SMS_PROVIDER: dev
-      DEV_EXPOSE_OTP: 'true'
-      EXPO_PUBLIC_API_URL: http://127.0.0.1:3000
-      EXPO_PUBLIC_E2E_PHONE: '08030000001'
-      STEAD_IOS_HOST_SAMPLE: ${{ matrix.sample }}
-      STEAD_NATIVE_SCENARIO: ${{ inputs.scenario || 'journey' }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ needs.config.outputs.node_version }}
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            api/package-lock.json
-            mobile/package-lock.json
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: ${{ needs.config.outputs.java_version }}
-      - name: Install shared runner dependencies
-        run: |
-          npm install --global npm@${{ needs.config.outputs.npm_version }}
-          npm ci
-      - name: Select pinned Xcode
-        if: inputs.ios_samples != '3'
-        run: |
-          set -eu
-          source .github/ci.env
-          developer="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
-          test -d "$developer"
-          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
-          export DEVELOPER_DIR="$developer"
-          xcodebuild -version
-      # Resolved before the app-cache restore so the cached .app is keyed on
-      # the Xcode that built it (runner images can change Xcode in place).
-      - name: Resolve Xcode version
-        if: inputs.ios_samples != '3'
-        id: xcode
-        run: echo "version=$(xcodebuild -version | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
-      - name: Restore iOS simulator app
-        if: inputs.ios_samples != '3'
-        id: ios-app-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            mobile/.ci/ios/mobile.app
-            mobile/.ci/ios/stead-native-config.json
-          # Hash application/build inputs only. Test files, evidence settings,
-          # and workflow orchestration cannot change the produced app.
-          key: ios-simulator-app-${{ needs.config.outputs.ios_runner }}-${{ steps.xcode.outputs.version }}-${{ needs.config.outputs.ios_build_fingerprint }}-${{ hashFiles('package.json', 'package-lock.json', 'mobile/package.json', 'mobile/package-lock.json', 'mobile/app.json', 'mobile/babel.config.js', 'mobile/metro.config.js', 'mobile/tsconfig.json', 'mobile/assets/**', 'mobile/app/**', 'mobile/src/**', '!mobile/src/__tests__/**', '!mobile/src/**/*.test.*', '!mobile/src/**/*.spec.*', '.github/scripts/build-ios-simulator-app.sh', 'scripts/native-*.mjs', '!scripts/*.test.mjs', 'scripts/archive-utils.mjs', 'scripts/ios-setup.mjs', 'scripts/process-utils.mjs', 'scripts/local-workflow.mjs', 'scripts/ios-simulator-entitlements.mjs', 'scripts/toolchain.mjs', 'mobile/Gemfile', 'mobile/Gemfile.lock') }}
-      - uses: ruby/setup-ruby@v1
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        with:
-          ruby-version: ${{ needs.config.outputs.ruby_version }}
-          bundler: ${{ needs.config.outputs.bundler_version }}
-          bundler-cache: true
-          working-directory: mobile
-      - name: Restore source mtimes for incremental Xcode
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        uses: chetan/git-restore-mtime-action@v2
-      - name: Cache iOS JavaScript transforms
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
-        with:
-          path: mobile/.cache/metro
-          key: metro-ios-v2-${{ hashFiles('mobile/package-lock.json', 'mobile/metro.config.js', 'mobile/babel.config.js') }}
-      - name: Install mobile dependencies
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        run: |
-          npm ci --prefix mobile
-      - name: Prebuild iOS project
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        working-directory: mobile
-        run: CI=1 EXPO_NO_DOTENV=1 npx expo prebuild --platform ios --no-install
-      - name: Resolve React Native version
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        id: react-native
-        run: |
-          version="$(node -p 'require("./mobile/package-lock.json").packages["node_modules/react-native"].version')"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Restore React Native iOS binaries
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        id: react-native-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/Library/Caches/ReactNative
-          key: react-native-ios-${{ runner.os }}-${{ runner.arch }}-v1-${{ steps.react-native.outputs.version }}
-      - name: Cache CocoaPods
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        id: pods-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            mobile/ios/Pods
-            ~/Library/Caches/CocoaPods
-          key: ios-pods-${{ needs.config.outputs.ios_runner }}-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package-lock.json', 'mobile/Gemfile.lock') }}
-          restore-keys: |
-            ios-pods-${{ needs.config.outputs.ios_runner }}-
-      - name: Prepare iOS dependencies
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        run: bash .github/scripts/build-ios-simulator-app.sh --prepare-only
-      - name: Save React Native iOS binaries
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true' && steps.react-native-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/Library/Caches/ReactNative
-          key: ${{ steps.react-native-cache.outputs.cache-primary-key }}
-      - name: Set DerivedData path
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        id: derived
-        run: echo "path=${RUNNER_TEMP}/DerivedData" >> "$GITHUB_OUTPUT"
-      - name: Cache Xcode DerivedData (mtime + inode aware)
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        uses: irgaly/xcode-cache@v1
-        with:
-          key: ios-dd-${{ needs.config.outputs.ios_runner }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('package.json', 'package-lock.json', 'mobile/package-lock.json', 'mobile/app.json', 'mobile/ios/Podfile.lock') }}-${{ github.sha }}
-          restore-keys: |
-            ios-dd-${{ needs.config.outputs.ios_runner }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('package.json', 'package-lock.json', 'mobile/package-lock.json', 'mobile/app.json', 'mobile/ios/Podfile.lock') }}-
-            ios-dd-${{ needs.config.outputs.ios_runner }}-${{ steps.xcode.outputs.version }}-
-          deriveddata-directory: ${{ steps.derived.outputs.path }}
-      - name: Build iOS simulator app
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        env:
-          DERIVED_DATA_PATH: ${{ steps.derived.outputs.path }}
-          IOS_PODS_PREPARED: true
-        run: npm run native -- build --platform ios --project-ready
-      - name: Save iOS simulator app
-        if: inputs.ios_samples != '3' && steps.ios-app-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            mobile/.ci/ios/mobile.app
-            mobile/.ci/ios/stead-native-config.json
-          key: ${{ steps.ios-app-cache.outputs.cache-primary-key }}
-      - name: Download iOS simulator app
-        if: inputs.ios_samples == '3'
-        uses: actions/download-artifact@v4
-        with:
-          name: ios-simulator-app
-          path: mobile/.ci/ios
-      - name: Unpack iOS simulator app
-        if: inputs.ios_samples == '3'
-        run: |
-          set -eu
-          cd mobile/.ci/ios
-          test -f mobile.app.zip
-          rm -rf mobile.app
-          ditto -x -k mobile.app.zip .
-          APP_PATH="$(find "$PWD" -path '*/mobile.app/Info.plist' -print -quit | sed 's#/Info.plist$##')"
-          test -n "$APP_PATH"
-          test -d "$APP_PATH"
-          # Normalize to a stable path for later steps.
-          if [[ "$APP_PATH" != "$PWD/mobile.app" ]]; then
-            rm -rf "$PWD/mobile.app"
-            ditto "$APP_PATH" "$PWD/mobile.app"
-          fi
-          test -f "$PWD/mobile.app/Info.plist"
-          echo "Unpacked $PWD/mobile.app"
       - name: Verify iOS simulator app
         run: |
           set -eu
@@ -697,7 +512,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: ${{ matrix.sample == 1 && 'ios-native-journey-logs' || format('ios-native-journey-logs-{0}', matrix.sample) }}
+          name: ios-native-journey-logs
           include-hidden-files: true
           path: |
             .tmp/native-validation
@@ -714,7 +529,7 @@ jobs:
     # Aggregate failures and ordinary skips, but do not keep an obsolete or
     # manually cancelled workflow alive through an always() job.
     if: ${{ always() && !cancelled() }}
-    needs: [config, build-android, build-ios, native-android, native-ios]
+    needs: [config, build-android, native-android, native-ios]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -727,9 +542,7 @@ jobs:
           RUN_NATIVE: ${{ needs.config.outputs.run_native }}
           IOS_ENABLED: ${{ needs.config.outputs.ios_enabled }}
           REQUESTED_PLATFORM: ${{ inputs.platform || 'all' }}
-          IOS_SAMPLES: ${{ inputs.ios_samples || '1' }}
           BUILD_ANDROID: ${{ needs.build-android.result }}
-          BUILD_IOS: ${{ needs.build-ios.result }}
           NATIVE_ANDROID: ${{ needs.native-android.result }}
           NATIVE_IOS: ${{ needs.native-ios.result }}
           DRAFT: ${{ github.event.pull_request.draft }}
@@ -779,16 +592,8 @@ jobs:
             if [[ "$IOS_ENABLED" != "true" ]]; then
               echo "iOS native validation is disabled for a native-impacting change." >&2
               failed=1
-            elif [[ "$IOS_SAMPLES" == "3" ]]; then
-              if [[ "$BUILD_IOS" != "success" || "$NATIVE_IOS" != "success" ]]; then
-                echo "iOS native validation is incomplete: build=$(describe_result "$BUILD_IOS") journey=$(describe_result "$NATIVE_IOS")" >&2
-                failed=1
-              fi
             elif [[ "$NATIVE_IOS" != "success" ]]; then
               echo "iOS native validation is incomplete: journey=$(describe_result "$NATIVE_IOS")" >&2
-              failed=1
-            elif [[ "$BUILD_IOS" != "skipped" ]]; then
-              echo "iOS native validation is incomplete: dedicated build=$(describe_result "$BUILD_IOS") journey=$(describe_result "$NATIVE_IOS")" >&2
               failed=1
             fi
           fi
