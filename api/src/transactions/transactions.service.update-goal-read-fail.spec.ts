@@ -38,7 +38,13 @@ describe('TransactionsService update destination-goal lookup failure', () => {
 
     expect(prisma.transaction.findFirst).toHaveBeenCalledWith({
       where: { id: 'tx_1', userId: 'user_1' },
-      select: { id: true },
+      select: {
+        id: true,
+        cashAccountId: true,
+        transferRef: true,
+        goalId: true,
+        distinctPayment: true,
+      },
     });
     expect(prisma.goal.findFirst).toHaveBeenCalledWith({
       where: { id: 'goal_1', userId: 'user_1' },

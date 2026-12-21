@@ -24,6 +24,7 @@ const user = {
       createdAt: date,
     },
   ],
+  cashAccounts: [],
   transactions: [],
   alertPreference: null,
 };

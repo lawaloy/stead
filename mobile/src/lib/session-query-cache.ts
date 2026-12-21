@@ -2,6 +2,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { queryClient as defaultQueryClient } from './query-client';
 
 export const sessionQueryKeys = {
+  balances: (sessionId: string | null) =>
+    ['transactions', sessionId, 'balances'] as const,
   dashboard: (sessionId: string | null) =>
     ['dashboard', 'stability', sessionId] as const,
   activeGoal: (sessionId: string | null) =>

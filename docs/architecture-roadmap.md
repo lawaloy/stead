@@ -70,6 +70,42 @@ Long term:
 - Adopt database-per-service only when independent scaling, ownership, or
   compliance needs justify the consistency and operational trade-offs.
 
+### Market boundaries
+
+Keep payment ordering and allocation rules independent of the pilot market.
+Use explicit currency and minor units for each account. The initial ledger
+supports NGN only. Never combine amounts across currencies without a
+documented conversion rate, source and timestamp. Localise onboarding,
+disclosures, financial data providers and obligation templates for each
+[market](overview.md#markets).
+
+### Planning across accounts
+
+The following design supports the [product milestones](project-status.md#active-product-milestone)
+within the existing API and PostgreSQL deployment. The [current calculation](readiness-alerts.md#dashboard-estimates)
+uses reconciled accounts, one active goal and a temporary mobile preview.
+
+- **Accounts and recorded activity.** Each account stores its owner, opening
+  amount and date, latest customer-supplied closing check and coverage.
+  The dashboard and balance review read consistent database snapshots.
+  Existing transactions remain unassigned until the owner identifies the
+  account. [Import fingerprints](transaction-file-import.md#duplicate-behavior)
+  are unique within each account, with a separate scope for unassigned rows.
+- **Plans.** Store expected income, obligations, dates and allocations
+  separately from posted transactions. Link each settled item to the
+  corresponding activity so it stops counting as a future payment. Make
+  corrections reversible and repeated imports safe.
+- **Forecasts.** Calculate from a dated snapshot of reconciled activity,
+  open commitments and explicit assumptions. Comparing a scenario must
+  leave the saved plan unchanged. Keep the source amounts, dates and
+  calculation version available to explain changes. Before sending
+  plan-based alerts, verify that the same inputs produce the same first
+  shortfall in the preview and on the server.
+- **Future bank connections.** Feed consented data through the same
+  reconciliation rules as manual entries and imports. Track the last
+  successful update per account. Distinguish an unavailable account from
+  a zero balance and stop new reads after consent is revoked.
+
 ## Contract and Repository Strategy
 
 `contracts/openapi.yaml` remains authoritative while API and mobile share this

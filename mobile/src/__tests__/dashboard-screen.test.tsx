@@ -34,6 +34,9 @@ jest.mock('../lib/api', () => ({ getDashboardStability: jest.fn() }));
 const mockDashboard = jest.mocked(getDashboardStability);
 const stability: DashboardStabilityResponse = {
   ok: true,
+  balanceIssues: [],
+  unassignedKobo: 45_000_000,
+  checkedThrough: new Date().toISOString().slice(0, 10),
   goal: {
     id: 'goal_1',
     name: 'Annual rent',
@@ -178,6 +181,16 @@ describe('stability dashboard screen', () => {
       '2099-01-14',
     );
     expect(screen.getByText(/All listed commitments fit/)).toBeOnTheScreen();
+    expect(
+      screen.getByText(/before other bills and excludes future pay/),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(/Your records and alerts stay unchanged/),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText('Tracked balance: ₦1,250,000.00'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('₦50,000.00')).toBeOnTheScreen();
     const price = screen.getByLabelText('Purchase price in naira');
     await fireEvent.changeText(price, '60000');
     expect(

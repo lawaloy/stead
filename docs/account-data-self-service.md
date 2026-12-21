@@ -18,7 +18,8 @@ permanently delete their account from the mobile app.
 - Core processing needed to authenticate the customer and provide financial
   planning is not represented as optional consent.
 - The JSON export is generated on demand and includes profile data, current
-  consent choices and their history, goals, transactions, alert preferences,
+  consent choices and their history, goals, cash accounts with their latest
+  balance inputs, transactions with account and transfer references, alert preferences,
   sanitized authentication activity, and notification delivery metadata. OTP
   values, encrypted message payloads, IP addresses, device hashes, and internal
   auth metadata are never exported.
@@ -28,7 +29,7 @@ permanently delete their account from the mobile app.
 Deleting an account requires entering the exact confirmation text `DELETE` and
 then confirming the native destructive-action prompt. The API blocks claimed
 notifications and removes notification jobs, authentication records, consent
-history, transactions, alert state/preferences, goals, and the user in one
+history, transactions, cash accounts, alert state/preferences, goals, and the user in one
 database transaction. The client clears its token and all session-scoped cached
 data only after the API confirms deletion.
 

@@ -1,3 +1,4 @@
+import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
 import { computeStability } from './engine';
@@ -26,7 +27,7 @@ describe('DashboardService double-active newest goal', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
-        { provide: PrismaService, useValue: prisma },
+        { provide: PrismaService, useValue: dashboardPrisma(prisma) },
       ],
     }).compile();
 
@@ -49,10 +50,30 @@ describe('DashboardService double-active newest goal', () => {
       createdAt: newerCreatedAt,
     });
     prisma.transaction.findMany.mockResolvedValue([
-      { amountKobo: 400_000n, direction: 'in', goalId: 'goal_old' },
-      { amountKobo: 50_000n, direction: 'in', goalId: 'goal_new' },
-      { amountKobo: 10_000n, direction: 'out', goalId: 'goal_new' },
-      { amountKobo: 20_000n, direction: 'in', goalId: null },
+      {
+        occurredAt: newerCreatedAt,
+        amountKobo: 400_000n,
+        direction: 'in',
+        goalId: 'goal_old',
+      },
+      {
+        occurredAt: newerCreatedAt,
+        amountKobo: 50_000n,
+        direction: 'in',
+        goalId: 'goal_new',
+      },
+      {
+        occurredAt: newerCreatedAt,
+        amountKobo: 10_000n,
+        direction: 'out',
+        goalId: 'goal_new',
+      },
+      {
+        occurredAt: newerCreatedAt,
+        amountKobo: 20_000n,
+        direction: 'in',
+        goalId: null,
+      },
     ]);
 
     const result = await service.getStability('user_1', today);
@@ -71,6 +92,11 @@ describe('DashboardService double-active newest goal', () => {
     });
     expect(result).toEqual({
       ok: true,
+      balanceIssues: expect.arrayContaining([
+        expect.stringContaining('Add an account'),
+      ]) as unknown,
+      checkedThrough: null,
+      unassignedKobo: expect.any(Number) as unknown,
       goal: {
         id: 'goal_new',
         name: 'New rent',
@@ -80,6 +106,7 @@ describe('DashboardService double-active newest goal', () => {
       },
       metrics: {
         ...scored,
+        safeToSpendKobo: 0,
         goalSavedKobo: 40_000,
         estimatedBalanceKobo: 460_000,
       },

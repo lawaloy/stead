@@ -1,3 +1,4 @@
+import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -24,7 +25,7 @@ describe('DashboardService explicit today evening transaction cutoff', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
-        { provide: PrismaService, useValue: prisma },
+        { provide: PrismaService, useValue: dashboardPrisma(prisma) },
       ],
     }).compile();
 
@@ -64,11 +65,6 @@ describe('DashboardService explicit today evening transaction cutoff', () => {
       where: {
         userId: 'user_1',
         occurredAt: { lt: new Date('2026-01-31T00:00:00.000Z') },
-      },
-      select: {
-        amountKobo: true,
-        direction: true,
-        goalId: true,
       },
     });
   });

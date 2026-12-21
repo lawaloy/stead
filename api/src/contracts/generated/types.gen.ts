@@ -62,6 +62,8 @@ export type ExportGoal = {
 };
 
 export type ExportTransaction = {
+  cashAccountId?: string | null;
+  transferRef?: string | null;
   id: string;
   goalId: string | null;
   amountKobo: number;
@@ -98,6 +100,7 @@ export type ExportNotification = {
 };
 
 export type AccountDataExport = {
+  cashAccounts?: Array<BalanceInput>;
   schemaVersion: 1;
   exportedAt: string;
   profile: AccountProfile;
@@ -235,6 +238,8 @@ export type Goal = {
 };
 
 export type CreateTransactionRequest = {
+  cashAccountId?: string | null;
+  transferRef?: string | null;
   direction: TransactionDirection;
   amountKobo: number;
   occurredAt: string;
@@ -247,17 +252,20 @@ export type ExtractedStatement = {
 };
 
 export type PreviewTransactionImportRequest = {
+  cashAccountId?: string;
   csv: string;
   goalId?: string;
 };
 
 export type ConfirmTransactionImportRequest = {
+  cashAccountId?: string;
   csv: string;
   rowNumbers: Array<number>;
   goalId?: string;
 };
 
 export type TransactionImportRow = {
+  possibleDuplicate?: boolean;
   rowNumber: number;
   occurredAt: string | null;
   direction: TransactionDirection | null;
@@ -281,6 +289,8 @@ export type TransactionImportResult = {
 };
 
 export type UpdateTransactionRequest = {
+  cashAccountId?: string | null;
+  transferRef?: string | null;
   direction?: TransactionDirection;
   amountKobo?: number;
   occurredAt?: string;
@@ -291,6 +301,8 @@ export type UpdateTransactionRequest = {
 export type TransactionDirection = 'in' | 'out';
 
 export type Transaction = {
+  cashAccountId?: string | null;
+  transferRef?: string | null;
   id: string;
   userId: string;
   goalId: string | null;
@@ -299,6 +311,48 @@ export type Transaction = {
   occurredAt: string;
   note: string | null;
   createdAt: string;
+};
+
+export type BalanceInput = {
+  id?: string;
+  name: string;
+  currency: 'NGN';
+  openingOn: string;
+  openingKobo: number;
+  checkedOn: string;
+  closingKobo: number;
+  coverage: 'complete' | 'incomplete';
+};
+
+export type BalanceAccount = {
+  id: string;
+  name: string;
+  currency: 'NGN';
+  openingOn: string;
+  openingKobo: number;
+  checkedOn: string;
+  closingKobo: number;
+  coverage: 'complete' | 'incomplete';
+  calculatedKobo: number;
+  /**
+   * Calculated minus supplied funds on the check date.
+   */
+  differenceKobo: number;
+  updatedAt: string;
+};
+
+export type SeparatePaymentsRequest = {
+  ids: Array<string>;
+};
+
+export type BalanceSheet = {
+  asOf: string;
+  currency: 'NGN';
+  accounts: Array<BalanceAccount>;
+  totalKobo: number;
+  externalIncomeKobo: number;
+  issues: Array<string>;
+  possibleDuplicates: Array<Array<Transaction>>;
 };
 
 export type DashboardMetrics = {
@@ -313,7 +367,7 @@ export type DashboardMetrics = {
   readinessPct: number;
   paceRequiredMonthlyKobo: number;
   /**
-   * Tracked balance above the full active goal target, excluding future income and any allowance for other bills.
+   * Surplus over the active goal before other bills or future income. Withheld as zero when balanceIssues is nonempty.
    */
   safeToSpendKobo: number;
   /**
@@ -327,7 +381,7 @@ export type DashboardMetrics = {
    */
   goalSavedKobo: number;
   /**
-   * Net of all tracked transactions through the current UTC calendar date, including goal-linked entries.
+   * Account openings plus subsequent recorded activity through today (UTC). Review balanceIssues before using this amount.
    */
   estimatedBalanceKobo: number;
 };
@@ -341,6 +395,12 @@ export type DashboardGoal = {
 };
 
 export type DashboardStabilityOkResponse = {
+  balanceIssues: Array<string>;
+  unassignedKobo: number;
+  /**
+   * UTC date confirmed across all accounts. Null until balance issues are resolved.
+   */
+  checkedThrough: string | null;
   ok: true;
   goal: DashboardGoal;
   metrics: DashboardMetrics;
@@ -960,6 +1020,57 @@ export type UpdateTransactionResponses = {
 
 export type UpdateTransactionResponse =
   UpdateTransactionResponses[keyof UpdateTransactionResponses];
+
+export type GetBalancesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/balances';
+};
+
+export type GetBalancesResponses = {
+  /**
+   * Account balances and outstanding checks through the current UTC day.
+   */
+  200: BalanceSheet;
+};
+
+export type GetBalancesResponse =
+  GetBalancesResponses[keyof GetBalancesResponses];
+
+export type KeepSeparatePaymentsData = {
+  body: SeparatePaymentsRequest;
+  path?: never;
+  query?: never;
+  url: '/balances';
+};
+
+export type KeepSeparatePaymentsResponses = {
+  /**
+   * Reviewed transactions marked as separate payments.
+   */
+  200: OkResponse;
+};
+
+export type KeepSeparatePaymentsResponse =
+  KeepSeparatePaymentsResponses[keyof KeepSeparatePaymentsResponses];
+
+export type SaveBalanceData = {
+  body: BalanceInput;
+  path?: never;
+  query?: never;
+  url: '/balances';
+};
+
+export type SaveBalanceResponses = {
+  /**
+   * Created or corrected an owned account.
+   */
+  201: OkResponse;
+};
+
+export type SaveBalanceResponse =
+  SaveBalanceResponses[keyof SaveBalanceResponses];
 
 export type GetDashboardStabilityData = {
   body?: never;

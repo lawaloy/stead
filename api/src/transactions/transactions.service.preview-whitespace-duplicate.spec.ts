@@ -65,6 +65,7 @@ describe('TransactionsService preview of whitespace-equivalent imports', () => {
     expect(prisma.transaction.findMany).toHaveBeenCalledWith({
       where: {
         userId: 'user_1',
+        cashAccountId: null,
         importFingerprint: { in: [stored[0].fingerprint] },
       },
       select: { importFingerprint: true },

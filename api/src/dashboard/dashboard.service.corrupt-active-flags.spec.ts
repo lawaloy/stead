@@ -1,3 +1,4 @@
+import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { GoalStatus } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,7 +28,7 @@ describe('DashboardService corrupt active flags', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
-        { provide: PrismaService, useValue: prisma },
+        { provide: PrismaService, useValue: dashboardPrisma(prisma) },
       ],
     }).compile();
 
@@ -52,7 +53,12 @@ describe('DashboardService corrupt active flags', () => {
       createdAt,
     });
     prisma.transaction.findMany.mockResolvedValue([
-      { amountKobo: 120_000n, direction: 'in', goalId: 'goal_replaced' },
+      {
+        occurredAt: createdAt,
+        amountKobo: 120_000n,
+        direction: 'in',
+        goalId: 'goal_replaced',
+      },
     ]);
 
     const result = await service.getStability('user_1', today);
@@ -71,6 +77,11 @@ describe('DashboardService corrupt active flags', () => {
     });
     expect(result).toEqual({
       ok: true,
+      balanceIssues: expect.arrayContaining([
+        expect.stringContaining('Add an account'),
+      ]) as unknown,
+      checkedThrough: null,
+      unassignedKobo: expect.any(Number) as unknown,
       goal: {
         id: 'goal_replaced',
         name: 'Rent buffer',

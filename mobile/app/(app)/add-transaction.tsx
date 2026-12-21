@@ -1,3 +1,7 @@
+import {
+  BalanceInputs,
+  useBalances,
+} from '../../src/components/balance-inputs';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -21,6 +25,10 @@ export default function AddTransactionScreen() {
   const [success, setSuccess] = useState('');
 
   const { token } = useAuth();
+  const balances = useBalances();
+  const accounts = balances.data?.accounts ?? [];
+  const [cashAccountId, setAccount] = useState<string>();
+  const [transferRef, setReference] = useState('');
   const activeGoalQuery = useQuery({
     queryKey: sessionQueryKeys.activeGoal(token),
     queryFn: getActiveGoal,
@@ -64,6 +72,8 @@ export default function AddTransactionScreen() {
       }
 
       return createTransaction({
+        cashAccountId,
+        transferRef: transferRef.trim() || undefined,
         direction,
         amountKobo,
         occurredAt,
@@ -112,6 +122,17 @@ export default function AddTransactionScreen() {
         </Pressable>
       </View>
 
+      <BalanceInputs
+        accounts={accounts}
+        selected={cashAccountId}
+        onSelect={setAccount}
+        reference={transferRef}
+        onReference={(text) => {
+          setReference(text);
+          if (text.trim()) setTagGoal(false);
+        }}
+        disabled={mutation.isPending}
+      />
       <Text style={styles.label}>Amount (naira)</Text>
       <TextInput
         testID="transaction-amount"

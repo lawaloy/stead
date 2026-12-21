@@ -1,3 +1,4 @@
+import { accountInput } from '../balances/ledger';
 import {
   BadRequestException,
   Inject,
@@ -140,6 +141,7 @@ export class AccountService {
         consentPreference: true,
         consentRecords: { orderBy: { createdAt: 'asc' } },
         goals: { orderBy: { createdAt: 'asc' } },
+        cashAccounts: true,
         transactions: { orderBy: { occurredAt: 'asc' } },
         alertPreference: true,
       },
@@ -201,8 +203,11 @@ export class AccountService {
         endedAt: goal.endedAt?.toISOString() ?? null,
         createdAt: goal.createdAt.toISOString(),
       })),
+      cashAccounts: user.cashAccounts.map(accountInput),
       transactions: user.transactions.map((transaction) => ({
         id: transaction.id,
+        cashAccountId: transaction.cashAccountId,
+        transferRef: transaction.transferRef,
         goalId: transaction.goalId,
         amountKobo: Number(transaction.amountKobo),
         direction: transaction.direction as 'in' | 'out',

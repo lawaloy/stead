@@ -77,8 +77,9 @@ export function CashFlowPreview({
         Try a plan
       </Text>
       <Text style={styles.help}>
-        Try a purchase, upcoming bills or a late payday. This preview clears on
-        refresh and never changes your records.
+        Try a purchase, bills or a late payday. This forecast counts expected
+        pay from the date you enter. Refresh clears the preview. Your records
+        and alerts stay unchanged.
       </Text>
       <Text style={styles.label}>Purchase today (₦, optional)</Text>
       <TextInput

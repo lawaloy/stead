@@ -1,6 +1,8 @@
 import { Type } from 'class-transformer';
 import {
   IsDateString,
+  Max,
+  MinLength,
   IsIn,
   IsInt,
   IsOptional,
@@ -16,6 +18,7 @@ export class CreateTransactionDto implements CreateTransactionRequest {
 
   @IsInt()
   @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
   amountKobo!: number;
 
   @IsDateString()
@@ -30,4 +33,6 @@ export class CreateTransactionDto implements CreateTransactionRequest {
   @IsString()
   @MaxLength(280)
   note?: string;
+  @IsOptional() @IsString() @MinLength(1) cashAccountId?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) transferRef?: string | null;
 }

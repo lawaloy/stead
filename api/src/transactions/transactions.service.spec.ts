@@ -256,6 +256,7 @@ describe('TransactionsService', () => {
     expect(prisma.transaction.findMany).toHaveBeenCalledWith({
       where: {
         userId: 'user_1',
+        cashAccountId: null,
         importFingerprint: {
           in: [parsed[0].fingerprint, parsed[2].fingerprint],
         },
@@ -367,7 +368,13 @@ describe('TransactionsService', () => {
 
     expect(prisma.transaction.findFirst).toHaveBeenCalledWith({
       where: { id: 'tx_2', userId: 'user_1' },
-      select: { id: true },
+      select: {
+        id: true,
+        cashAccountId: true,
+        transferRef: true,
+        goalId: true,
+        distinctPayment: true,
+      },
     });
     expect(prisma.transaction.update).not.toHaveBeenCalled();
   });
@@ -384,7 +391,13 @@ describe('TransactionsService', () => {
 
     expect(prisma.transaction.findFirst).toHaveBeenCalledWith({
       where: { id: 'tx_1', userId: 'user_1' },
-      select: { id: true },
+      select: {
+        id: true,
+        cashAccountId: true,
+        transferRef: true,
+        goalId: true,
+        distinctPayment: true,
+      },
     });
     expect(prisma.goal.findFirst).toHaveBeenCalledWith({
       where: { id: 'goal_2', userId: 'user_1' },
@@ -402,7 +415,13 @@ describe('TransactionsService', () => {
 
     expect(prisma.transaction.findFirst).toHaveBeenCalledWith({
       where: { id: 'tx_2', userId: 'user_1' },
-      select: { id: true },
+      select: {
+        id: true,
+        cashAccountId: true,
+        transferRef: true,
+        goalId: true,
+        distinctPayment: true,
+      },
     });
     expect(prisma.transaction.delete).not.toHaveBeenCalled();
   });

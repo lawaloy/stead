@@ -12,6 +12,7 @@ const user = {
   consentPreference: null,
   consentRecords: [],
   goals: [],
+  cashAccounts: [],
   transactions: [],
   alertPreference: null,
 };
@@ -54,6 +55,7 @@ describe('AccountService data export when auth history read fails', () => {
         consentPreference: true,
         consentRecords: { orderBy: { createdAt: 'asc' } },
         goals: { orderBy: { createdAt: 'asc' } },
+        cashAccounts: true,
         transactions: { orderBy: { occurredAt: 'asc' } },
         alertPreference: true,
       },

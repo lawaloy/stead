@@ -64,6 +64,7 @@ describe('TransactionsService identical legitimate import rows', () => {
     expect(prisma.transaction.findMany).toHaveBeenCalledWith({
       where: {
         userId: 'user_1',
+        cashAccountId: null,
         importFingerprint: {
           in: [parsed[0].fingerprint, parsed[1].fingerprint],
         },

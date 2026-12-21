@@ -47,6 +47,7 @@ describe('TransactionsService preview of an all-invalid statement', () => {
     expect(prisma.transaction.findMany).toHaveBeenCalledWith({
       where: {
         userId: 'user_1',
+        cashAccountId: null,
         importFingerprint: { in: [] },
       },
       select: { importFingerprint: true },

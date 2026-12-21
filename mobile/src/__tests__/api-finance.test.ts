@@ -10,6 +10,9 @@ import {
   endGoal,
   getActiveGoal,
   getDashboardStability,
+  getBalances,
+  saveBalance,
+  keepSeparatePayments,
   listGoals,
   listTransactions,
   previewTransactionImport,
@@ -56,6 +59,42 @@ describe('api finance client', () => {
       persistSession: async () => undefined,
       onUnauthorized: () => undefined,
     });
+  });
+
+  it('checks account balances and only confirms the selected payments', async () => {
+    const input = {
+      name: 'Wallet',
+      currency: 'NGN' as const,
+      openingOn: '2026-12-20',
+      openingKobo: 0,
+      closingKobo: 0,
+      checkedOn: '2026-12-20',
+      coverage: 'complete' as const,
+    };
+    const sheet = {
+      currency: input.currency,
+      asOf: input.checkedOn,
+      totalKobo: 0,
+      externalIncomeKobo: 0,
+      accounts: [
+        {
+          ...input,
+          id: 'account',
+          updatedAt: '2026-12-20T12:00:00Z',
+          calculatedKobo: 0,
+          differenceKobo: 0,
+        },
+      ],
+      issues: [],
+      possibleDuplicates: [],
+    };
+    const payments = { ids: ['a', 'b'] };
+    mock.onPost('/balances', input).reply(201, { ok: true });
+    mock.onGet('/balances').reply(200, sheet);
+    mock.onPatch('/balances', payments).reply(200, { ok: true });
+    await expect(saveBalance(input)).resolves.toEqual({ ok: true });
+    await expect(getBalances()).resolves.toEqual(sheet);
+    await expect(keepSeparatePayments(payments)).resolves.toEqual({ ok: true });
   });
 
   it('gets the active goal and parses the GoalSchema response', async () => {
@@ -292,6 +331,9 @@ describe('api finance client', () => {
   it('parses dashboard stability responses for active and missing goals', async () => {
     const stabilityOk = {
       ok: true as const,
+      balanceIssues: [],
+      unassignedKobo: 45_000_000,
+      checkedThrough: new Date().toISOString().slice(0, 10),
       goal: {
         id: 'goal_1',
         name: 'Rent',

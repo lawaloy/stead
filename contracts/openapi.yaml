@@ -401,6 +401,52 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /balances:
+    get:
+      operationId: getBalances
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Account balances and outstanding checks through the current UTC day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BalanceSheet'
+    post:
+      operationId: saveBalance
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BalanceInput'
+      responses:
+        '201':
+          description: Created or corrected an owned account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+    patch:
+      operationId: keepSeparatePayments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeparatePaymentsRequest'
+      responses:
+        '200':
+          description: Reviewed transactions marked as separate payments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
   /dashboard/stability:
     get:
       operationId: getDashboardStability
@@ -772,6 +818,8 @@ components:
       additionalProperties: false
       required: [id, goalId, amountKobo, direction, occurredAt, note, createdAt]
       properties:
+        cashAccountId: { type: string, nullable: true }
+        transferRef: { type: string, nullable: true, maxLength: 40 }
         id:
           type: string
         goalId:
@@ -883,6 +931,10 @@ components:
           notificationHistory,
         ]
       properties:
+        cashAccounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BalanceInput'
         schemaVersion:
           type: integer
           enum: [1]
@@ -1185,6 +1237,8 @@ components:
       additionalProperties: false
       required: [direction, amountKobo, occurredAt]
       properties:
+        cashAccountId: { type: string, nullable: true }
+        transferRef: { type: string, nullable: true, maxLength: 40 }
         direction:
           $ref: '#/components/schemas/TransactionDirection'
         amountKobo:
@@ -1213,6 +1267,7 @@ components:
       additionalProperties: false
       required: [csv]
       properties:
+        cashAccountId: { type: string }
         csv:
           type: string
           minLength: 1
@@ -1225,6 +1280,7 @@ components:
       additionalProperties: false
       required: [csv, rowNumbers]
       properties:
+        cashAccountId: { type: string }
         csv:
           type: string
           minLength: 1
@@ -1253,6 +1309,7 @@ components:
         - duplicate
         - error
       properties:
+        possibleDuplicate: { type: boolean }
         rowNumber:
           type: integer
           minimum: 2
@@ -1314,6 +1371,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        cashAccountId: { type: string, nullable: true }
+        transferRef: { type: string, nullable: true, maxLength: 40 }
         direction:
           $ref: '#/components/schemas/TransactionDirection'
         amountKobo:
@@ -1345,6 +1404,8 @@ components:
         - note
         - createdAt
       properties:
+        cashAccountId: { type: string, nullable: true }
+        transferRef: { type: string, nullable: true, maxLength: 40 }
         id:
           type: string
           minLength: 1
@@ -1367,6 +1428,102 @@ components:
         createdAt:
           type: string
           format: date-time
+    BalanceInput:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          name,
+          currency,
+          openingOn,
+          openingKobo,
+          checkedOn,
+          closingKobo,
+          coverage,
+        ]
+      properties:
+        id: { type: string }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        currency: { type: string, enum: [NGN] }
+        openingOn: { type: string, format: date }
+        openingKobo: { type: integer }
+        checkedOn: { type: string, format: date }
+        closingKobo: { type: integer }
+        coverage: { type: string, enum: [complete, incomplete] }
+    BalanceAccount:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          name,
+          currency,
+          openingOn,
+          openingKobo,
+          checkedOn,
+          closingKobo,
+          coverage,
+          calculatedKobo,
+          differenceKobo,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        currency: { type: string, enum: [NGN] }
+        openingOn: { type: string, format: date }
+        openingKobo: { type: integer }
+        checkedOn: { type: string, format: date }
+        closingKobo: { type: integer }
+        coverage: { type: string, enum: [complete, incomplete] }
+        calculatedKobo: { type: integer }
+        differenceKobo:
+          {
+            type: integer,
+            description: Calculated minus supplied funds on the check date.,
+          }
+        updatedAt: { type: string, format: date-time }
+    SeparatePaymentsRequest:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items: { type: string }
+    BalanceSheet:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          asOf,
+          currency,
+          accounts,
+          issues,
+          possibleDuplicates,
+          totalKobo,
+          externalIncomeKobo,
+        ]
+      properties:
+        asOf: { type: string, format: date }
+        currency: { type: string, enum: [NGN] }
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BalanceAccount'
+        totalKobo: { type: integer }
+        externalIncomeKobo: { type: integer }
+        issues:
+          type: array
+          items: { type: string }
+        possibleDuplicates:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Transaction'
     DashboardMetrics:
       type: object
       additionalProperties: false
@@ -1395,7 +1552,7 @@ components:
         safeToSpendKobo:
           type: integer
           minimum: 0
-          description: Tracked balance above the full active goal target, excluding future income and any allowance for other bills.
+          description: Surplus over the active goal before other bills or future income. Withheld as zero when balanceIssues is nonempty.
         cashShortfallKobo:
           type: integer
           minimum: 0
@@ -1410,7 +1567,7 @@ components:
           description: Raw net of goal-linked transactions. May be negative or exceed the balance or target.
         estimatedBalanceKobo:
           type: integer
-          description: Net of all tracked transactions through the current UTC calendar date, including goal-linked entries.
+          description: Account openings plus subsequent recorded activity through today (UTC). Review balanceIssues before using this amount.
     DashboardGoal:
       type: object
       additionalProperties: false
@@ -1436,8 +1593,18 @@ components:
     DashboardStabilityOkResponse:
       type: object
       additionalProperties: false
-      required: [ok, goal, metrics]
+      required:
+        [ok, goal, metrics, balanceIssues, unassignedKobo, checkedThrough]
       properties:
+        balanceIssues:
+          type: array
+          items: { type: string }
+        unassignedKobo: { type: integer }
+        checkedThrough:
+          type: string
+          format: date
+          nullable: true
+          description: UTC date confirmed across all accounts. Null until balance issues are resolved.
         ok:
           type: boolean
           enum: [true]

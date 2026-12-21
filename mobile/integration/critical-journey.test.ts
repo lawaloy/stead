@@ -4,6 +4,8 @@ import {
   configureApiAuth,
   createGoal,
   createTransaction,
+  getBalances,
+  saveBalance,
   deleteAccount,
   deleteTransaction,
   fetchAuthCountries,
@@ -120,11 +122,25 @@ describe('critical mobile client to live API journey', () => {
     expect(before.metrics.goalSavedKobo).toBe(0);
     expect(before.metrics.cashShortfallKobo).toBe(goal.amountTotalKobo);
 
+    expect(before.checkedThrough).toBeNull();
     const occurredAt = new Date().toISOString();
+    const today = isoToDateInput(occurredAt);
+    const account = {
+      name: 'Journey account',
+      currency: 'NGN' as const,
+      openingOn: today,
+      openingKobo: 0,
+      checkedOn: today,
+      closingKobo: 400_000,
+      coverage: 'complete' as const,
+    };
+    await saveBalance(account);
+    const cashAccountId = (await getBalances()).accounts[0].id;
     const income = await createTransaction({
       direction: 'in',
       amountKobo: 500_000,
       occurredAt,
+      cashAccountId,
       note: 'Journey income',
       goalId: goal.id,
     });
@@ -132,6 +148,7 @@ describe('critical mobile client to live API journey', () => {
       direction: 'out',
       amountKobo: 100_000,
       occurredAt,
+      cashAccountId,
       note: 'Journey expense',
       goalId: goal.id,
     });
@@ -142,6 +159,8 @@ describe('critical mobile client to live API journey', () => {
     const afterEntry = await getDashboardStability();
     expect(afterEntry.ok).toBe(true);
     if (!afterEntry.ok) throw new Error('Expected populated dashboard');
+    expect(afterEntry.balanceIssues).toEqual([]);
+    expect(afterEntry.checkedThrough).toBe(today);
     expect(afterEntry.metrics.goalSavedKobo).toBe(400_000);
     expect(afterEntry.metrics.estimatedBalanceKobo).toBe(400_000);
     expect(afterEntry.metrics.safeToSpendKobo).toBe(0);
@@ -160,6 +179,8 @@ describe('critical mobile client to live API journey', () => {
     const afterEdit = await getDashboardStability();
     expect(afterEdit.ok).toBe(true);
     if (!afterEdit.ok) throw new Error('Expected recalculated dashboard');
+    expect(afterEdit.balanceIssues.length).toBeGreaterThan(0);
+    expect(afterEdit.checkedThrough).toBeNull();
     expect(afterEdit.metrics.goalSavedKobo).toBe(300_000);
     expect(afterEdit.metrics.cashShortfallKobo).toBe(119_700_000);
 
@@ -167,7 +188,12 @@ describe('critical mobile client to live API journey', () => {
     expect((await listTransactions()).map((row) => row.id)).not.toContain(
       expense.id,
     );
+    await saveBalance({ ...account, id: cashAccountId, closingKobo: 500_000 });
     const afterDelete = await getDashboardStability();
+    expect(afterDelete).toMatchObject({
+      checkedThrough: today,
+      balanceIssues: [],
+    });
     expect(afterDelete.ok).toBe(true);
     if (!afterDelete.ok) throw new Error('Expected dashboard after deletion');
     expect(afterDelete.metrics.goalSavedKobo).toBe(500_000);
@@ -175,7 +201,6 @@ describe('critical mobile client to live API journey', () => {
 
     // Use the real API snapshot. Unconfirmed pay can cover the gap in a
     // projection only if it arrives before the commitment falls due.
-    const today = isoToDateInput(occurredAt);
     const due = isoToDateInput(goal.dueDate);
     const tryPayday = (date: string) =>
       previewCashFlow({

@@ -1,3 +1,4 @@
+import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -34,7 +35,7 @@ describe('DashboardService', () => {
         DashboardService,
         {
           provide: PrismaService,
-          useValue: prisma,
+          useValue: dashboardPrisma(prisma),
         },
       ],
     }).compile();
@@ -77,21 +78,25 @@ describe('DashboardService', () => {
     });
     prisma.transaction.findMany.mockResolvedValue([
       {
+        occurredAt: createdAt,
         amountKobo: 200_000n,
         direction: 'in',
         goalId: 'goal_1',
       },
       {
+        occurredAt: createdAt,
         amountKobo: 50_000n,
         direction: 'out',
         goalId: 'goal_1',
       },
       {
+        occurredAt: createdAt,
         amountKobo: 30_000n,
         direction: 'in',
         goalId: 'goal_2',
       },
       {
+        occurredAt: createdAt,
         amountKobo: 20_000n,
         direction: 'out',
         goalId: null,
@@ -105,14 +110,14 @@ describe('DashboardService', () => {
         userId: 'user_1',
         occurredAt: { lt: new Date('2026-01-16T00:00:00.000Z') },
       },
-      select: {
-        amountKobo: true,
-        direction: true,
-        goalId: true,
-      },
     });
     expect(result).toEqual({
       ok: true,
+      balanceIssues: expect.arrayContaining([
+        expect.stringContaining('Add an account'),
+      ]) as unknown,
+      checkedThrough: null,
+      unassignedKobo: expect.any(Number) as unknown,
       goal: {
         id: 'goal_1',
         name: 'School fees',
@@ -148,6 +153,7 @@ describe('DashboardService', () => {
     });
     prisma.transaction.findMany.mockResolvedValue([
       {
+        occurredAt: createdAt,
         amountKobo: 150_000n,
         direction: 'in',
         goalId: 'goal_1',
@@ -186,6 +192,7 @@ describe('DashboardService', () => {
     });
     prisma.transaction.findMany.mockResolvedValue([
       {
+        occurredAt: createdAt,
         amountKobo: 150_000n,
         direction: 'in',
         goalId: 'goal_1',
