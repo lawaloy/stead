@@ -64,7 +64,7 @@ export const assertIosRun = (run, expected) => {
     if (job?.status !== 'completed' || job.conclusion !== 'success')
       throw new Error(`Required job ${name} did not pass.`);
   }
-  for (const name of ['build-android', 'native-android', 'build-ios']) {
+  for (const name of ['build-android', 'native-android']) {
     if (run.jobs.find((job) => job.name === name)?.conclusion !== 'skipped')
       throw new Error(`Expected ${name} to be skipped for this iOS-only run.`);
   }

@@ -21,7 +21,6 @@ const expected = { testedCommit: sha, remoteBranch: branch };
 
 const passingJobs = [
   configurationJob,
-  'build-ios',
   'native-ios',
   'Native Readiness',
   'build-android',
@@ -29,8 +28,7 @@ const passingJobs = [
 ].map((name) => ({
   name,
   status: 'completed',
-  conclusion:
-    name.includes('android') || name === 'build-ios' ? 'skipped' : 'success',
+  conclusion: name.includes('android') ? 'skipped' : 'success',
 }));
 
 const passingRun = (overrides = {}) => ({
