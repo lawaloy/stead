@@ -51,7 +51,10 @@ const fixture = (overrides = {}) => {
     ].map((name) => ({
       name,
       status: 'completed',
-      conclusion: name.includes('android') ? 'skipped' : 'success',
+      conclusion:
+        name.includes('android') || name === 'build-ios'
+          ? 'skipped'
+          : 'success',
     })),
     ...overrides.run,
   };
@@ -326,7 +329,7 @@ test('iOS-only preflight rejects a matrix run that executed Android jobs', () =>
           ].map((name) => ({
             name,
             status: 'completed',
-            conclusion: 'success',
+            conclusion: name === 'build-ios' ? 'skipped' : 'success',
           })),
         },
         { testedCommit: sha, remoteBranch: branch },
@@ -346,7 +349,8 @@ test('iOS-only preflight does not trust workflow success when a required job is 
   ].map((name) => ({
     name,
     status: 'completed',
-    conclusion: name.includes('android') ? 'skipped' : 'success',
+    conclusion:
+      name.includes('android') || name === 'build-ios' ? 'skipped' : 'success',
   }));
   assert.throws(
     () =>
@@ -377,7 +381,8 @@ test('iOS-only preflight does not trust workflow success when a required job is 
   ].map((name) => ({
     name,
     status: 'completed',
-    conclusion: name.includes('android') ? 'skipped' : 'success',
+    conclusion:
+      name.includes('android') || name === 'build-ios' ? 'skipped' : 'success',
   }));
   const runningRequiredJob = jobs.map((job) =>
     job.name === 'native-ios'
@@ -413,10 +418,11 @@ test('iOS-only preflight does not trust workflow success when a required job fai
   ].map((name) => ({
     name,
     status: 'completed',
-    conclusion: name.includes('android') ? 'skipped' : 'success',
+    conclusion:
+      name.includes('android') || name === 'build-ios' ? 'skipped' : 'success',
   }));
   const failedRequiredJob = jobs.map((job) =>
-    job.name === 'build-ios' ? { ...job, conclusion: 'failure' } : job,
+    job.name === 'native-ios' ? { ...job, conclusion: 'failure' } : job,
   );
   assert.throws(
     () =>
@@ -431,7 +437,38 @@ test('iOS-only preflight does not trust workflow success when a required job fai
         },
         { testedCommit: sha, remoteBranch: branch },
       ),
-    /Required job build-ios did not pass/,
+    /Required job native-ios did not pass/,
+  );
+});
+
+test('iOS-only preflight does not trust workflow success when the dedicated iOS build ran', () => {
+  const sha = 'a'.repeat(40);
+  const jobs = [
+    configurationJob,
+    'build-ios',
+    'native-ios',
+    'Native Readiness',
+    'build-android',
+    'native-android',
+  ].map((name) => ({
+    name,
+    status: 'completed',
+    conclusion: name.includes('android') ? 'skipped' : 'success',
+  }));
+  assert.throws(
+    () =>
+      assertIosRun(
+        {
+          headSha: sha,
+          headBranch: branch,
+          event: 'workflow_dispatch',
+          status: 'completed',
+          conclusion: 'success',
+          jobs,
+        },
+        { testedCommit: sha, remoteBranch: branch },
+      ),
+    /Expected build-ios to be skipped/,
   );
 });
 
@@ -447,7 +484,8 @@ test('iOS-only preflight does not trust workflow success when a required job was
   ].map((name) => ({
     name,
     status: 'completed',
-    conclusion: name.includes('android') ? 'skipped' : 'success',
+    conclusion:
+      name.includes('android') || name === 'build-ios' ? 'skipped' : 'success',
   }));
   const skippedRequiredJob = jobs.map((job) =>
     job.name === 'Native Readiness' ? { ...job, conclusion: 'skipped' } : job,
@@ -479,7 +517,7 @@ test('iOS-only preflight fails closed when Android jobs are omitted from the pay
   ].map((name) => ({
     name,
     status: 'completed',
-    conclusion: 'success',
+    conclusion: name === 'build-ios' ? 'skipped' : 'success',
   }));
   assert.throws(
     () =>
