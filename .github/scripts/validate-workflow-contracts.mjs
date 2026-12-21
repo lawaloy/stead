@@ -783,7 +783,7 @@ assert.match(
 );
 assert.match(
   readiness ?? '',
-  /IOS_SAMPLES[\s\S]*cancelled \(runner abandoned or job cancelled\)[\s\S]*dedicated build=/,
+  /IOS_SAMPLES[\s\S]*abandoned \(no runner assigned\)[\s\S]*cancelled \(job cancelled\)[\s\S]*dedicated build=/,
   'Native Readiness must report abandoned or cancelled runners and treat a skipped dedicated iOS build as normal.',
 );
 assert.match(

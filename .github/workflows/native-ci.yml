@@ -736,11 +736,17 @@ jobs:
         run: |
           set -eu
           describe_result() {
-            if [[ "$1" == "cancelled" ]]; then
-              printf '%s' 'cancelled (runner abandoned or job cancelled)'
-            else
-              printf '%s' "$1"
-            fi
+            case "$1" in
+              abandoned)
+                printf '%s' 'abandoned (no runner assigned)'
+                ;;
+              cancelled)
+                printf '%s' 'cancelled (job cancelled)'
+                ;;
+              *)
+                printf '%s' "$1"
+                ;;
+            esac
           }
           if [[ "$CONFIG_RESULT" != "success" ]]; then
             echo "Native configuration failed: $(describe_result "$CONFIG_RESULT")" >&2
