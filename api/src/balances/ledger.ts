@@ -106,17 +106,20 @@ export function reconcile(
     const amount = row.direction === 'in' ? row.amountKobo : -row.amountKobo;
     // Allocation history survives a new opening balance. It never creates cash.
     if (row.goalId === goalId && !row.transferRef) goalSaved += amount;
+    const beforeOpening =
+      !!account && row.occurredAt < account.account.openingOn;
     if (!account) {
       unassigned++;
       unassignedNet += amount;
-    } else {
-      if (row.occurredAt < account.account.openingOn) continue;
+    } else if (!beforeOpening) {
       account.current += amount;
       if (date <= utcDate(account.account.checkedOn)) account.checked += amount;
     }
     if (row.transferRef) {
+      // Opening balances already include earlier activity. Keep those legs so a
+      // later account can still pair with this side of the movement.
       append(transfers, row.transferRef, row);
-    } else {
+    } else if (!beforeOpening) {
       if (row.direction === 'in') income += amount;
       append(
         payments,
@@ -130,6 +133,17 @@ export function reconcile(
       `Assign ${unassigned} unassigned transaction(s) to an account in Activity.`,
     );
   for (const [ref, legs] of transfers) {
+    // A reference whose every assigned leg is already inside an opening balance
+    // cannot change current cash, so leave those historical rows unchecked.
+    if (
+      legs.every((leg) => {
+        const opened = leg.cashAccountId
+          ? balances.get(leg.cashAccountId)
+          : undefined;
+        return !!opened && leg.occurredAt < opened.account.openingOn;
+      })
+    )
+      continue;
     const [a, b] = legs;
     if (
       legs.length !== 2 ||

@@ -118,6 +118,112 @@ describe('trusted starting balance', () => {
       );
     }
   });
+  it('pairs a transfer across different opening dates without changing the later opening balance or income', () => {
+    const opened = new Date('2027-01-08T00:00:00Z');
+    const movedOn = new Date('2027-01-09T12:00:00Z');
+    const current = {
+      ...a,
+      openingOn: opened,
+      closingKobo: 3_000_000n,
+    };
+    const savings = {
+      ...b,
+      openingKobo: 1_000_000n,
+      closingKobo: 1_000_000n,
+    };
+    const out = { ...debit, transferRef: 'cross-open', occurredAt: movedOn };
+    const incoming = {
+      ...out,
+      id: 'leg',
+      cashAccountId: 'b',
+      direction: 'in' as const,
+    };
+    const earlierCredit = {
+      ...credit,
+      id: 'pre-open-credit',
+      cashAccountId: 'b',
+      goalId: null,
+      occurredAt: movedOn,
+    };
+    expect(
+      reconcile([current, savings], [out, incoming, earlierCredit], today)
+        .sheet,
+    ).toMatchObject({
+      issues: [],
+      externalIncomeKobo: 0,
+      totalKobo: 4_000_000,
+      accounts: [
+        {
+          name: 'Current',
+          calculatedKobo: 3_000_000,
+          differenceKobo: 0,
+        },
+        {
+          name: 'Savings',
+          calculatedKobo: 1_000_000,
+          differenceKobo: 0,
+        },
+      ],
+    });
+  });
+  it('still flags a mismatched transfer when one leg is before the later opening date', () => {
+    const current = {
+      ...a,
+      openingOn: new Date('2027-01-08T00:00:00Z'),
+      closingKobo: 3_000_000n,
+    };
+    const savings = {
+      ...b,
+      openingKobo: 1_000_000n,
+      closingKobo: 1_000_000n,
+    };
+    const out = {
+      ...debit,
+      transferRef: 'cross-open',
+      occurredAt: new Date('2027-01-09T12:00:00Z'),
+    };
+    const incoming = {
+      ...out,
+      id: 'leg',
+      cashAccountId: 'b',
+      direction: 'in' as const,
+    };
+    for (const legs of [
+      [out],
+      [out, { ...incoming, amountKobo: 1n }],
+      [out, { ...incoming, direction: 'out' as const }],
+    ]) {
+      expect(
+        reconcile([current, savings], legs, today).sheet.issues,
+      ).toContainEqual(expect.stringContaining('cross-open'));
+    }
+  });
+  it('leaves a transfer unchecked when every assigned leg is already inside an opening balance', () => {
+    const historicalOn = new Date('2027-01-07T12:00:00Z');
+    const current = {
+      ...a,
+      openingOn: new Date('2027-01-08T00:00:00Z'),
+      closingKobo: 4_000_000n,
+    };
+    const savings = { ...b, closingKobo: 0n };
+    const out = {
+      ...debit,
+      transferRef: 'historical',
+      occurredAt: historicalOn,
+    };
+    const incoming = {
+      ...out,
+      id: 'leg',
+      cashAccountId: 'b',
+      direction: 'in' as const,
+    };
+    expect(
+      reconcile([current, savings], [out, incoming], today).sheet.issues,
+    ).toEqual([]);
+    expect(
+      reconcile([current, savings], [incoming], today).sheet.issues,
+    ).toEqual([]);
+  });
   it('keeps unassigned activity out of configured balances and flags same-day matches until reviewed', () => {
     const manual = { ...debit, id: 'manual', note: 'Lunch' };
     const imported = { ...debit, id: 'imported', importFingerprint: 'opaque' };
