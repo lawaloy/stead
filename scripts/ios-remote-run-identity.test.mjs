@@ -29,7 +29,8 @@ const passingJobs = [
 ].map((name) => ({
   name,
   status: 'completed',
-  conclusion: name.includes('android') ? 'skipped' : 'success',
+  conclusion:
+    name.includes('android') || name === 'build-ios' ? 'skipped' : 'success',
 }));
 
 const passingRun = (overrides = {}) => ({
