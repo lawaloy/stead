@@ -138,8 +138,23 @@ env:
 - scrollUntilVisible:
     element: Edit Native journey income transaction
     timeout: 40000
-    visibilityPercentage: 50
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn: Edit Native journey income transaction
+# iOS simulator touches can be dropped the same way as Request OTP: the tap
+# completes, but onPress never runs and the editor stays closed. Tap once more
+# only while the edit button is still visible and the editor title is not.
+- runFlow:
+    label: Re-tap Edit after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Edit Native journey income transaction
+      notVisible: Edit transaction
+    commands:
+      - tapOn: Edit Native journey income transaction
+- extendedWaitUntil:
+    visible: Edit transaction
+    timeout: 20000
 - scrollUntilVisible:
     element:
       id: transaction-edit-amount
