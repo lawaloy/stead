@@ -49,7 +49,7 @@ const auditRemediationPins = [
   },
   {
     packageName: 'mysql2',
-    version: '3.24.3',
+    version: '3.25.0',
     lockfilePath: 'node_modules/mysql2',
   },
   {

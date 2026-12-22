@@ -129,4 +129,20 @@ patches [GHSA-8gmh-2hhj-2hv9](https://github.com/advisories/GHSA-8gmh-2hhj-2hv9)
 and every Addressable advisory affecting 2.9.2 and earlier. The `~> 2.8` range from CocoaPods
 allows that release.
 
+## December 2026 alert remediation
+
+API overrides `mysql2` to 3.25.0. Prisma 7.10.1 depends on `mysql2`, and
+3.25.0 is the first release patched for
+[GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9).
+The API lockfile test keeps this pin synchronized. Remove the override when
+Prisma depends on `mysql2` 3.25.0 or newer.
+
+Mobile overrides `plist` to 5.2.2. Expo's config plugins reach `plist` 3.1.1
+through `xcode` and `simple-plist`, and those parents still request the
+vulnerable 3.x line. 5.2.2 includes the fix for
+[GHSA-rwwr-mcmf-whxp](https://github.com/advisories/GHSA-rwwr-mcmf-whxp)
+and the later parser fixes in the 5.x line, without the breaking defaults in
+`plist` 6. `simple-plist` loads it with `require()`, which Node 24 supports.
+Remove the override when `simple-plist` depends on `plist` 5.0.1 or newer.
+
 </details>
