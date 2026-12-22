@@ -20,6 +20,9 @@ import {
   AccountResponseSchema,
   DeleteAccountResponseSchema,
   DashboardStabilityResponseSchema,
+  PlanResponseSchema,
+  PlanEntrySchema,
+  DeletePlanEntryResponseSchema,
   GoalSchema,
   OkResponseSchema,
   TransactionSchema,
@@ -30,6 +33,8 @@ import type {
   BalanceInput,
   SeparatePaymentsRequest,
   CreateGoalRequest,
+  CreatePlanEntryRequest,
+  UpdatePlanEntryRequest,
   CreateTransactionRequest,
   EndGoalRequest,
   LogoutSessionRequest,
@@ -513,6 +518,32 @@ export const keepSeparatePayments = async (payload: SeparatePaymentsRequest) =>
 export const getDashboardStability = async () => {
   const response = await apiClient.get(API_ROUTES.getDashboardStability);
   return DashboardStabilityResponseSchema.parse(response.data);
+};
+
+export const getPlan = async () => {
+  const response = await apiClient.get(API_ROUTES.getPlan);
+  return PlanResponseSchema.parse(response.data);
+};
+
+export const createPlanEntry = async (payload: CreatePlanEntryRequest) => {
+  const response = await apiClient.post(API_ROUTES.createPlanEntry, payload);
+  return PlanEntrySchema.parse(response.data);
+};
+
+export const updatePlanEntry = async (
+  id: string,
+  payload: UpdatePlanEntryRequest,
+) => {
+  const response = await apiClient.patch(
+    API_ROUTES.updatePlanEntry(id),
+    payload,
+  );
+  return PlanEntrySchema.parse(response.data);
+};
+
+export const deletePlanEntry = async (id: string) => {
+  const response = await apiClient.delete(API_ROUTES.deletePlanEntry(id));
+  return DeletePlanEntryResponseSchema.parse(response.data);
 };
 
 export const getAlertPreferences = async () => {

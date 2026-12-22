@@ -10,6 +10,10 @@ import {
   endGoal,
   getActiveGoal,
   getDashboardStability,
+  getPlan,
+  createPlanEntry,
+  updatePlanEntry,
+  deletePlanEntry,
   getBalances,
   saveBalance,
   keepSeparatePayments,
@@ -365,6 +369,65 @@ describe('api finance client', () => {
     await expect(getDashboardStability()).resolves.toEqual({
       ok: false,
       message: 'No active goal found',
+    });
+  });
+
+  it('reads and writes saved plan entries through the generated contract', async () => {
+    const entry = {
+      id: 'entry_1',
+      userId: 'user_1',
+      kind: 'income' as const,
+      name: 'Salary',
+      amountKobo: 10_000_000,
+      startsOn: '2027-02-15',
+      dueOn: '2027-02-15',
+      cadence: 'monthly' as const,
+      endsOn: null,
+      goalId: null,
+      createdAt: '2027-02-01T12:00:00.000Z',
+      updatedAt: '2027-02-01T12:00:00.000Z',
+    };
+    const plan = {
+      currency: 'NGN' as const,
+      updatedAt: entry.updatedAt,
+      entries: [entry],
+      occurrences: [
+        {
+          entryId: entry.id,
+          kind: entry.kind,
+          name: entry.name,
+          amountKobo: entry.amountKobo,
+          date: entry.dueOn,
+          overdue: false,
+        },
+      ],
+      forecastPaused: true,
+      balanceIssues: ['Check balances'],
+      forecast: null,
+    };
+    mock.onGet('/plan').replyOnce(200, plan);
+    await expect(getPlan()).resolves.toEqual(plan);
+    mock.onPost('/plan/entries').replyOnce(201, entry);
+    await expect(
+      createPlanEntry({
+        kind: 'income',
+        name: 'Salary',
+        amountKobo: 10_000_000,
+        dueOn: '2027-02-15',
+        cadence: 'monthly',
+      }),
+    ).resolves.toEqual(entry);
+    mock.onPatch('/plan/entries/entry_1').replyOnce(200, entry);
+    await expect(
+      updatePlanEntry('entry_1', { name: 'Salary' }),
+    ).resolves.toEqual(entry);
+    mock.onDelete('/plan/entries/entry_1').replyOnce(200, {
+      ok: true,
+      id: 'entry_1',
+    });
+    await expect(deletePlanEntry('entry_1')).resolves.toEqual({
+      ok: true,
+      id: 'entry_1',
     });
   });
 

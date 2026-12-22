@@ -20,6 +20,8 @@ model User {
   goals             Goal[]
   transactions      Transaction[]
   cashAccounts      CashAccount[]
+  plan              Plan?
+  planEntries       PlanEntry[]
   alertPreference   AlertPreference?
   alertStates       AlertState[]
   consentPreference ConsentPreference?
@@ -182,6 +184,7 @@ model Goal {
 
   transactions Transaction[]
   alertStates  AlertState[]
+  planEntries  PlanEntry[]
 
   @@unique([userId], map: "Goal_one_active_per_user_idx", where: { isActive: true })
   @@index([userId, createdAt])
@@ -295,6 +298,52 @@ model AlertState {
 
   @@unique([userId, goalId])
   @@index([userId, updatedAt])
+}
+
+enum PlanEntryKind {
+  income
+  essential
+  repayment
+  goal
+}
+
+enum PlanCadence {
+  one_off
+  biweekly
+  monthly
+}
+
+model Plan {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currency  String   @default("NGN")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  entries   PlanEntry[]
+}
+
+model PlanEntry {
+  id         String        @id @default(uuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId     String
+  plan       Plan          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  kind       PlanEntryKind
+  name       String
+  amountKobo BigInt
+  startsOn   DateTime      @db.Date
+  dueOn      DateTime      @db.Date
+  cadence    PlanCadence
+  endsOn     DateTime?     @db.Date
+  goalId     String?
+  goal       Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([planId])
+  @@index([goalId])
 }
 
 model NotificationFailureAttempt {

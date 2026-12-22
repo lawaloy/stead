@@ -6,6 +6,7 @@ export const sessionQueryKeys = {
     ['transactions', sessionId, 'balances'] as const,
   dashboard: (sessionId: string | null) =>
     ['dashboard', 'stability', sessionId] as const,
+  plan: (sessionId: string | null) => ['plan', sessionId] as const,
   activeGoal: (sessionId: string | null) =>
     ['goal', 'active', sessionId] as const,
   goalHistory: (sessionId: string | null) =>

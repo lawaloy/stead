@@ -18,6 +18,24 @@ export type PlanEntry = {
   naira: string;
 };
 
+export const occurrenceToPreviewEntry = (occurrence: {
+  kind: 'income' | 'essential' | 'repayment' | 'goal';
+  name: string;
+  date: string;
+  amountKobo: number;
+}): PlanEntry => ({
+  kind: occurrence.kind === 'income' ? 'income' : 'bill',
+  name: occurrence.name,
+  date: occurrence.date,
+  naira: (() => {
+    const whole = Math.trunc(occurrence.amountKobo / 100);
+    const fraction = occurrence.amountKobo % 100;
+    return fraction === 0
+      ? String(whole)
+      : `${whole}.${String(fraction).padStart(2, '0')}`;
+  })(),
+});
+
 type Plan = {
   snapshot: CashFlowSnapshot;
   today: string;

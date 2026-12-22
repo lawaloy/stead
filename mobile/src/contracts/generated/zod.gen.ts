@@ -290,20 +290,6 @@ export const zBalanceInput = z.object({
   coverage: z.enum(['complete', 'incomplete']),
 });
 
-export const zAccountDataExport = z.object({
-  cashAccounts: z.array(zBalanceInput).optional(),
-  schemaVersion: z.literal(1),
-  exportedAt: z.iso.datetime(),
-  profile: zAccountProfile,
-  consents: zAccountConsents,
-  consentHistory: z.array(zConsentHistoryRecord),
-  goals: z.array(zExportGoal),
-  transactions: z.array(zExportTransaction),
-  alertPreferences: zExportAlertPreferences.nullable(),
-  authHistory: z.array(zExportAuthEvent),
-  notificationHistory: z.array(zExportNotification),
-});
-
 export const zBalanceAccount = z.object({
   id: z.string(),
   name: z.string().min(1).max(60),
@@ -380,6 +366,126 @@ export const zErrorResponse = z.object({
   statusCode: z.int(),
   message: z.union([z.string(), z.array(z.string())]),
   error: z.string().optional(),
+});
+
+export const zPlanEntryKind = z.enum([
+  'income',
+  'essential',
+  'repayment',
+  'goal',
+]);
+
+export const zPlanCadence = z.enum(['one_off', 'biweekly', 'monthly']);
+
+export const zPlanEntry = z.object({
+  id: z.string(),
+  userId: z.string(),
+  kind: zPlanEntryKind,
+  name: z.string().min(1).max(100),
+  amountKobo: z.int().gte(1),
+  startsOn: z.iso.date(),
+  dueOn: z.iso.date(),
+  cadence: zPlanCadence,
+  endsOn: z.iso.date().nullable(),
+  goalId: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+export const zCreatePlanEntryRequest = z.object({
+  kind: zPlanEntryKind,
+  name: z.string().min(1).max(100),
+  amountKobo: z.int().gte(1),
+  startsOn: z.iso.date().optional(),
+  dueOn: z.iso.date(),
+  cadence: zPlanCadence,
+  endsOn: z.iso.date().nullish(),
+  goalId: z.string().nullish(),
+});
+
+export const zUpdatePlanEntryRequest = z.object({
+  kind: zPlanEntryKind.optional(),
+  name: z.string().min(1).max(100).optional(),
+  amountKobo: z.int().gte(1).optional(),
+  startsOn: z.iso.date().optional(),
+  dueOn: z.iso.date().optional(),
+  cadence: zPlanCadence.optional(),
+  endsOn: z.iso.date().nullish(),
+  goalId: z.string().nullish(),
+});
+
+export const zDeletePlanEntryResponse = z.object({
+  ok: z.literal(true),
+  id: z.string(),
+});
+
+export const zPlanOccurrence = z.object({
+  entryId: z.string(),
+  kind: zPlanEntryKind,
+  name: z.string(),
+  amountKobo: z.int(),
+  date: z.iso.date(),
+  overdue: z.boolean(),
+});
+
+export const zPlanForecastGap = z.object({
+  date: z.iso.date(),
+  names: z.array(z.string()),
+  amountKobo: z.int(),
+});
+
+export const zPlanForecastDay = z.object({
+  date: z.iso.date(),
+  costsKobo: z.int(),
+  incomeKobo: z.int(),
+  commitments: z.array(z.string()),
+});
+
+export const zPlanForecast = z.object({
+  calculationVersion: z.string(),
+  today: z.iso.date(),
+  horizonEnd: z.iso.date(),
+  openingBalanceKobo: z.int(),
+  remainingObligationKobo: z.int(),
+  goalDueOn: z.iso.date(),
+  occurrences: z.array(zPlanOccurrence),
+  days: z.array(zPlanForecastDay),
+  firstGap: zPlanForecastGap.optional(),
+  lowestKobo: z.int(),
+  purchaseLimitKobo: z.int().gte(0),
+});
+
+export const zPlanResponse = z.object({
+  currency: z.enum(['NGN']),
+  updatedAt: z.iso.datetime().nullable(),
+  entries: z.array(zPlanEntry),
+  occurrences: z.array(zPlanOccurrence),
+  forecastPaused: z.boolean(),
+  balanceIssues: z.array(z.string()),
+  forecast: zPlanForecast.nullable(),
+});
+
+export const zExportPlan = z
+  .object({
+    currency: z.enum(['NGN']),
+    updatedAt: z.iso.datetime(),
+    entries: z.array(zPlanEntry),
+  })
+  .nullable();
+
+export const zAccountDataExport = z.object({
+  plan: zExportPlan.optional(),
+  cashAccounts: z.array(zBalanceInput).optional(),
+  schemaVersion: z.literal(1),
+  exportedAt: z.iso.datetime(),
+  profile: zAccountProfile,
+  consents: zAccountConsents,
+  consentHistory: z.array(zConsentHistoryRecord),
+  goals: z.array(zExportGoal),
+  transactions: z.array(zExportTransaction),
+  alertPreferences: zExportAlertPreferences.nullable(),
+  authHistory: z.array(zExportAuthEvent),
+  notificationHistory: z.array(zExportNotification),
 });
 
 /**
@@ -612,6 +718,38 @@ export const zSaveBalanceResponse = zOkResponse;
  * Current stability metrics or the no-active-goal state.
  */
 export const zGetDashboardStabilityResponse = zDashboardStabilityResponse;
+
+/**
+ * Saved plan entries, expanded occurrences, and the current forecast when balances are reconciled.
+ */
+export const zGetPlanResponse = zPlanResponse;
+
+export const zCreatePlanEntryBody = zCreatePlanEntryRequest;
+
+/**
+ * Plan entry created.
+ */
+export const zCreatePlanEntryResponse = zPlanEntry;
+
+export const zDeletePlanEntryPath = z.object({
+  id: z.string().min(1),
+});
+
+/**
+ * Plan entry deleted.
+ */
+export const zDeletePlanEntryResponse2 = zDeletePlanEntryResponse;
+
+export const zUpdatePlanEntryBody = zUpdatePlanEntryRequest;
+
+export const zUpdatePlanEntryPath = z.object({
+  id: z.string().min(1),
+});
+
+/**
+ * Plan entry updated.
+ */
+export const zUpdatePlanEntryResponse = zPlanEntry;
 
 /**
  * Customer notification preferences. Defaults are returned before first save.

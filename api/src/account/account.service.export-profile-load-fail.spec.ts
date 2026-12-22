@@ -39,6 +39,11 @@ describe('AccountService data export when the account bundle cannot be loaded', 
         cashAccounts: true,
         transactions: { orderBy: { occurredAt: 'asc' } },
         alertPreference: true,
+        plan: {
+          include: {
+            entries: { orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] },
+          },
+        },
       },
     });
     expect(prisma.notificationJob.findMany).not.toHaveBeenCalled();

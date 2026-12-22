@@ -93,8 +93,8 @@ Annual rent gives us a deadline to study. The more frequent decision is
 whether to change an expense or its timing while protecting that deadline.
 Customers can [check balances across accounts](readiness-alerts.md#check-the-starting-amount)
 using manual entries and statement imports. Once the figures agree, they
-can try scenarios like the one above with one active goal. Refresh clears
-the preview.
+can save that plan and reopen it across sessions with one active goal.
+Trying another scenario leaves the saved plan unchanged.
 [Project Status](project-status.md#active-product-milestone) tracks the
 work required to maintain a plan across pay cycles.
 

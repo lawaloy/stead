@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import DashboardScreen from '../../app/(app)/dashboard';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
-import { getDashboardStability } from '../lib/api';
+import { getDashboardStability, getPlan } from '../lib/api';
 import { sessionQueryKeys } from '../lib/session-query-cache';
 
 jest.mock('expo-router', () => ({
@@ -19,7 +19,33 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('../lib/auth-state', () => ({
   useAuth: () => ({ token: 'session-token' }),
 }));
-jest.mock('../lib/api', () => ({ getDashboardStability: jest.fn() }));
+const emptyPlan = {
+  currency: 'NGN',
+  updatedAt: null,
+  entries: [],
+  occurrences: [],
+  forecastPaused: false,
+  balanceIssues: [],
+  forecast: {
+    calculationVersion: 'cash-flow-preview-v1',
+    today: '2027-02-01',
+    horizonEnd: '2027-05-02',
+    openingBalanceKobo: 0,
+    remainingObligationKobo: 0,
+    goalDueOn: '2027-08-20',
+    occurrences: [],
+    days: [],
+    lowestKobo: 0,
+    purchaseLimitKobo: 0,
+  },
+};
+jest.mock('../lib/api', () => ({
+  getDashboardStability: jest.fn(),
+  getPlan: jest.fn(),
+  createPlanEntry: jest.fn(),
+  updatePlanEntry: jest.fn(),
+  deletePlanEntry: jest.fn(),
+}));
 
 const mockDashboard = jest.mocked(getDashboardStability);
 const stability: DashboardStabilityResponse = {
@@ -65,6 +91,7 @@ describe('dashboard screen retry busy guard', () => {
       },
     });
     jest.clearAllMocks();
+    jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
   });
 
   afterEach(async () => {

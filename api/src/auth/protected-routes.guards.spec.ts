@@ -3,6 +3,7 @@ import { AccountController } from '../account/account.controller';
 import { AlertsController } from '../alerts/alerts.controller';
 import { DashboardController } from '../dashboard/dashboard.controller';
 import { GoalsController } from '../goals/goals.controller';
+import { PlansController } from '../plans/plans.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
 import { TransactionsController } from '../transactions/transactions.controller';
 import { AuthController } from './auth.controller';
@@ -26,6 +27,7 @@ describe('protected route JwtAuthGuard wiring', () => {
     expect(guardsFor(GoalsController)).toEqual([JwtAuthGuard]);
     expect(guardsFor(TransactionsController)).toEqual([JwtAuthGuard]);
     expect(guardsFor(DashboardController)).toEqual([JwtAuthGuard]);
+    expect(guardsFor(PlansController)).toEqual([JwtAuthGuard]);
     expect(guardsFor(AccountController)).toEqual([JwtAuthGuard]);
     expect(guardsFor(AlertsController)).toEqual([JwtAuthGuard]);
     expect(guardsFor(NotificationsController)).toEqual([

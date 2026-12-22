@@ -11,12 +11,13 @@ one preference does not implicitly enable the other.
 
 ### What do the numbers mean?
 
-| On screen                     | Question it answers                                                          | Limit                                                                                                                                                              |
-| ----------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tracked balance               | How much is in the accounts I checked through today (UTC)?                   | Each account starts from the opening amount you supply. Stead does not fetch live balances.                                                                        |
-| Unassigned after goal savings | How much cash have I yet to assign to this goal?                             | Some of this cash may still be needed to reach the goal or pay bills.                                                                                              |
-| Safe To Spend                 | How much of that balance is left after reserving the full active goal now?   | The estimate excludes other unpaid bills and expected pay. It shows zero when the target exceeds the balance and reports the gap separately.                       |
-| Try a plan                    | If the dates and amounts I enter hold, which payment could fall short first? | This temporary forecast only includes the active goal and the extra costs and income you enter. It cannot anticipate missing expenses or a later payday by itself. |
+| On screen                     | Question it answers                                                            | Limit                                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tracked balance               | How much is in the accounts I checked through today (UTC)?                     | Each account starts from the opening amount you supply. Stead does not fetch live balances.                                                                       |
+| Unassigned after goal savings | How much cash have I yet to assign to this goal?                               | Some of this cash may still be needed to reach the goal or pay bills.                                                                                             |
+| Safe To Spend                 | How much of that balance is left after reserving the full active goal now?     | The estimate excludes other unpaid bills and expected pay. It shows zero when the target exceeds the balance and reports the gap separately.                      |
+| Saved plan                    | Which income, essentials, repayments and extra goals have I already committed? | Entries persist across sessions. Multiple active `Goal` records are still pending. Leave out the current active goal and anything already in the tracked balance. |
+| Try a plan                    | If the dates and amounts I enter hold, which payment could fall short first?   | The preview starts from the saved plan. Scenario edits stay local and never change the saved entries. It cannot anticipate missing expenses by itself.            |
 
 For example, the [delayed payday scenario](overview.md#a-delayed-payday)
 starts with ₦240,000 tracked and a ₦90,000 goal. **Safe To Spend shows
@@ -72,9 +73,12 @@ gap. A suggested smaller purchase must cover every listed commitment.
 When a gap appears, try removing the purchase to see whether the plan was
 already short.
 
-Preview entries stay on the device and clear on refresh. They never create
-transactions, change the score or schedule SMS alerts. A failed refresh
-hides the spending estimate and preview until a successful refresh.
+Saved plan entries stay on the server and reopen after refresh. Try-a-plan
+scenario edits stay on the device and never change the saved plan. Neither
+creates transactions, changes the score or schedules SMS alerts. Forecast
+and shortfall output pause when balances need attention; saved entries
+remain visible and editable. A failed refresh hides the spending estimate
+and preview until a successful refresh.
 
 ### What the score and alerts use
 

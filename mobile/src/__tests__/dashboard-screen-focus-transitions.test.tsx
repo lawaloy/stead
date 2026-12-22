@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react-native';
 import DashboardScreen from '../../app/(app)/dashboard';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
-import { getDashboardStability } from '../lib/api';
+import { getDashboardStability, getPlan } from '../lib/api';
 import { useAuth } from '../lib/auth-state';
 import { queryClient } from '../lib/query-client';
 
@@ -24,7 +24,33 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('../lib/auth-state', () => ({
   useAuth: jest.fn(),
 }));
-jest.mock('../lib/api', () => ({ getDashboardStability: jest.fn() }));
+const emptyPlan = {
+  currency: 'NGN',
+  updatedAt: null,
+  entries: [],
+  occurrences: [],
+  forecastPaused: false,
+  balanceIssues: [],
+  forecast: {
+    calculationVersion: 'cash-flow-preview-v1',
+    today: '2027-02-01',
+    horizonEnd: '2027-05-02',
+    openingBalanceKobo: 0,
+    remainingObligationKobo: 0,
+    goalDueOn: '2027-08-20',
+    occurrences: [],
+    days: [],
+    lowestKobo: 0,
+    purchaseLimitKobo: 0,
+  },
+};
+jest.mock('../lib/api', () => ({
+  getDashboardStability: jest.fn(),
+  getPlan: jest.fn(),
+  createPlanEntry: jest.fn(),
+  updatePlanEntry: jest.fn(),
+  deletePlanEntry: jest.fn(),
+}));
 
 const mockAuth = jest.mocked(useAuth);
 const mockDashboard = jest.mocked(getDashboardStability);
@@ -72,6 +98,7 @@ describe('stability dashboard focus transitions', () => {
     jest.clearAllMocks();
     mockAuth.mockReturnValue({ token: 'session-token' } as never);
     mockDashboard.mockResolvedValue(stability);
+    jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
   });
 
   it('paints new goal metrics after a focus refetch from a missing-goal cache', async () => {
@@ -116,6 +143,7 @@ describe('stability dashboard focus transitions', () => {
     ).toBeOnTheScreen();
 
     mockDashboard.mockResolvedValue(stability);
+    jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
     await act(async () => onFocus?.());
 
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();

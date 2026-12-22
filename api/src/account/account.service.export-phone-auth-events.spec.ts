@@ -13,6 +13,7 @@ const user = {
   consentRecords: [],
   goals: [],
   cashAccounts: [],
+  plan: null,
   transactions: [],
   alertPreference: null,
 };

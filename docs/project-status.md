@@ -12,11 +12,13 @@ explains the longer-term goal.
 
 **Ready for discovery with fictional data. The production pilot is still
 blocked.** Customers can check balances across accounts, import
-supported statements, track one active goal, preview a decision and opt
+supported statements, track one active goal, save a plan of income,
+essentials, repayments and extra goal entries, preview a decision and opt
 into goal alerts. [Spending estimates](readiness-alerts.md#dashboard-estimates)
-pause when balances need attention. The preview clears on refresh. Stead
-cannot yet maintain several commitments across sessions or send alerts
-about a projected shortfall.
+pause when balances need attention. Saved plan entries survive refresh.
+Trying another scenario leaves the saved plan unchanged. Multiple active
+`Goal` records remain pending for PR 2. Stead cannot yet match a payment
+to a planned entry or send alerts about a projected shortfall.
 
 ## Milestone Tracking
 
@@ -34,17 +36,18 @@ and more than one goal. Continue to validate the
 
 #### Product priorities in delivery order
 
-| Priority  | Customer outcome                             | Evidence needed to close the work                                                                                                                                        |
-| --------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P0 · Now  | Know what is already committed               | Reopen a saved plan containing income dates, essentials, repayments and several goals. Allocate each amount once. Goal history and alert preferences survive.            |
-| P0 · Next | Keep the forecast accurate                   | Match an actual payment to its planned entry once. Show why the first gap changed. Trying another scenario leaves the saved plan intact.                                 |
-| P1        | Recover when plans change                    | Compare a smaller purchase, delay or different savings pace. Show when cash runs out after lost income and warn when a projected gap appears or clears.                  |
-| P1        | Keep several accounts current with less work | Add verified statement layouts based on observed gaps. For any future sync, demonstrate consent, revocation, transfer matching and visible failures or stale data.       |
-| P2        | Ask questions about a plan                   | Evaluate whether an assistant can explain the inputs and calculation behind each answer. Assess account and payment services separately, with explicit customer control. |
+| Priority  | Customer outcome                             | Evidence needed to close the work                                                                                                                                                                                            |
+| --------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0 · Now  | Know what is already committed               | Saved plans persist income, essentials, repayments and extra goal entries across sessions. One active `Goal` remains; multiple active goals are PR 2. Allocate each amount once. Goal history and alert preferences survive. |
+| P0 · Next | Keep the forecast accurate                   | Match an actual payment to its planned entry once. Show why the first gap changed. Trying another scenario leaves the saved plan intact.                                                                                     |
+| P1        | Recover when plans change                    | Compare a smaller purchase, delay or different savings pace. Show when cash runs out after lost income and warn when a projected gap appears or clears.                                                                      |
+| P1        | Keep several accounts current with less work | Add verified statement layouts based on observed gaps. For any future sync, demonstrate consent, revocation, transfer matching and visible failures or stale data.                                                           |
+| P2        | Ask questions about a plan                   | Evaluate whether an assistant can explain the inputs and calculation behind each answer. Assess account and payment services separately, with explicit customer control.                                                     |
 
-The [delayed payday example](overview.md#a-delayed-payday) already has a
-[preview test](../mobile/src/__tests__/cash-flow-preview.test.ts). Replay it
-across sessions and match actual payments when saved plans are available.
+The [delayed payday example](overview.md#a-delayed-payday) is replayed
+across sessions in the
+[saved-plan test](../mobile/src/__tests__/saved-plan-session.test.tsx).
+Match actual payments to planned entries in the next milestone.
 
 ### Customer discovery
 
@@ -149,7 +152,8 @@ Read the evidence for each capability at four levels.
 | User profile and account lifecycle | Profile, append-only optional consent history, sanitized JSON export, transactional deletion recorded in an off-database deletion ledger that a restore replays, and a purge of abandoned sign-ups and unlinked auth events after `DATA_RETENTION_DAYS` implemented                                                                                        | Account/privacy screen with profile, consent, export/share, configured support, guarded permanent deletion, and cached-data fallback               | API unit and PostgreSQL e2e; generated contracts; mobile API-client and resilience screen journeys; Android/iOS simulator profile, consent, and deletion journey                                                                             | Configure and staff production support; validate native share/email behavior and configure 30-day backup expiry and durable deletion-ledger storage per [Backup and Restore](backup-restore.md) |
 | Transaction statement import       | CSV preview, text-based PDF extraction in a bounded worker pool and idempotent import. Busy workers return `503` with `Retry-After`.                                                                                                                                                                                                                       | Native/web file picker, row selection, optional goal linking, retry handling and import results                                                    | Parser, bank layout, contract, service and mobile tests, PostgreSQL ownership and deduplication e2e, Android/iOS simulator CSV and PDF journeys                                                                                              | Validate [supported layouts](transaction-file-import.md#supported-bank-layouts) on customers' devices. Direct bank connectivity remains open.                                                   |
 | Starting balance reconciliation    | Saves opening and closing balances per account. Reconciles activity, transfer pairs, duplicates and goal allocations.                                                                                                                                                                                                                                      | Check balances, assign activity, correct discrepancies and review possible duplicates.                                                             | [Arithmetic](../api/src/balances/ledger.spec.ts), [PostgreSQL and ownership](../api/test/finance.e2e-spec.ts), [mobile review and correction](../mobile/src/__tests__/balances-screen.test.tsx)                                              | Observe the [five tasks](#starting-balance-acceptance-criteria) on customer devices.                                                                                                            |
-| Multiple simultaneous goals        | One active goal per customer                                                                                                                                                                                                                                                                                                                               | Customers can preview additional dated bills temporarily                                                                                           | Unit tests and a schema invariant test enforce the current rule                                                                                                                                                                              | Persist concurrent obligations and allocate shared cash across them                                                                                                                             |
+| Saved plans                        | Persist one NGN plan per customer with recurring income, essentials, repayments and extra goal entries. Server forecast matches the mobile preview and pauses when balances need attention.                                                                                                                                                                | Reopen, add, edit and delete saved entries. Try-a-plan scenario edits stay local.                                                                  | Recurrence, forecast-parity, ownership, export/deletion unit tests; PostgreSQL plan e2e; mobile session replay of the delayed-payday example                                                                                                 | Lift `Goal_one_active_per_user_idx` in PR 2 so several goals can be active together                                                                                                             |
+| Multiple simultaneous goals        | One active goal per customer                                                                                                                                                                                                                                                                                                                               | Extra goal amounts can be saved as plan entries; the active Goal record is unchanged                                                               | Unit tests and a schema invariant test enforce the current rule                                                                                                                                                                              | Persist concurrent active Goal records in PR 2                                                                                                                                                  |
 
 ## Test Coverage Boundaries
 

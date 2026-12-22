@@ -461,6 +461,87 @@ paths:
                 $ref: '#/components/schemas/DashboardStabilityResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /plan:
+    get:
+      operationId: getPlan
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Saved plan entries, expanded occurrences, and the current forecast when balances are reconciled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /plan/entries:
+    post:
+      operationId: createPlanEntry
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlanEntryRequest'
+      responses:
+        '201':
+          description: Plan entry created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /plan/entries/{id}:
+    patch:
+      operationId: updatePlanEntry
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlanEntryRequest'
+      responses:
+        '200':
+          description: Plan entry updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deletePlanEntry
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Plan entry deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletePlanEntryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /alerts/preferences:
     get:
       operationId: getAlertPreferences
@@ -931,6 +1012,8 @@ components:
           notificationHistory,
         ]
       properties:
+        plan:
+          $ref: '#/components/schemas/ExportPlan'
         cashAccounts:
           type: array
           items:
@@ -1648,3 +1731,280 @@ components:
                 type: string
         error:
           type: string
+    PlanEntryKind:
+      type: string
+      enum: [income, essential, repayment, goal]
+    PlanCadence:
+      type: string
+      enum: [one_off, biweekly, monthly]
+    PlanEntry:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          userId,
+          kind,
+          name,
+          amountKobo,
+          startsOn,
+          dueOn,
+          cadence,
+          endsOn,
+          goalId,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/PlanEntryKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        amountKobo:
+          type: integer
+          minimum: 1
+        startsOn:
+          type: string
+          format: date
+        dueOn:
+          type: string
+          format: date
+        cadence:
+          $ref: '#/components/schemas/PlanCadence'
+        endsOn:
+          type: string
+          format: date
+          nullable: true
+        goalId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreatePlanEntryRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, name, amountKobo, dueOn, cadence]
+      properties:
+        kind:
+          $ref: '#/components/schemas/PlanEntryKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        amountKobo:
+          type: integer
+          minimum: 1
+        startsOn:
+          type: string
+          format: date
+        dueOn:
+          type: string
+          format: date
+        cadence:
+          $ref: '#/components/schemas/PlanCadence'
+        endsOn:
+          type: string
+          format: date
+          nullable: true
+        goalId:
+          type: string
+          nullable: true
+    UpdatePlanEntryRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        kind:
+          $ref: '#/components/schemas/PlanEntryKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        amountKobo:
+          type: integer
+          minimum: 1
+        startsOn:
+          type: string
+          format: date
+        dueOn:
+          type: string
+          format: date
+        cadence:
+          $ref: '#/components/schemas/PlanCadence'
+        endsOn:
+          type: string
+          format: date
+          nullable: true
+        goalId:
+          type: string
+          nullable: true
+    DeletePlanEntryResponse:
+      type: object
+      additionalProperties: false
+      required: [ok, id]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        id:
+          type: string
+    PlanOccurrence:
+      type: object
+      additionalProperties: false
+      required: [entryId, kind, name, amountKobo, date, overdue]
+      properties:
+        entryId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/PlanEntryKind'
+        name:
+          type: string
+        amountKobo:
+          type: integer
+        date:
+          type: string
+          format: date
+        overdue:
+          type: boolean
+    PlanForecastGap:
+      type: object
+      additionalProperties: false
+      required: [date, names, amountKobo]
+      properties:
+        date:
+          type: string
+          format: date
+        names:
+          type: array
+          items:
+            type: string
+        amountKobo:
+          type: integer
+    PlanForecastDay:
+      type: object
+      additionalProperties: false
+      required: [date, costsKobo, incomeKobo, commitments]
+      properties:
+        date:
+          type: string
+          format: date
+        costsKobo:
+          type: integer
+        incomeKobo:
+          type: integer
+        commitments:
+          type: array
+          items:
+            type: string
+    PlanForecast:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          calculationVersion,
+          today,
+          horizonEnd,
+          openingBalanceKobo,
+          remainingObligationKobo,
+          goalDueOn,
+          occurrences,
+          days,
+          lowestKobo,
+          purchaseLimitKobo,
+        ]
+      properties:
+        calculationVersion:
+          type: string
+        today:
+          type: string
+          format: date
+        horizonEnd:
+          type: string
+          format: date
+        openingBalanceKobo:
+          type: integer
+        remainingObligationKobo:
+          type: integer
+        goalDueOn:
+          type: string
+          format: date
+        occurrences:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanOccurrence'
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanForecastDay'
+        firstGap:
+          $ref: '#/components/schemas/PlanForecastGap'
+        lowestKobo:
+          type: integer
+        purchaseLimitKobo:
+          type: integer
+          minimum: 0
+    PlanResponse:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          currency,
+          updatedAt,
+          entries,
+          occurrences,
+          forecastPaused,
+          balanceIssues,
+          forecast,
+        ]
+      properties:
+        currency:
+          type: string
+          enum: [NGN]
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanEntry'
+        occurrences:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanOccurrence'
+        forecastPaused:
+          type: boolean
+        balanceIssues:
+          type: array
+          items:
+            type: string
+        forecast:
+          allOf:
+            - $ref: '#/components/schemas/PlanForecast'
+          nullable: true
+    ExportPlan:
+      type: object
+      additionalProperties: false
+      nullable: true
+      required: [currency, updatedAt, entries]
+      properties:
+        currency:
+          type: string
+          enum: [NGN]
+        updatedAt:
+          type: string
+          format: date-time
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanEntry'

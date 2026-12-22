@@ -9,7 +9,13 @@ import {
 } from '@testing-library/react-native';
 import DashboardScreen from '../../app/(app)/dashboard';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
-import { getDashboardStability } from '../lib/api';
+import {
+  createPlanEntry,
+  deletePlanEntry,
+  getDashboardStability,
+  getPlan,
+  updatePlanEntry,
+} from '../lib/api';
 import { queryClient } from '../lib/query-client';
 
 let onFocus: (() => void) | undefined;
@@ -29,7 +35,33 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('../lib/auth-state', () => ({
   useAuth: () => ({ token: 'session-token' }),
 }));
-jest.mock('../lib/api', () => ({ getDashboardStability: jest.fn() }));
+const emptyPlan = {
+  currency: 'NGN',
+  updatedAt: null,
+  entries: [],
+  occurrences: [],
+  forecastPaused: false,
+  balanceIssues: [],
+  forecast: {
+    calculationVersion: 'cash-flow-preview-v1',
+    today: '2027-02-01',
+    horizonEnd: '2027-05-02',
+    openingBalanceKobo: 0,
+    remainingObligationKobo: 0,
+    goalDueOn: '2027-08-20',
+    occurrences: [],
+    days: [],
+    lowestKobo: 0,
+    purchaseLimitKobo: 0,
+  },
+};
+jest.mock('../lib/api', () => ({
+  getDashboardStability: jest.fn(),
+  getPlan: jest.fn(),
+  createPlanEntry: jest.fn(),
+  updatePlanEntry: jest.fn(),
+  deletePlanEntry: jest.fn(),
+}));
 
 const mockDashboard = jest.mocked(getDashboardStability);
 const stability: DashboardStabilityResponse = {
@@ -65,12 +97,19 @@ const renderScreen = () =>
     </QueryClientProvider>,
   );
 
+const expandWhatIf = async () => {
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Try a what-if' }),
+  );
+};
+
 describe('stability dashboard screen', () => {
   beforeEach(() => {
     onFocus = undefined;
     queryClient.clear();
     jest.clearAllMocks();
     mockDashboard.mockResolvedValue(stability);
+    jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
   });
 
   it('shows loading, populated metrics, and recalculates after refresh', async () => {
@@ -102,6 +141,7 @@ describe('stability dashboard screen', () => {
     await act(async () => refresh.props.onRefresh());
     expect(await screen.findByText('25%')).toBeOnTheScreen();
     expect(screen.getByText('71')).toBeOnTheScreen();
+    expect(getPlan).toHaveBeenCalledTimes(2);
   });
 
   it('refetches stability when the screen regains focus', async () => {
@@ -131,6 +171,7 @@ describe('stability dashboard screen', () => {
 
   it('checks a purchase and other bills to the kobo without another request', async () => {
     await renderScreen();
+    await expandWhatIf();
     const price = await screen.findByLabelText('Purchase price in naira');
     const bills = screen.getByLabelText(
       'Other upcoming bills in naira, optional',
@@ -155,8 +196,9 @@ describe('stability dashboard screen', () => {
 
   it('shows the first bill at risk when income is delayed, even without a purchase', async () => {
     await renderScreen();
+    await expandWhatIf();
     await fireEvent.press(
-      await screen.findByRole('button', { name: 'Add dated bill' }),
+      await screen.findByRole('button', { name: 'Add bill' }),
     );
     expect(screen.getByRole('alert')).toHaveTextContent(/Bill 1 needs/);
     await fireEvent.changeText(
@@ -185,7 +227,7 @@ describe('stability dashboard screen', () => {
       screen.getByText(/before other bills and excludes future pay/),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(/Your records and alerts stay unchanged/),
+      screen.getByText(/without changing your saved plan/),
     ).toBeOnTheScreen();
     expect(
       screen.getByText('Tracked balance: ₦1,250,000.00'),
@@ -204,6 +246,9 @@ describe('stability dashboard screen', () => {
     expect(
       screen.getByText(/First gap .*₦20,000.00 short for Tuition/),
     ).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Adjust Tuition' }),
+    );
     await fireEvent.press(
       screen.getByRole('button', { name: 'Remove Bill 1' }),
     );
@@ -225,6 +270,7 @@ describe('stability dashboard screen', () => {
     expect(
       await screen.findByText(/₦50,000.00 more to cover/),
     ).toBeOnTheScreen();
+    await expandWhatIf();
     await fireEvent.changeText(
       screen.getByLabelText('Purchase price in naira'),
       '20,000',
@@ -237,6 +283,7 @@ describe('stability dashboard screen', () => {
 
   it('removes a previous estimate for invalid, unsafe or cleared inputs', async () => {
     await renderScreen();
+    await expandWhatIf();
     const price = await screen.findByLabelText('Purchase price in naira');
     const bills = screen.getByLabelText(
       'Other upcoming bills in naira, optional',
@@ -291,6 +338,7 @@ describe('stability dashboard screen', () => {
   it('keeps cached metrics when a focus refresh fails', async () => {
     await renderScreen();
     expect(await screen.findByText('17%')).toBeOnTheScreen();
+    await expandWhatIf();
     await fireEvent.changeText(
       screen.getByLabelText('Purchase price in naira'),
       '100',
@@ -325,6 +373,7 @@ describe('stability dashboard screen', () => {
     expect(screen.queryByText(/left above the target/)).toBeNull();
     mockDashboard.mockResolvedValueOnce(stability);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await expandWhatIf();
     expect(
       await screen.findByLabelText('Purchase price in naira'),
     ).toHaveDisplayValue('');
@@ -390,9 +439,80 @@ describe('stability dashboard screen', () => {
     ).toBeOnTheScreen();
 
     mockDashboard.mockResolvedValue(stability);
+    jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() =>
       expect(screen.getByText('Annual rent')).toBeOnTheScreen(),
+    );
+  });
+
+  it('retries a failed saved-plan read and saves plan edits through the API', async () => {
+    jest.mocked(getPlan).mockRejectedValue(new Error('Offline'));
+    await renderScreen();
+    expect(
+      await screen.findByText(
+        'Could not load your saved plan. Check your connection and retry.',
+        {},
+        { timeout: 3_000 },
+      ),
+    ).toBeOnTheScreen();
+    jest.mocked(getPlan).mockResolvedValue({
+      ...emptyPlan,
+      entries: [
+        {
+          id: 'loan',
+          userId: 'user_1',
+          kind: 'repayment',
+          name: 'Loan',
+          amountKobo: 5_000_000,
+          startsOn: '2099-01-16',
+          dueOn: '2099-01-16',
+          cadence: 'one_off',
+          endsOn: null,
+          goalId: null,
+          createdAt: '2027-02-01T12:00:00.000Z',
+          updatedAt: '2027-02-01T12:00:00.000Z',
+        },
+      ],
+    } as never);
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(/Repayment · One-off/)).toBeOnTheScreen();
+
+    jest.mocked(createPlanEntry).mockResolvedValue({} as never);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Add plan entry' }),
+    );
+    await fireEvent.changeText(screen.getByLabelText('Plan entry name'), 'Pay');
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry amount in naira'),
+      '100000',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date'),
+      '2099-01-15',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
+    await waitFor(() => expect(createPlanEntry).toHaveBeenCalled());
+
+    jest.mocked(updatePlanEntry).mockRejectedValueOnce(new Error('nope'));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Loan, -₦50,000.00' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(
+        'Could not save the plan. Check the entry and retry.',
+      ),
+    ).toBeOnTheScreen();
+
+    jest.mocked(deletePlanEntry).mockResolvedValue({ ok: true, id: 'loan' });
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Loan, -₦50,000.00' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
+    await waitFor(() =>
+      expect(deletePlanEntry).toHaveBeenCalledWith('loan', expect.anything()),
     );
   });
 });
