@@ -212,7 +212,6 @@ export default function DashboardScreen() {
 
         <View style={styles.hero}>
           <View style={styles.heroTop}>
-            <Text style={styles.kicker}>Stead</Text>
             <View style={styles.statusChip}>
               <Text style={styles.statusChipText}>{status}</Text>
             </View>
@@ -365,7 +364,7 @@ export default function DashboardScreen() {
                   Left after setting the goal aside{' '}
                   {formatKoboAsNaira(query.data.unassignedKobo)}
                 </Text>
-                <Text style={styles.detailLine}>Checked today</Text>
+                <Text style={styles.detailLine}>Balances checked today</Text>
               </>
             ) : null}
             <Text style={styles.detailLabel}>
@@ -401,14 +400,8 @@ const styles = StyleSheet.create({
   },
   heroTop: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
-  },
-  kicker: {
-    color: steadTheme.heroMuted,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-    fontSize: 12,
   },
   statusChip: {
     backgroundColor: '#1d3b63',

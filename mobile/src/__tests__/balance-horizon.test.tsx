@@ -43,6 +43,11 @@ describe('balance horizon', () => {
     await render(<BalanceHorizon forecast={forecast} />);
     expect(screen.getByText('Through the next payday')).toBeOnTheScreen();
     expect(
+      screen.getByText(
+        'Each bar is the balance that day. Pay raises it, bills lower it.',
+      ),
+    ).toBeOnTheScreen();
+    expect(
       screen.getByText(/Lowest balance before payday ₦170,000.00/),
     ).toBeOnTheScreen();
   });

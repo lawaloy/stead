@@ -70,6 +70,9 @@ export function BalanceHorizon({ forecast }: { forecast: PlanForecast }) {
           );
         })}
       </View>
+      <Text style={styles.legend}>
+        Each bar is the balance that day. Pay raises it, bills lower it.
+      </Text>
       <Text style={styles.caption}>
         Lowest balance before payday {formatKoboAsNaira(forecast.lowestKobo)}
         {payday ? ` · payday ${formatTransactionDate(payday)}` : ''}
@@ -98,5 +101,6 @@ const styles = StyleSheet.create({
   barShort: { backgroundColor: '#e2b4a4' },
   tick: { color: steadTheme.heroMuted, fontSize: 10 },
   mark: { color: '#f0d2a2', fontSize: 10, fontWeight: '700', minHeight: 12 },
+  legend: { color: steadTheme.heroMuted, fontSize: 12, lineHeight: 16 },
   caption: { color: steadTheme.heroMuted, lineHeight: 18 },
 });
