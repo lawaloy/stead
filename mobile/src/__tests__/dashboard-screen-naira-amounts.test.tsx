@@ -1,6 +1,6 @@
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import DashboardScreen from '../../app/(app)/dashboard';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
 import { getDashboardStability, getPlan } from '../lib/api';
@@ -8,6 +8,7 @@ import { queryClient } from '../lib/query-client';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
+  useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('react-native-safe-area-context', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -90,11 +91,14 @@ describe('stability dashboard naira amounts', () => {
     );
 
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText('Target: ₦1,200,000.00')).toBeOnTheScreen();
-    expect(
-      screen.getByText('Tracked balance: ₦1,250,000.00'),
-    ).toBeOnTheScreen();
     expect(screen.getByText('₦50,000.00')).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'See the numbers' }),
+    );
+    expect(screen.getByText('Goal amount ₦1,200,000.00')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Money in your accounts ₦1,250,000.00'),
+    ).toBeOnTheScreen();
     expect(screen.getByText('₦90,000.00')).toBeOnTheScreen();
     expect(screen.queryByText('120000000')).toBeNull();
     expect(screen.queryByText('5000000')).toBeNull();

@@ -13,6 +13,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => {
     onFocus = effect;
   },
+  useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('react-native-safe-area-context', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -105,27 +106,27 @@ describe('stability dashboard focus transitions', () => {
     mockDashboard.mockResolvedValueOnce(missingGoal);
     await renderScreen();
     expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
-    expect(screen.queryByText('Readiness')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/set aside/)).not.toBeOnTheScreen();
 
     mockDashboard.mockResolvedValueOnce(stability);
     await act(async () => onFocus?.());
 
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText('17%')).toBeOnTheScreen();
+    expect(screen.getByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
     expect(screen.queryByText('No active goal found')).not.toBeOnTheScreen();
   });
 
   it('replaces cached metrics with the missing-goal state after a successful focus refetch', async () => {
     await renderScreen();
-    expect(await screen.findByText('17%')).toBeOnTheScreen();
+    expect(await screen.findByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
     expect(screen.getByText('Annual rent')).toBeOnTheScreen();
 
     mockDashboard.mockResolvedValueOnce(missingGoal);
     await act(async () => onFocus?.());
 
     expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
-    expect(screen.queryByText('Readiness')).not.toBeOnTheScreen();
-    expect(screen.queryByText('17%')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/set aside/)).not.toBeOnTheScreen();
+    expect(screen.queryByText(/17%/)).not.toBeOnTheScreen();
     expect(screen.queryByText('Annual rent')).not.toBeOnTheScreen();
   });
 
@@ -147,7 +148,7 @@ describe('stability dashboard focus transitions', () => {
     await act(async () => onFocus?.());
 
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText('17%')).toBeOnTheScreen();
+    expect(screen.getByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
     expect(
       screen.queryByText(
         'Could not load dashboard. Check your connection and retry.',

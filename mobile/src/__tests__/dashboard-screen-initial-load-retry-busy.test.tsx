@@ -6,6 +6,7 @@ import { getDashboardStability, getPlan } from '../lib/api';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
+  useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('react-native-safe-area-context', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');

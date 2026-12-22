@@ -20,6 +20,26 @@ const entry: PlanEntry = {
 };
 
 describe('saved plan editor', () => {
+  it('groups entries that share a date', async () => {
+    await render(
+      <SavedPlan
+        entries={[
+          entry,
+          { ...entry, id: 'phone', name: 'Phone', amountKobo: 500_000 },
+        ]}
+        paused={false}
+        forecast={null}
+        saving={false}
+        onCreate={jest.fn()}
+        onUpdate={jest.fn()}
+        onDelete={jest.fn()}
+      />,
+    );
+    expect(screen.getAllByText('16').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Feb').length).toBeGreaterThan(0);
+    expect(screen.getByText('Phone')).toBeOnTheScreen();
+  });
+
   it('creates, edits and deletes entries and reports validation errors', async () => {
     const onCreate = jest.fn();
     const onUpdate = jest.fn();
@@ -77,14 +97,38 @@ describe('saved plan editor', () => {
     expect(
       screen.getByText('Enter a valid date using YYYY-MM-DD.'),
     ).toBeOnTheScreen();
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date day'),
+      '1',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date day'),
+      '',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date month'),
+      '',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date year'),
+      '',
+    );
 
     await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
     await fireEvent.press(
       screen.getByRole('button', { name: 'Cadence Monthly' }),
     );
     await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date'),
-      '2027-02-15',
+      screen.getByLabelText('Plan entry date day'),
+      '15',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date month'),
+      '02',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date year'),
+      '2027',
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     expect(onCreate).toHaveBeenCalledWith({
@@ -114,6 +158,11 @@ describe('saved plan editor', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
     expect(onDelete).toHaveBeenCalledWith('loan');
+    expect(screen.queryByLabelText('Plan entry name')).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'How this works' }),
+    );
+    expect(screen.getByText('Count each cost once.')).toBeOnTheScreen();
   });
 
   it('maps saved occurrences into preview bills and income, including kobo fractions', () => {

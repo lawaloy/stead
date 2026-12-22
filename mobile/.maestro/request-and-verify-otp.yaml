@@ -42,6 +42,8 @@ env:
 - assertVisible: 'Dev OTP:.*'
 - tapOn:
     id: auth-verify-otp
+# Fresh accounts land on the dashboard before a goal exists, so "You can spend"
+# is not on screen yet. Logout is the signed-in shell control on every app route.
 - extendedWaitUntil:
-    visible: Stability Dashboard
+    visible: Logout
     timeout: 90000

@@ -9,19 +9,32 @@ const logout = jest.fn();
 jest.mock('expo-router', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
   return {
-    Stack: ({
-      screenOptions,
-    }: {
-      screenOptions?: { headerRight?: () => React.ReactNode };
-    }) =>
-      ReactModule.createElement(
-        ReactModule.Fragment,
-        null,
-        screenOptions?.headerRight?.(),
-      ),
+    Stack: Object.assign(
+      ({
+        children,
+        screenOptions,
+      }: {
+        children?: React.ReactNode;
+        screenOptions?: { headerRight?: () => React.ReactNode };
+      }) =>
+        ReactModule.createElement(
+          ReactModule.Fragment,
+          null,
+          screenOptions?.headerRight?.(),
+          children,
+        ),
+      {
+        Screen: ({
+          options,
+        }: {
+          options?: { headerLeft?: () => React.ReactNode };
+        }) => options?.headerLeft?.() ?? null,
+      },
+    ),
     Link: ({ children }: { children: React.ReactNode }) =>
-      ReactModule.createElement('Text', null, children),
-    useRouter: () => ({ replace }),
+      ReactModule.createElement('View', null, children),
+    useRouter: () => ({ replace, back: jest.fn(), push: jest.fn() }),
+    usePathname: () => '/dashboard',
   };
 });
 jest.mock('../lib/auth-state', () => ({

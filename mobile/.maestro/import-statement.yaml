@@ -4,6 +4,8 @@ appId: com.lawaloy.stead
     file: pick-statement.yaml
     env: { FORMAT: CSV, EXT: csv }
 - assertVisible: '2 ready to import .* 0 already imported .*'
+- scrollUntilVisible:
+    element: Link imported transactions to Native journey goal
 - tapOn: Link imported transactions to Native journey goal
 - scrollUntilVisible:
     element: CSV row 3 Statement groceries
@@ -17,8 +19,10 @@ appId: com.lawaloy.stead
 - tapOn: Return to activity
 - tapOn:
     id: nav-dashboard
+- scrollUntilVisible:
+    element: '₦120,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '10%'
+    visible: '₦120,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 60000
 
 # Reopen the same statement. Only the previously deselected debit is eligible.
@@ -26,6 +30,8 @@ appId: com.lawaloy.stead
     file: pick-statement.yaml
     env: { FORMAT: CSV, EXT: csv }
 - assertVisible: '1 ready to import .* 1 already imported .*'
+- scrollUntilVisible:
+    element: Link imported transactions to Native journey goal
 - tapOn: Link imported transactions to Native journey goal
 - scrollUntilVisible:
     element: Import 1 selected
@@ -38,8 +44,10 @@ appId: com.lawaloy.stead
     id: nav-dashboard
 # (120,000 salary - 24,000 groceries) / 1,200,000 goal = 8%.
 # Counting salary twice or silently dropping the debit gives a different result.
+- scrollUntilVisible:
+    element: '₦96,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '8%'
+    visible: '₦96,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 60000
 
 # Same salary and groceries in a PDF, plus one new transport debit.
@@ -47,6 +55,8 @@ appId: com.lawaloy.stead
     file: pick-statement.yaml
     env: { FORMAT: PDF, EXT: pdf }
 - assertVisible: '1 ready to import .* 2 already imported .*'
+- scrollUntilVisible:
+    element: Link imported transactions to Native journey goal
 - tapOn: Link imported transactions to Native journey goal
 - scrollUntilVisible:
     element: Import 1 selected
@@ -57,6 +67,8 @@ appId: com.lawaloy.stead
 - tapOn: Return to activity
 - tapOn:
     id: nav-dashboard
+- scrollUntilVisible:
+    element: '₦84,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '7%'
+    visible: '₦84,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 60000

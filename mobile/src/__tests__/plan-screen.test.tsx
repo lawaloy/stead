@@ -1,0 +1,191 @@
+import React from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import PlanScreen from '../../app/(app)/plan';
+import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
+import {
+  createPlanEntry,
+  deletePlanEntry,
+  getDashboardStability,
+  getPlan,
+  updatePlanEntry,
+} from '../lib/api';
+import { queryClient } from '../lib/query-client';
+
+jest.mock('expo-router', () => ({
+  useFocusEffect: () => undefined,
+}));
+jest.mock('react-native-safe-area-context', () => {
+  const ReactModule = jest.requireActual<typeof import('react')>('react');
+  return {
+    SafeAreaView: ({ children }: { children: React.ReactNode }) =>
+      ReactModule.createElement('View', null, children),
+  };
+});
+jest.mock('../lib/auth-state', () => ({
+  useAuth: () => ({ token: 'session-token' }),
+}));
+jest.mock('../lib/api', () => ({
+  getDashboardStability: jest.fn(),
+  getPlan: jest.fn(),
+  createPlanEntry: jest.fn(),
+  updatePlanEntry: jest.fn(),
+  deletePlanEntry: jest.fn(),
+}));
+
+const today = new Date().toISOString().slice(0, 10);
+const stability: DashboardStabilityResponse = {
+  ok: true,
+  balanceIssues: [],
+  unassignedKobo: 45_000_000,
+  checkedThrough: today,
+  goal: {
+    id: 'goal_1',
+    name: 'Annual rent',
+    amountTotalKobo: 120_000_000,
+    dueDate: '2027-08-20T12:00:00.000Z',
+    monthlyIncomeKobo: null,
+  },
+  metrics: {
+    daysRemaining: 340,
+    remainingObligationKobo: 100_000_000,
+    readinessPct: 17,
+    paceRequiredMonthlyKobo: 9_000_000,
+    safeToSpendKobo: 5_000_000,
+    cashShortfallKobo: 0,
+    stabilityScore: 65,
+    status: 'warning',
+    goalSavedKobo: 20_000_000,
+    estimatedBalanceKobo: 125_000_000,
+  },
+};
+
+const loanPlan = {
+  currency: 'NGN',
+  updatedAt: '2027-02-01T12:00:00.000Z',
+  entries: [
+    {
+      id: 'loan',
+      userId: 'user_1',
+      kind: 'repayment',
+      name: 'Loan',
+      amountKobo: 5_000_000,
+      startsOn: '2099-01-16',
+      dueOn: '2099-01-16',
+      cadence: 'one_off',
+      endsOn: null,
+      goalId: null,
+      createdAt: '2027-02-01T12:00:00.000Z',
+      updatedAt: '2027-02-01T12:00:00.000Z',
+    },
+  ],
+  occurrences: [
+    {
+      entryId: 'loan',
+      kind: 'repayment',
+      name: 'Loan',
+      amountKobo: 5_000_000,
+      date: '2099-01-16',
+      overdue: false,
+    },
+  ],
+  forecastPaused: false,
+  balanceIssues: [],
+  forecast: {
+    calculationVersion: 'cash-flow-preview-v1',
+    today: '2027-02-01',
+    horizonEnd: '2027-05-02',
+    openingBalanceKobo: 125_000_000,
+    remainingObligationKobo: 100_000_000,
+    goalDueOn: '2027-08-20',
+    occurrences: [],
+    days: [],
+    lowestKobo: 3_000_000,
+    purchaseLimitKobo: 3_000_000,
+  },
+};
+
+describe('plan screen', () => {
+  beforeEach(() => {
+    queryClient.clear();
+    jest.clearAllMocks();
+    jest.mocked(getDashboardStability).mockResolvedValue(stability);
+    jest.mocked(getPlan).mockResolvedValue(loanPlan as never);
+  });
+
+  it('keeps the add form closed until asked, then saves plan edits', async () => {
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <PlanScreen />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Loan')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Plan entry name')).toBeNull();
+
+    jest.mocked(createPlanEntry).mockResolvedValue({} as never);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Add plan entry' }),
+    );
+    await fireEvent.changeText(screen.getByLabelText('Plan entry name'), 'Pay');
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry amount in naira'),
+      '100000',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date day'),
+      '15',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date month'),
+      '01',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date year'),
+      '2099',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
+    await waitFor(() => expect(createPlanEntry).toHaveBeenCalled());
+
+    jest.mocked(updatePlanEntry).mockRejectedValueOnce(new Error('nope'));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Loan, -₦50,000.00' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(
+        'Could not save the plan. Check the entry and retry.',
+      ),
+    ).toBeOnTheScreen();
+
+    jest.mocked(deletePlanEntry).mockResolvedValue({ ok: true, id: 'loan' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
+    await waitFor(() =>
+      expect(deletePlanEntry).toHaveBeenCalledWith('loan', expect.anything()),
+    );
+  });
+
+  it('retries a failed plan read', async () => {
+    jest.mocked(getPlan).mockRejectedValue(new Error('Offline'));
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <PlanScreen />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText(
+        'Could not load your saved plan. Check your connection and retry.',
+        {},
+        { timeout: 3_000 },
+      ),
+    ).toBeOnTheScreen();
+    jest.mocked(getPlan).mockResolvedValue(loanPlan as never);
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(/Repayment · One-off/)).toBeOnTheScreen();
+  });
+});

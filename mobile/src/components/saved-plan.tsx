@@ -15,6 +15,9 @@ import {
   nairaInputToKobo,
 } from '../lib/transactions';
 import { HowThisWorks } from './how-this-works';
+import { DateEntry } from './date-entry';
+import { LineIcon, cadenceIcon, kindIcon } from './line-icon';
+import { steadTheme } from '../theme';
 
 const KINDS: PlanEntryKind[] = ['income', 'essential', 'repayment', 'goal'];
 const CADENCES: PlanCadence[] = ['one_off', 'biweekly', 'monthly'];
@@ -176,20 +179,20 @@ export function SavedPlan({
   const summary = paused
     ? {
         tone: 'paused' as const,
-        title: 'Forecast paused',
-        detail: 'Check balances to see if this plan holds.',
+        title: 'Plan check paused',
+        detail: 'Confirm balances to see if this plan holds.',
       }
     : forecast?.firstGap
       ? {
           tone: 'short' as const,
           title: `${formatKoboAsNaira(forecast.firstGap.amountKobo)} short`,
-          detail: `First gap on ${formatTransactionDate(forecast.firstGap.date)}.`,
+          detail: `Short on ${formatTransactionDate(forecast.firstGap.date)}.`,
         }
       : forecast
         ? {
             tone: 'ok' as const,
             title: 'This plan holds',
-            detail: `Smallest buffer: ${formatKoboAsNaira(forecast.lowestKobo)}.`,
+            detail: `Lowest balance before payday: ${formatKoboAsNaira(forecast.lowestKobo)}.`,
           }
         : null;
 
@@ -197,7 +200,7 @@ export function SavedPlan({
     <View style={styles.card}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.heading}>
-          Saved plan
+          Coming up
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -205,7 +208,13 @@ export function SavedPlan({
           style={styles.addPill}
           onPress={openCreate}
         >
-          <Text style={styles.addPillText}>+ Add</Text>
+          <LineIcon
+            name="plus"
+            size={18}
+            color={steadTheme.white}
+            strokeWidth={2.4}
+          />
+          <Text style={styles.addPillText}>Add</Text>
         </Pressable>
       </View>
       {summary ? (
@@ -222,38 +231,6 @@ export function SavedPlan({
           <Text style={styles.summaryDetail}>{summary.detail}</Text>
         </View>
       ) : null}
-      {entries.length === 0 ? (
-        <Text style={styles.empty}>No saved income or bills yet.</Text>
-      ) : (
-        entries.map((entry) => {
-          const next = nextDateFor.get(entry.id) ?? entry.dueOn;
-          return (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${entry.name}, ${signedAmount(entry)}`}
-              style={styles.row}
-              onPress={() => openEdit(entry)}
-            >
-              <View style={styles.rowMain}>
-                <Text style={styles.rowName}>{entry.name}</Text>
-                <Text style={styles.rowMeta}>
-                  {kindLabel(entry.kind)} · {cadenceLabel(entry.cadence)} · Next{' '}
-                  {formatTransactionDate(next)}
-                </Text>
-              </View>
-              <Text
-                style={[
-                  styles.rowAmount,
-                  entry.kind === 'income' ? styles.income : styles.cost,
-                ]}
-              >
-                {signedAmount(entry)}
-              </Text>
-            </Pressable>
-          );
-        })
-      )}
       {formOpen ? (
         <View style={styles.form}>
           <Text style={styles.formTitle}>
@@ -271,6 +248,12 @@ export function SavedPlan({
                   style={[styles.pill, selected && styles.pillActive]}
                   onPress={() => setDraft((current) => ({ ...current, kind }))}
                 >
+                  <LineIcon
+                    name={kindIcon(kind)}
+                    size={17}
+                    color={selected ? steadTheme.white : steadTheme.navy}
+                    strokeWidth={2}
+                  />
                   <Text
                     style={[styles.pillText, selected && styles.pillTextActive]}
                   >
@@ -280,35 +263,44 @@ export function SavedPlan({
               );
             })}
           </View>
-          <TextInput
-            accessibilityLabel="Plan entry name"
-            placeholder="Name"
-            value={draft.name}
-            style={styles.input}
-            onChangeText={(name) =>
-              setDraft((current) => ({ ...current, name }))
-            }
-          />
-          <TextInput
-            accessibilityLabel="Plan entry amount in naira"
-            keyboardType="decimal-pad"
-            placeholder="Amount (₦)"
-            value={draft.naira}
-            style={styles.input}
-            onChangeText={(naira) =>
-              setDraft((current) => ({ ...current, naira }))
-            }
-          />
-          <TextInput
-            accessibilityLabel="Plan entry date"
-            placeholder="YYYY-MM-DD"
+          <View style={styles.field}>
+            <LineIcon
+              name={kindIcon(draft.kind)}
+              size={19}
+              color={steadTheme.blue}
+              strokeWidth={1.8}
+            />
+            <TextInput
+              accessibilityLabel="Plan entry name"
+              placeholder="Name"
+              placeholderTextColor={steadTheme.note}
+              value={draft.name}
+              style={styles.input}
+              onChangeText={(name) =>
+                setDraft((current) => ({ ...current, name }))
+              }
+            />
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.nairaMark}>₦</Text>
+            <TextInput
+              accessibilityLabel="Plan entry amount in naira"
+              keyboardType="decimal-pad"
+              placeholder="Amount (₦)"
+              placeholderTextColor={steadTheme.note}
+              value={draft.naira}
+              style={styles.input}
+              onChangeText={(naira) =>
+                setDraft((current) => ({ ...current, naira }))
+              }
+            />
+          </View>
+          <DateEntry
+            label="Plan entry date"
             value={draft.date}
-            style={styles.input}
-            onChangeText={(date) =>
-              setDraft((current) => ({ ...current, date }))
-            }
+            onChange={(date) => setDraft((current) => ({ ...current, date }))}
           />
-          <View style={styles.pills}>
+          <View style={styles.cadenceRow}>
             {CADENCES.map((cadence) => {
               const selected = draft.cadence === cadence;
               return (
@@ -317,11 +309,21 @@ export function SavedPlan({
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   accessibilityLabel={`Cadence ${cadenceLabel(cadence)}`}
-                  style={[styles.pill, selected && styles.pillActive]}
+                  style={[
+                    styles.pill,
+                    styles.cadencePill,
+                    selected && styles.pillActive,
+                  ]}
                   onPress={() =>
                     setDraft((current) => ({ ...current, cadence }))
                   }
                 >
+                  <LineIcon
+                    name={cadenceIcon(cadence)}
+                    size={17}
+                    color={selected ? steadTheme.white : steadTheme.navy}
+                    strokeWidth={2}
+                  />
                   <Text
                     style={[styles.pillText, selected && styles.pillTextActive]}
                   >
@@ -371,13 +373,64 @@ export function SavedPlan({
                 if (!saving) void submit();
               }}
             >
+              <LineIcon
+                name="save"
+                size={18}
+                color={steadTheme.white}
+                strokeWidth={2.4}
+              />
               <Text style={styles.primaryButtonText}>
                 {editingId ? 'Save' : 'Save entry'}
               </Text>
             </Pressable>
           </View>
         </View>
-      ) : null}
+      ) : entries.length === 0 ? (
+        <Text style={styles.empty}>No income or bills saved yet.</Text>
+      ) : (
+        [...entries]
+          .sort((left, right) => {
+            const leftDate = nextDateFor.get(left.id) ?? left.dueOn;
+            const rightDate = nextDateFor.get(right.id) ?? right.dueOn;
+            return leftDate.localeCompare(rightDate);
+          })
+          .map((entry) => {
+            const next = nextDateFor.get(entry.id) ?? entry.dueOn;
+            return (
+              <Pressable
+                key={entry.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${entry.name}, ${signedAmount(entry)}`}
+                style={styles.row}
+                onPress={() => openEdit(entry)}
+              >
+                <View style={styles.tile}>
+                  <Text style={styles.tileDay}>{next.slice(8, 10)}</Text>
+                  <Text style={styles.tileMonth}>
+                    {new Date(`${next}T00:00:00.000Z`).toLocaleDateString(
+                      'en-GB',
+                      { month: 'short', timeZone: 'UTC' },
+                    )}
+                  </Text>
+                </View>
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowName}>{entry.name}</Text>
+                  <Text style={styles.rowMeta}>
+                    {kindLabel(entry.kind)} · {cadenceLabel(entry.cadence)}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.rowAmount,
+                    entry.kind === 'income' ? styles.income : styles.cost,
+                  ]}
+                >
+                  {signedAmount(entry)}
+                </Text>
+              </Pressable>
+            );
+          })
+      )}
       {!formOpen && error ? (
         <Text
           accessibilityRole="alert"
@@ -394,10 +447,10 @@ export function SavedPlan({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: steadTheme.surface,
     borderWidth: 1,
-    borderColor: '#dbe3f2',
-    borderRadius: 16,
+    borderColor: steadTheme.line,
+    borderRadius: 22,
     padding: 16,
     gap: 12,
   },
@@ -407,72 +460,108 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  heading: { fontWeight: '800', fontSize: 18, color: '#0f1c2f' },
+  heading: { fontWeight: '800', fontSize: 18, color: steadTheme.navyDeep },
   addPill: {
-    minHeight: 36,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: '#164fa2',
-    justifyContent: 'center',
-  },
-  addPillText: { color: '#fff', fontWeight: '700' },
-  summary: {
-    backgroundColor: '#e7f6ef',
-    borderRadius: 12,
-    padding: 12,
-    gap: 2,
-  },
-  summaryShort: { backgroundColor: '#fff1db' },
-  summaryPaused: { backgroundColor: '#f4f6fa' },
-  summaryTitle: { fontWeight: '800', color: '#0f1c2f', fontSize: 16 },
-  summaryDetail: { color: '#465874', lineHeight: 20 },
-  empty: { color: '#465874' },
-  row: {
-    minHeight: 52,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderColor: '#e6edf7',
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingLeft: 14,
+    borderRadius: 22,
+    backgroundColor: steadTheme.navy,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 6,
+  },
+  addPillText: { color: steadTheme.white, fontWeight: '800' },
+  summary: {
+    backgroundColor: steadTheme.navy,
+    borderRadius: 16,
+    padding: 14,
+    gap: 4,
+  },
+  summaryShort: { backgroundColor: '#8f3b32' },
+  summaryPaused: { backgroundColor: '#5c534c' },
+  summaryTitle: { fontWeight: '800', color: steadTheme.white, fontSize: 18 },
+  summaryDetail: { color: steadTheme.heroMuted, lineHeight: 20 },
+  empty: { color: steadTheme.muted },
+  row: {
+    minHeight: 64,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderColor: steadTheme.line,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
+  tile: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: steadTheme.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileDay: { color: steadTheme.ink, fontWeight: '800', fontSize: 16 },
+  tileMonth: { color: steadTheme.muted, fontSize: 11, fontWeight: '700' },
   rowMain: { flex: 1, gap: 2 },
-  rowName: { fontWeight: '700', color: '#0f1c2f', fontSize: 16 },
-  rowMeta: { color: '#465874', lineHeight: 18 },
+  rowName: { fontWeight: '800', color: steadTheme.navyDeep, fontSize: 16 },
+  rowMeta: { color: steadTheme.muted, lineHeight: 18 },
+  rowSide: { alignItems: 'flex-end', gap: 2 },
   rowAmount: { fontWeight: '800', fontSize: 16 },
-  income: { color: '#0a7d29' },
-  cost: { color: '#0f1c2f' },
+  rowDate: { color: steadTheme.muted, fontSize: 13 },
+  income: { color: steadTheme.good },
+  cost: { color: steadTheme.navyDeep },
   form: {
     gap: 10,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderColor: '#e6edf7',
+    padding: 12,
+    borderRadius: 20,
+    backgroundColor: '#f4f1ea',
   },
-  formTitle: { fontWeight: '700', color: '#25324a' },
+  formTitle: { fontWeight: '800', color: steadTheme.navyDeep, fontSize: 16 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  cadenceRow: { flexDirection: 'row', gap: 8 },
+  cadencePill: { flex: 1, justifyContent: 'center', paddingHorizontal: 6 },
   pill: {
-    minHeight: 36,
-    paddingHorizontal: 12,
-    borderRadius: 999,
+    minHeight: 44,
+    paddingHorizontal: 11,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#c5d0e0',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
+    borderColor: '#e1ddd2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: steadTheme.surface,
   },
-  pillActive: { backgroundColor: '#164fa2', borderColor: '#164fa2' },
-  pillText: { color: '#25324a', fontWeight: '700' },
-  pillTextActive: { color: '#fff' },
-  input: {
+  pillActive: {
+    backgroundColor: steadTheme.navy,
+    borderColor: steadTheme.navy,
+  },
+  field: {
+    minHeight: 46,
     borderWidth: 1,
-    borderColor: '#8595ad',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    color: '#0f1c2f',
+    borderColor: '#d9d4c8',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    backgroundColor: steadTheme.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  nairaMark: {
+    color: steadTheme.blue,
+    fontWeight: '700',
+    width: 19,
+    textAlign: 'center',
+  },
+  pillText: { color: steadTheme.navyDeep, fontWeight: '700' },
+  pillTextActive: { color: steadTheme.white },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    paddingVertical: 8,
+    color: steadTheme.ink,
     fontSize: 16,
   },
-  error: { color: '#ad1c1c' },
+  error: { color: steadTheme.danger },
   formActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -480,19 +569,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primaryButton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: '#164fa2',
-    justifyContent: 'center',
+    minHeight: 46,
+    paddingHorizontal: 18,
+    borderRadius: 23,
+    backgroundColor: steadTheme.navy,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
-  primaryButtonText: { color: '#fff', fontWeight: '700' },
+  primaryButtonText: { color: steadTheme.white, fontWeight: '800' },
   secondaryButton: {
     minHeight: 44,
     paddingHorizontal: 12,
     justifyContent: 'center',
   },
-  secondaryButtonText: { color: '#164fa2', fontWeight: '700' },
-  deleteText: { color: '#ad1c1c', fontWeight: '700' },
+  secondaryButtonText: { color: steadTheme.blue, fontWeight: '700' },
+  deleteText: { color: steadTheme.danger, fontWeight: '700' },
   disabled: { opacity: 0.6 },
 });

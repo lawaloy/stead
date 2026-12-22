@@ -21,7 +21,9 @@ env:
 - extendedWaitUntil:
     visible: Native journey goal
     timeout: 60000
-- assertVisible: '0%'
+- scrollUntilVisible:
+    element: Nothing set aside yet · ₦1,200,000.00 goal
+- assertVisible: Nothing set aside yet · ₦1,200,000.00 goal
 
 # Create an income worth 20% of the goal, then correct its amount and note.
 - tapOn:
@@ -125,8 +127,10 @@ env:
           from:
             id: dashboard-refresh
           direction: DOWN
+- scrollUntilVisible:
+    element: '₦240,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '20%'
+    visible: '₦240,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 90000
 
 - tapOn:
@@ -134,8 +138,23 @@ env:
 - scrollUntilVisible:
     element: Edit Native journey income transaction
     timeout: 40000
-    visibilityPercentage: 50
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn: Edit Native journey income transaction
+# iOS simulator touches can be dropped the same way as Request OTP: the tap
+# completes, but onPress never runs and the editor stays closed. Tap once more
+# only while the edit button is still visible and the editor title is not.
+- runFlow:
+    label: Re-tap Edit after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Edit Native journey income transaction
+      notVisible: Edit transaction
+    commands:
+      - tapOn: Edit Native journey income transaction
+- extendedWaitUntil:
+    visible: Edit transaction
+    timeout: 20000
 - scrollUntilVisible:
     element:
       id: transaction-edit-amount
@@ -233,8 +252,10 @@ env:
 - assertNotVisible: Native journey income
 - tapOn:
     id: nav-dashboard
+- scrollUntilVisible:
+    element: '₦360,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '30%'
+    visible: '₦360,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 90000
 
 # A real process restart on both platforms must restore the saved credential
@@ -244,13 +265,15 @@ env:
     clearState: false
     clearKeychain: false
 - extendedWaitUntil:
-    visible: Stability Dashboard
+    visible: You can spend today
     timeout: 240000
 - extendedWaitUntil:
     visible: Native journey goal
     timeout: 90000
+- scrollUntilVisible:
+    element: '₦360,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '30%'
+    visible: '₦360,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 90000
 - assertNotVisible: Stead Login
 - tapOn:
@@ -279,10 +302,12 @@ env:
           from:
             id: dashboard-refresh
           direction: DOWN
+- scrollUntilVisible:
+    element: Nothing set aside yet · ₦1,200,000.00 goal
 - extendedWaitUntil:
-    visible: '0%'
+    visible: Nothing set aside yet · ₦1,200,000.00 goal
     timeout: 60000
-- assertVisible: Safe To Spend
+- assertVisible: You can spend today
 
 - runFlow: import-statement.yaml
 
@@ -299,4 +324,4 @@ env:
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000
-- assertNotVisible: Stability Dashboard
+- assertNotVisible: You can spend today

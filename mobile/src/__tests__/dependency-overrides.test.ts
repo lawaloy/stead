@@ -101,6 +101,8 @@ describe('dependency overrides', () => {
     const packageLock = readJson<PackageLock>('package-lock.json');
     const pins = {
       'decode-uri-component': '0.5.1',
+      domutils: '4.1.2',
+      plist: '5.2.2',
       'shell-quote': '1.12.0',
       'source-map-js': '1.2.2',
       uuid: '14.0.1',
