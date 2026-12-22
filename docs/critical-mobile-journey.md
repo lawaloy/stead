@@ -46,12 +46,13 @@ both supply the isolated settings and manage the API process automatically.
 `mobile/.maestro/critical-native-journey.yaml` requires the installed Android and
 iOS apps to complete OTP login, goal setup, transaction creation, amount/note
 editing, and deletion. An income initially funds 20% of the goal; editing its
-amount must update the dashboard to 30%. A signed-in process stop and launch
-preserves app state and the iOS keychain, then requires the authenticated
-dashboard, the 30% progress, and the corrected transaction to reload without
-another OTP. After deletion, progress must return to 0%. Logout is followed by
-a second process restart that must stay on the login screen. Both platforms
-execute both restart checks; iOS restoration has no skip or login fallback.
+amount must update the dashboard to 30% set aside. A signed-in process stop
+and launch preserves app state and the iOS keychain, then requires the
+authenticated dashboard, the 30% set aside progress, and the corrected
+transaction to reload without another OTP. After deletion, progress must
+return to 0% set aside. Logout is followed by a second process restart that
+must stay on the login screen. Both platforms execute both restart checks;
+iOS restoration has no skip or login fallback.
 
 Before logout, the runner supplies a synthetic debit/credit CSV in Android
 Downloads or in Files under **On My iPhone → Pilot CSV**. On iOS, separate
@@ -60,13 +61,13 @@ folders, **Pilot CSV** and **Pilot PDF**. The runner checks the published bytes
 against each fixture. Maestro waits for Files to present a
 destination and the enabled file, then checks that the picker releases the
 selection before waiting for the import preview. Selecting
-just the salary raises goal progress from 0% to 10%. Picking the same file
-again must mark the salary as already imported
-and allow only groceries. Confirming that debit brings progress to 8%.
+just the salary raises goal progress from 0% set aside to 10% set aside.
+Picking the same file again must mark the salary as already imported and
+allow only groceries. Confirming that debit brings progress to 8% set aside.
 The journey then picks a two-page PDF containing the same salary and groceries
-plus a transport debit. It must identify both duplicates and lower progress to
-7% after the transport debit is confirmed. The runner removes both synthetic
-files after each attempt.
+plus a transport debit. It must identify both duplicates and lower progress
+to 7% set aside after the transport debit is confirmed. The runner removes
+both synthetic files after each attempt.
 
 An Android process crash stops the flow as soon as its new tombstone or
 Java crash record is detected. The runner leaves the device crash buffer

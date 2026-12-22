@@ -208,6 +208,7 @@ describe('stability dashboard screen', () => {
     });
     await renderScreen();
     expect(await screen.findByText('At risk')).toBeOnTheScreen();
+    expect(screen.getByText(/0% set aside/)).toBeOnTheScreen();
     expect(screen.getByText(/₦1,205,000.00 more to cover/)).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', { name: 'See the numbers' }),
