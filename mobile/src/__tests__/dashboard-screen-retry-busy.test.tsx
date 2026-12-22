@@ -132,6 +132,6 @@ describe('dashboard screen retry busy guard', () => {
     ).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.getByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText(/17% set aside/)).toBeOnTheScreen();
+    expect(screen.getByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
   });
 });

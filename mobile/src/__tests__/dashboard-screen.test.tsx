@@ -120,19 +120,24 @@ describe('stability dashboard screen', () => {
     await act(async () => release(stability));
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
     expect(screen.getByText('Needs a closer look')).toBeOnTheScreen();
-    expect(screen.getByText(/17% set aside/)).toBeOnTheScreen();
-    expect(screen.getByText('You can spend')).toBeOnTheScreen();
+    expect(screen.getByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
+    expect(screen.getByText('You can spend today')).toBeOnTheScreen();
     expect(screen.queryByLabelText('Plan entry name')).toBeNull();
     expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
 
     mockDashboard.mockResolvedValueOnce({
       ...stability,
-      metrics: { ...stability.metrics, readinessPct: 25, stabilityScore: 71 },
+      metrics: {
+        ...stability.metrics,
+        readinessPct: 25,
+        stabilityScore: 71,
+        goalSavedKobo: 30_000_000,
+      },
     });
     const refresh = screen.getByTestId('dashboard-refresh').props
       .refreshControl as React.ReactElement<{ onRefresh: () => void }>;
     await act(async () => refresh.props.onRefresh());
-    expect(await screen.findByText(/25% set aside/)).toBeOnTheScreen();
+    expect(await screen.findByText(/₦300,000.00 set aside/)).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', { name: 'See the numbers' }),
     );
@@ -166,9 +171,11 @@ describe('stability dashboard screen', () => {
     } as never);
     await renderScreen();
     expect(
-      await screen.findByText(/Short by ₦20,000.00 on 16 Feb 2027/),
+      await screen.findByText(
+        /Helping today would leave ₦20,000.00 uncovered on 16 Feb 2027/,
+      ),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Short')).toBeOnTheScreen();
+    expect(screen.getByText("You're short")).toBeOnTheScreen();
   });
 
   it('lists dated plan items through the next payday', async () => {
@@ -217,14 +224,12 @@ describe('stability dashboard screen', () => {
       },
     } as never);
     await renderScreen();
-    expect(await screen.findByText('UNTIL PAYDAY')).toBeOnTheScreen();
+    expect(await screen.findByText('Coming up')).toBeOnTheScreen();
     expect(screen.getByText('Today')).toBeOnTheScreen();
-    expect(screen.getByText('Payday')).toBeOnTheScreen();
-    expect(screen.getByText('Repayment')).toBeOnTheScreen();
-    expect(screen.getByText('Goal')).toBeOnTheScreen();
-    expect(screen.getByText('Steady')).toBeOnTheScreen();
+    expect(screen.getByText('15 Feb · payday')).toBeOnTheScreen();
+    expect(screen.getByText('Loan')).toBeOnTheScreen();
+    expect(screen.getByText("You're steady")).toBeOnTheScreen();
     expect(screen.getByText(/Payday 15 Feb/)).toBeOnTheScreen();
-    expect(screen.getByText(/Lowest ₦30,000.00/)).toBeOnTheScreen();
   });
 
   it('refetches stability when the screen regains focus', async () => {
@@ -240,24 +245,29 @@ describe('stability dashboard screen', () => {
     expect(mockDashboard).toHaveBeenCalledTimes(1);
 
     await act(async () => release(stability));
-    expect(await screen.findByText(/17% set aside/)).toBeOnTheScreen();
+    expect(await screen.findByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
 
     mockDashboard.mockResolvedValueOnce({
       ...stability,
-      metrics: { ...stability.metrics, readinessPct: 20, stabilityScore: 16 },
+      metrics: {
+        ...stability.metrics,
+        readinessPct: 20,
+        stabilityScore: 16,
+        goalSavedKobo: 24_000_000,
+      },
     });
     await act(async () => onFocus?.());
-    expect(await screen.findByText(/20% set aside/)).toBeOnTheScreen();
+    expect(await screen.findByText(/₦240,000.00 set aside/)).toBeOnTheScreen();
     expect(mockDashboard).toHaveBeenCalledTimes(2);
   });
 
   it('opens the plan and what-if from the first screen', async () => {
     await renderScreen();
     await fireEvent.press(
-      await screen.findByRole('button', { name: 'Open your plan' }),
+      await screen.findByRole('button', {
+        name: 'See what happens if payday is late',
+      }),
     );
-    expect(mockPush).toHaveBeenCalledWith('/(app)/plan');
-    await fireEvent.press(screen.getByRole('button', { name: 'Try a change' }));
     expect(mockPush).toHaveBeenCalledWith('/(app)/what-if');
   });
 
@@ -308,7 +318,7 @@ describe('stability dashboard screen', () => {
 
   it('keeps cached metrics when a focus refresh fails', async () => {
     await renderScreen();
-    expect(await screen.findByText(/17% set aside/)).toBeOnTheScreen();
+    expect(await screen.findByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
 
     mockDashboard.mockRejectedValue(new Error('Offline'));
     await act(async () => {
@@ -324,7 +334,7 @@ describe('stability dashboard screen', () => {
     });
 
     expect(screen.getByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText(/17% set aside/)).toBeOnTheScreen();
+    expect(screen.getByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
     expect(
       await screen.findByRole(
         'alert',
@@ -335,7 +345,11 @@ describe('stability dashboard screen', () => {
       ),
     ).toBeOnTheScreen();
     expect(screen.queryByText('₦50,000.00')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Try a change' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: 'See what happens if payday is late',
+      }),
+    ).toBeNull();
     mockDashboard.mockResolvedValueOnce(stability);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('₦50,000.00')).toBeOnTheScreen();
@@ -416,7 +430,7 @@ describe('stability dashboard screen', () => {
     });
     await renderScreen();
     expect(await screen.findByText('Missing transfer')).toBeOnTheScreen();
-    expect(screen.getByText('You can spend')).toBeOnTheScreen();
+    expect(screen.getByText('You can spend today')).toBeOnTheScreen();
     expect(screen.getByText('Spending estimate paused')).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', { name: 'Check balances' }),

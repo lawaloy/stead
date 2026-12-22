@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   },
   addPillText: { color: steadTheme.white, fontWeight: '800' },
   summary: {
-    backgroundColor: steadTheme.clay,
+    backgroundColor: steadTheme.navy,
     borderRadius: 16,
     padding: 14,
     gap: 4,

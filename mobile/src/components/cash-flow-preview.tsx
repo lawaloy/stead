@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
   },
   secondaryText: { color: steadTheme.navyDeep, fontWeight: '800' },
   result: {
-    backgroundColor: steadTheme.clay,
+    backgroundColor: steadTheme.navy,
     padding: 16,
     borderRadius: 20,
     gap: 4,

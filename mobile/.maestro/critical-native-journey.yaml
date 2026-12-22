@@ -21,7 +21,9 @@ env:
 - extendedWaitUntil:
     visible: Native journey goal
     timeout: 60000
-- assertVisible: '0%'
+- scrollUntilVisible:
+    element: Nothing set aside yet
+- assertVisible: Nothing set aside yet
 
 # Create an income worth 20% of the goal, then correct its amount and note.
 - tapOn:
@@ -126,7 +128,7 @@ env:
             id: dashboard-refresh
           direction: DOWN
 - extendedWaitUntil:
-    visible: '20%'
+    visible: '₦240,000.00 set aside'
     timeout: 90000
 
 - tapOn:
@@ -234,7 +236,7 @@ env:
 - tapOn:
     id: nav-dashboard
 - extendedWaitUntil:
-    visible: '30%'
+    visible: '₦360,000.00 set aside'
     timeout: 90000
 
 # A real process restart on both platforms must restore the saved credential
@@ -244,13 +246,13 @@ env:
     clearState: false
     clearKeychain: false
 - extendedWaitUntil:
-    visible: You can spend
+    visible: You can spend today
     timeout: 240000
 - extendedWaitUntil:
     visible: Native journey goal
     timeout: 90000
 - extendedWaitUntil:
-    visible: '30%'
+    visible: '₦360,000.00 set aside'
     timeout: 90000
 - assertNotVisible: Stead Login
 - tapOn:
@@ -280,9 +282,9 @@ env:
             id: dashboard-refresh
           direction: DOWN
 - extendedWaitUntil:
-    visible: '0%'
+    visible: Nothing set aside yet
     timeout: 60000
-- assertVisible: You can spend
+- assertVisible: You can spend today
 
 - runFlow: import-statement.yaml
 
@@ -299,4 +301,4 @@ env:
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000
-- assertNotVisible: You can spend
+- assertNotVisible: You can spend today

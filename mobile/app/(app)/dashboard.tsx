@@ -25,12 +25,6 @@ import {
   RetryFeedback,
 } from '../../src/components/async-feedback';
 
-const shortMonth = (value: string) =>
-  new Date(`${value.slice(0, 10)}T00:00:00.000Z`).toLocaleDateString('en-GB', {
-    month: 'short',
-    timeZone: 'UTC',
-  });
-
 const shortDayMonth = (value: string) =>
   new Date(`${value.slice(0, 10)}T00:00:00.000Z`).toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -38,17 +32,18 @@ const shortDayMonth = (value: string) =>
     timeZone: 'UTC',
   });
 
-const occurrenceKind = (
-  kind: string,
-  date: string,
-  today: string | undefined,
-) => {
-  if (today && date === today) return 'Today';
-  if (kind === 'income') return 'Payday';
-  if (kind === 'repayment') return 'Repayment';
-  if (kind === 'essential') return 'Essential';
-  if (kind === 'goal') return 'Goal';
-  return 'Bill';
+const greetingForHour = (hour: number) => {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+};
+
+const whenLabel = (kind: string, date: string, today: string | undefined) => {
+  const day = shortDayMonth(date);
+  if (today && date === today)
+    return kind === 'income' ? 'Today · payday' : 'Today';
+  if (kind === 'income') return `${day} · payday`;
+  return day;
 };
 
 export default function DashboardScreen() {
@@ -142,10 +137,20 @@ export default function DashboardScreen() {
   const stateLine = planPaused
     ? 'Check balances to see what you can do today.'
     : forecast?.firstGap
-      ? `Short by ${formatKoboAsNaira(forecast.firstGap.amountKobo)} on ${formatTransactionDate(forecast.firstGap.date)}.`
+      ? `Helping today would leave ${formatKoboAsNaira(forecast.firstGap.amountKobo)} uncovered on ${formatTransactionDate(forecast.firstGap.date)}.`
       : payday
-        ? "Enough to help today and still cover what's due before payday."
+        ? "You can help today and still cover what's coming before payday."
         : 'Add income to see the next payday.';
+  const statusChip =
+    forecastState === 'short'
+      ? "You're short"
+      : forecastState === 'tight'
+        ? "You're tight"
+        : forecastState === 'steady'
+          ? "You're steady"
+          : metrics.goalSavedKobo > 0
+            ? statusCopy(metrics.status)
+            : 'Getting started';
   const upcoming = [...(planQuery.data?.occurrences ?? [])].sort(
     (left, right) => left.date.localeCompare(right.date),
   );
@@ -158,17 +163,6 @@ export default function DashboardScreen() {
   const untilPayday = nextAfterPayday
     ? [...throughPayday, nextAfterPayday]
     : throughPayday;
-  const status =
-    forecastState === 'short'
-      ? 'Short'
-      : forecastState === 'tight'
-        ? 'Tight'
-        : forecastState === 'steady'
-          ? 'Steady'
-          : metrics.goalSavedKobo > 0
-            ? statusCopy(metrics.status)
-            : 'Getting started';
-
   return (
     <ScreenShell title="Your money" hideTitle scroll={false} canvas="paper">
       <ScrollView
@@ -198,10 +192,13 @@ export default function DashboardScreen() {
           />
         ) : null}
 
-        <View style={styles.statusRow}>
-          <View style={styles.statusChip}>
-            <Text style={styles.statusChipText}>{status}</Text>
-          </View>
+        <View style={styles.hello}>
+          <Text accessibilityRole="header" style={styles.hi}>
+            {greetingForHour(new Date().getHours())}
+          </Text>
+          <Text style={styles.note}>
+            {"Here's where you stand before payday."}
+          </Text>
         </View>
 
         <View
@@ -213,9 +210,7 @@ export default function DashboardScreen() {
         >
           {fresh && issues.length ? (
             <View style={styles.heroBody}>
-              <Text accessibilityRole="header" style={styles.heroLabel}>
-                You can spend
-              </Text>
+              <Text style={styles.heroLabel}>You can spend today</Text>
               <Text style={styles.pausedTitle}>Spending estimate paused</Text>
               {issues.map((issue) => (
                 <Text key={issue} style={styles.heroIssue}>
@@ -233,9 +228,7 @@ export default function DashboardScreen() {
             </View>
           ) : canPreview ? (
             <View style={styles.heroBody}>
-              <Text accessibilityRole="header" style={styles.heroLabel}>
-                You can spend
-              </Text>
+              <Text style={styles.heroLabel}>You can spend today</Text>
               <Text style={styles.heroAmount}>
                 {formatKoboAsNaira(metrics.safeToSpendKobo)}
               </Text>
@@ -254,13 +247,9 @@ export default function DashboardScreen() {
                     </Text>
                   </View>
                 ) : null}
-                {!planPaused && forecast && planQuery.data?.entries.length ? (
-                  <View style={styles.chip}>
-                    <Text style={styles.chipText}>
-                      Lowest {formatKoboAsNaira(forecast.lowestKobo)}
-                    </Text>
-                  </View>
-                ) : null}
+                <View style={styles.chip}>
+                  <Text style={styles.chipText}>{statusChip}</Text>
+                </View>
               </View>
             </View>
           ) : (
@@ -274,22 +263,16 @@ export default function DashboardScreen() {
 
         {untilPayday.length ? (
           <View style={styles.upcoming}>
-            <Text style={styles.upcomingTitle}>
-              {payday ? 'UNTIL PAYDAY' : 'COMING UP'}
-            </Text>
+            <Text style={styles.upcomingTitle}>Coming up</Text>
             {untilPayday.map((item) => (
               <View
                 key={`${item.entryId}-${item.date}`}
                 style={styles.upcomingRow}
               >
-                <View style={styles.tile}>
-                  <Text style={styles.tileDay}>{item.date.slice(8)}</Text>
-                  <Text style={styles.tileMonth}>{shortMonth(item.date)}</Text>
-                </View>
                 <View style={styles.upcomingCopy}>
                   <Text style={styles.upcomingName}>{item.name}</Text>
                   <Text style={styles.upcomingMeta}>
-                    {occurrenceKind(item.kind, item.date, today)}
+                    {whenLabel(item.kind, item.date, today)}
                   </Text>
                 </View>
                 <Text
@@ -308,37 +291,49 @@ export default function DashboardScreen() {
 
         <View style={styles.goalOnce}>
           <View style={styles.goalHead}>
-            <Text accessibilityRole="header" style={styles.goalName}>
-              {goal.name}
+            <Text style={styles.goalName}>{goal.name}</Text>
+            <Text style={styles.goalDue}>
+              Due {shortDayMonth(goal.dueDate)}
             </Text>
-            <Text style={styles.readinessPct}>{metrics.readinessPct}%</Text>
+          </View>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel={`${goal.name} progress`}
+            accessibilityValue={{
+              min: 0,
+              max: 100,
+              now: metrics.readinessPct,
+            }}
+            style={styles.track}
+          >
+            <View
+              style={[
+                styles.fill,
+                {
+                  width: `${Math.max(0, Math.min(100, metrics.readinessPct))}%`,
+                },
+              ]}
+            />
           </View>
           <Text style={styles.goalMeta}>
-            {metrics.readinessPct}% set aside · due{' '}
-            {formatTransactionDate(goal.dueDate)}
+            {metrics.goalSavedKobo > 0
+              ? `${formatKoboAsNaira(metrics.goalSavedKobo)} set aside · ${formatKoboAsNaira(goal.amountTotalKobo)} goal`
+              : `Nothing set aside yet · ${formatKoboAsNaira(goal.amountTotalKobo)} goal`}
           </Text>
         </View>
 
-        <View style={styles.actions}>
+        {canPreview ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Open your plan"
+            accessibilityLabel="See what happens if payday is late"
             style={styles.primaryAction}
-            onPress={() => router.push('/(app)/plan')}
+            onPress={() => router.push('/(app)/what-if')}
           >
-            <Text style={styles.primaryActionText}>See your plan</Text>
+            <Text style={styles.primaryActionText}>
+              See what happens if payday is late
+            </Text>
           </Pressable>
-          {canPreview ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Try a change"
-              style={styles.secondaryAction}
-              onPress={() => router.push('/(app)/what-if')}
-            >
-              <Text style={styles.secondaryActionText}>Try a change</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        ) : null}
 
         {planQuery.isError ? (
           <RetryFeedback
@@ -399,34 +394,35 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 18, paddingBottom: 96 },
+  content: { gap: 0, paddingBottom: 96 },
   missing: { color: steadTheme.ink, fontSize: 16 },
-  statusRow: { alignItems: 'flex-end' },
-  statusChip: {
-    backgroundColor: steadTheme.ink,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  hello: { paddingTop: 8, paddingBottom: 18, gap: 6 },
+  hi: {
+    color: steadTheme.ink,
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.9,
   },
-  statusChipText: { color: steadTheme.white, fontWeight: '700', fontSize: 13 },
+  note: { color: steadTheme.muted, fontSize: 16 },
   hero: {
-    backgroundColor: steadTheme.clay,
+    backgroundColor: steadTheme.navy,
     borderRadius: 28,
     padding: 22,
-    gap: 12,
   },
-  heroShort: { backgroundColor: '#8f3b32' },
-  heroTight: { backgroundColor: '#b8613a' },
-  heroBody: { gap: 10 },
-  heroLabel: { color: steadTheme.heroMuted, fontWeight: '700', fontSize: 16 },
+  heroShort: { backgroundColor: '#163f3b' },
+  heroTight: { backgroundColor: '#245e58' },
+  heroBody: { gap: 0 },
+  heroLabel: { color: steadTheme.heroMuted, fontSize: 15 },
   heroAmount: {
     color: steadTheme.white,
-    fontSize: 48,
+    fontSize: 50,
     fontWeight: '800',
-    letterSpacing: -1.4,
+    letterSpacing: -2,
+    marginTop: 6,
+    marginBottom: 8,
     fontVariant: ['tabular-nums'],
   },
-  heroHint: { color: steadTheme.white, lineHeight: 22, fontSize: 16 },
+  heroHint: { color: '#e7f4f1', lineHeight: 24, fontSize: 17 },
   pausedTitle: { color: steadTheme.white, fontSize: 24, fontWeight: '800' },
   heroIssue: { color: '#ffe8c8', fontWeight: '700', lineHeight: 20 },
   heroButton: {
@@ -438,30 +434,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroButtonText: { color: steadTheme.ink, fontWeight: '800' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   chip: {
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: 999,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 7,
   },
   chipText: { color: steadTheme.white, fontWeight: '700', fontSize: 13 },
-  upcoming: { gap: 4 },
+  upcoming: { paddingTop: 18 },
   upcomingTitle: {
-    color: steadTheme.muted,
+    color: steadTheme.ink,
     fontWeight: '800',
-    fontSize: 12,
-    letterSpacing: 1.2,
-    marginBottom: 6,
+    fontSize: 18,
+    marginBottom: 4,
   },
   upcomingRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 12,
-    minHeight: 64,
     borderBottomWidth: 1,
     borderBottomColor: steadTheme.line,
-    paddingVertical: 8,
+    paddingVertical: 11,
   },
   tile: {
     width: 48,
@@ -475,27 +470,41 @@ const styles = StyleSheet.create({
   tileMonth: { color: steadTheme.muted, fontSize: 11, fontWeight: '700' },
   upcomingCopy: { flex: 1, gap: 2 },
   upcomingName: { color: steadTheme.ink, fontWeight: '800', fontSize: 16 },
-  upcomingMeta: { color: steadTheme.muted },
+  upcomingMeta: { color: steadTheme.note, fontSize: 13, marginTop: 2 },
   upcomingAmount: { fontWeight: '800', fontVariant: ['tabular-nums'] },
   income: { color: steadTheme.good },
   cost: { color: steadTheme.ink },
-  goalOnce: { gap: 4 },
+  goalOnce: {
+    marginTop: 14,
+    backgroundColor: steadTheme.surface,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
   goalHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   goalName: { color: steadTheme.ink, fontWeight: '800', fontSize: 16, flex: 1 },
-  readinessPct: { color: steadTheme.ink, fontWeight: '800', fontSize: 16 },
-  goalMeta: { color: steadTheme.muted },
-  actions: { flexDirection: 'row', gap: 10 },
+  goalDue: { color: steadTheme.ink, fontWeight: '800', fontSize: 16 },
+  track: {
+    height: 8,
+    borderRadius: 99,
+    backgroundColor: steadTheme.mist,
+    marginTop: 10,
+    overflow: 'hidden',
+  },
+  fill: { height: 8, backgroundColor: steadTheme.blue, borderRadius: 99 },
+  goalMeta: { color: steadTheme.muted, fontSize: 14, marginTop: 8 },
   primaryAction: {
-    flex: 1,
+    marginTop: 14,
     minHeight: 52,
-    borderRadius: 16,
-    backgroundColor: steadTheme.ink,
+    borderRadius: 18,
+    backgroundColor: steadTheme.blue,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 15,
   },
   primaryActionText: {
     color: steadTheme.white,

@@ -112,13 +112,13 @@ describe('stability dashboard focus transitions', () => {
     await act(async () => onFocus?.());
 
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText(/17% set aside/)).toBeOnTheScreen();
+    expect(screen.getByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
     expect(screen.queryByText('No active goal found')).not.toBeOnTheScreen();
   });
 
   it('replaces cached metrics with the missing-goal state after a successful focus refetch', async () => {
     await renderScreen();
-    expect(await screen.findByText(/17% set aside/)).toBeOnTheScreen();
+    expect(await screen.findByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
     expect(screen.getByText('Annual rent')).toBeOnTheScreen();
 
     mockDashboard.mockResolvedValueOnce(missingGoal);
@@ -148,7 +148,7 @@ describe('stability dashboard focus transitions', () => {
     await act(async () => onFocus?.());
 
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText(/17% set aside/)).toBeOnTheScreen();
+    expect(screen.getByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
     expect(
       screen.queryByText(
         'Could not load dashboard. Check your connection and retry.',

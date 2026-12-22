@@ -46,22 +46,30 @@ const NAV = [
     label: 'Alerts',
     match: '/alerts',
   },
-  {
-    href: '/(app)/account',
-    id: 'nav-account',
-    label: 'Account',
-    match: '/account',
-  },
 ] as const;
 
-const TopBar = () => (
-  <SafeAreaView edges={['top']} style={styles.topSafe}>
-    <View style={styles.topRow}>
-      <Text style={styles.brand}>stead</Text>
-      <LogoutButton />
-    </View>
-  </SafeAreaView>
-);
+const TopBar = () => {
+  const router = useRouter();
+  return (
+    <SafeAreaView edges={['top']} style={styles.topSafe}>
+      <View style={styles.topRow}>
+        <Text style={styles.brand}>stead</Text>
+        <View style={styles.topActions}>
+          <LogoutButton />
+          <Pressable
+            testID="nav-account"
+            accessibilityRole="button"
+            accessibilityLabel="Account"
+            onPress={() => router.push('/(app)/account')}
+            style={styles.avatar}
+          >
+            <Text style={styles.avatarText}>S</Text>
+          </Pressable>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+};
 
 const BottomNav = () => {
   const pathname = usePathname();
@@ -154,37 +162,49 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   brand: {
-    color: steadTheme.ink,
+    color: steadTheme.navy,
     fontWeight: '800',
     fontSize: 22,
-    letterSpacing: -0.4,
+    letterSpacing: -0.8,
   },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logout: {
     minHeight: 36,
     paddingHorizontal: 4,
     justifyContent: 'center',
   },
   logoutText: { color: steadTheme.muted, fontWeight: '700', fontSize: 13 },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: steadTheme.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: steadTheme.blue, fontWeight: '700' },
   bottomSafe: {
     backgroundColor: steadTheme.paper,
-    borderTopWidth: 1,
-    borderTopColor: steadTheme.line,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
   },
   bottomRow: {
-    minHeight: 56,
-    paddingHorizontal: 8,
+    minHeight: 52,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    borderRadius: 22,
+    backgroundColor: steadTheme.navy,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'space-around',
   },
   navItem: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
   },
   navItemActive: { backgroundColor: 'transparent' },
-  navLabel: { color: steadTheme.muted, fontWeight: '700', fontSize: 12 },
-  navLabelActive: { color: steadTheme.clay, fontWeight: '800' },
+  navLabel: { color: '#c5ddd9', fontWeight: '700', fontSize: 12 },
+  navLabelActive: { color: steadTheme.white, fontWeight: '800' },
 });

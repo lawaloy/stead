@@ -19,8 +19,10 @@ appId: com.lawaloy.stead
 - tapOn: Return to activity
 - tapOn:
     id: nav-dashboard
+- scrollUntilVisible:
+    element: '₦120,000.00 set aside'
 - extendedWaitUntil:
-    visible: '10%'
+    visible: '₦120,000.00 set aside'
     timeout: 60000
 
 # Reopen the same statement. Only the previously deselected debit is eligible.
@@ -42,8 +44,10 @@ appId: com.lawaloy.stead
     id: nav-dashboard
 # (120,000 salary - 24,000 groceries) / 1,200,000 goal = 8%.
 # Counting salary twice or silently dropping the debit gives a different result.
+- scrollUntilVisible:
+    element: '₦96,000.00 set aside'
 - extendedWaitUntil:
-    visible: '8%'
+    visible: '₦96,000.00 set aside'
     timeout: 60000
 
 # Same salary and groceries in a PDF, plus one new transport debit.
@@ -63,6 +67,8 @@ appId: com.lawaloy.stead
 - tapOn: Return to activity
 - tapOn:
     id: nav-dashboard
+- scrollUntilVisible:
+    element: '₦84,000.00 set aside'
 - extendedWaitUntil:
-    visible: '7%'
+    visible: '₦84,000.00 set aside'
     timeout: 60000

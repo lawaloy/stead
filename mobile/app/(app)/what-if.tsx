@@ -44,7 +44,7 @@ export default function WhatIfScreen() {
 
   if (query.isLoading || planQuery.isLoading) {
     return (
-      <ScreenShell title="Try a change" scroll={false} canvas="paper">
+      <ScreenShell title="If payday is late" scroll={false} canvas="paper">
         <LoadingFeedback message="Loading stability metrics..." />
       </ScreenShell>
     );
@@ -52,7 +52,7 @@ export default function WhatIfScreen() {
 
   if (!query.data) {
     return (
-      <ScreenShell title="Try a change" scroll={false} canvas="paper">
+      <ScreenShell title="If payday is late" scroll={false} canvas="paper">
         <RetryFeedback
           message="Could not load dashboard. Check your connection and retry."
           onRetry={query.refetch}
@@ -64,7 +64,7 @@ export default function WhatIfScreen() {
 
   if (!query.data.ok) {
     return (
-      <ScreenShell title="Try a change" scroll={false} canvas="paper">
+      <ScreenShell title="If payday is late" scroll={false} canvas="paper">
         <Text>{query.data.message || 'No active goal found.'}</Text>
       </ScreenShell>
     );
@@ -78,7 +78,7 @@ export default function WhatIfScreen() {
   const canPreview = fresh && !issues.length;
 
   return (
-    <ScreenShell title="Try a change" scroll={false} canvas="paper">
+    <ScreenShell title="If payday is late" scroll={false} canvas="paper">
       <ScrollView
         testID="what-if-refresh"
         automaticallyAdjustKeyboardInsets
@@ -124,7 +124,7 @@ export default function WhatIfScreen() {
 const styles = StyleSheet.create({
   content: { gap: 12, paddingBottom: 96 },
   paused: {
-    backgroundColor: steadTheme.clay,
+    backgroundColor: steadTheme.navy,
     borderRadius: 22,
     padding: 18,
     gap: 8,
