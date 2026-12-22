@@ -1,0 +1,18 @@
+export const steadTheme = {
+  paper: '#f3efe6',
+  surface: '#fffdf8',
+  ink: '#0f1c2f',
+  navy: '#132844',
+  navyDeep: '#0c1b30',
+  blue: '#164fa2',
+  mist: '#d7e2f2',
+  line: '#e3dccf',
+  muted: '#5c6b80',
+  heroMuted: '#c5d2e6',
+  good: '#1d6a45',
+  goodWash: '#e5f3eb',
+  warn: '#8a5410',
+  warnWash: '#f8ecd8',
+  danger: '#9d2424',
+  white: '#ffffff',
+} as const;

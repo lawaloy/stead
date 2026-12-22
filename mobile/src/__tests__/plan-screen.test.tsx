@@ -137,8 +137,16 @@ describe('plan screen', () => {
       '100000',
     );
     await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date'),
-      '2099-01-15',
+      screen.getByLabelText('Plan entry date day'),
+      '15',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date month'),
+      '01',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date year'),
+      '2099',
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));

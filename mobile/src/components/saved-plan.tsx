@@ -15,6 +15,15 @@ import {
   nairaInputToKobo,
 } from '../lib/transactions';
 import { HowThisWorks } from './how-this-works';
+import { DateEntry } from './date-entry';
+import { steadTheme } from '../theme';
+
+const shortDate = (value: string) =>
+  new Date(value).toLocaleDateString('en-NG', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
 
 const KINDS: PlanEntryKind[] = ['income', 'essential', 'repayment', 'goal'];
 const CADENCES: PlanCadence[] = ['one_off', 'biweekly', 'monthly'];
@@ -183,13 +192,13 @@ export function SavedPlan({
       ? {
           tone: 'short' as const,
           title: `${formatKoboAsNaira(forecast.firstGap.amountKobo)} short`,
-          detail: `First gap on ${formatTransactionDate(forecast.firstGap.date)}.`,
+          detail: `Short on ${formatTransactionDate(forecast.firstGap.date)}.`,
         }
       : forecast
         ? {
             tone: 'ok' as const,
             title: 'This plan holds',
-            detail: `Lowest point: ${formatKoboAsNaira(forecast.lowestKobo)}.`,
+            detail: `Lowest balance before payday: ${formatKoboAsNaira(forecast.lowestKobo)}.`,
           }
         : null;
 
@@ -267,14 +276,10 @@ export function SavedPlan({
               setDraft((current) => ({ ...current, naira }))
             }
           />
-          <TextInput
-            accessibilityLabel="Plan entry date"
-            placeholder="YYYY-MM-DD"
+          <DateEntry
+            label="Plan entry date"
             value={draft.date}
-            style={styles.input}
-            onChangeText={(date) =>
-              setDraft((current) => ({ ...current, date }))
-            }
+            onChange={(date) => setDraft((current) => ({ ...current, date }))}
           />
           <View style={styles.pills}>
             {CADENCES.map((cadence) => {
@@ -348,34 +353,58 @@ export function SavedPlan({
       ) : entries.length === 0 ? (
         <Text style={styles.empty}>No income or bills saved yet.</Text>
       ) : (
-        entries.map((entry) => {
-          const next = nextDateFor.get(entry.id) ?? entry.dueOn;
-          return (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${entry.name}, ${signedAmount(entry)}`}
-              style={styles.row}
-              onPress={() => openEdit(entry)}
-            >
-              <View style={styles.rowMain}>
-                <Text style={styles.rowName}>{entry.name}</Text>
-                <Text style={styles.rowMeta}>
-                  {kindLabel(entry.kind)} · {cadenceLabel(entry.cadence)} · Next{' '}
-                  {formatTransactionDate(next)}
-                </Text>
+        [...entries]
+          .sort((left, right) => {
+            const leftDate = nextDateFor.get(left.id) ?? left.dueOn;
+            const rightDate = nextDateFor.get(right.id) ?? right.dueOn;
+            return leftDate.localeCompare(rightDate);
+          })
+          .map((entry, index, sorted) => {
+            const next = nextDateFor.get(entry.id) ?? entry.dueOn;
+            const previous = sorted[index - 1];
+            const previousDate = previous
+              ? (nextDateFor.get(previous.id) ?? previous.dueOn)
+              : undefined;
+            return (
+              <View key={entry.id} style={styles.group}>
+                {previousDate === next ? null : (
+                  <Text style={styles.groupDate}>{shortDate(next)}</Text>
+                )}
+                <Pressable
+                  key={entry.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${entry.name}, ${signedAmount(entry)}`}
+                  style={styles.row}
+                  onPress={() => openEdit(entry)}
+                >
+                  <View
+                    style={[
+                      styles.kindMark,
+                      entry.kind === 'income'
+                        ? styles.kindIncome
+                        : styles.kindCost,
+                    ]}
+                  />
+                  <View style={styles.rowMain}>
+                    <Text style={styles.rowName}>{entry.name}</Text>
+                    <Text style={styles.rowMeta}>
+                      {kindLabel(entry.kind)} · {cadenceLabel(entry.cadence)}
+                    </Text>
+                  </View>
+                  <View style={styles.rowSide}>
+                    <Text
+                      style={[
+                        styles.rowAmount,
+                        entry.kind === 'income' ? styles.income : styles.cost,
+                      ]}
+                    >
+                      {signedAmount(entry)}
+                    </Text>
+                  </View>
+                </Pressable>
               </View>
-              <Text
-                style={[
-                  styles.rowAmount,
-                  entry.kind === 'income' ? styles.income : styles.cost,
-                ]}
-              >
-                {signedAmount(entry)}
-              </Text>
-            </Pressable>
-          );
-        })
+            );
+          })
       )}
       {!formOpen && error ? (
         <Text
@@ -393,10 +422,10 @@ export function SavedPlan({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: steadTheme.surface,
     borderWidth: 1,
-    borderColor: '#dbe3f2',
-    borderRadius: 16,
+    borderColor: steadTheme.line,
+    borderRadius: 22,
     padding: 16,
     gap: 12,
   },
@@ -406,72 +435,86 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  heading: { fontWeight: '800', fontSize: 18, color: '#0f1c2f' },
+  heading: { fontWeight: '800', fontSize: 18, color: steadTheme.navyDeep },
   addPill: {
     minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: '#164fa2',
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: steadTheme.navy,
     justifyContent: 'center',
   },
-  addPillText: { color: '#fff', fontWeight: '700' },
+  addPillText: { color: steadTheme.white, fontWeight: '800' },
   summary: {
-    backgroundColor: '#e7f6ef',
-    borderRadius: 12,
-    padding: 12,
-    gap: 2,
+    backgroundColor: steadTheme.navyDeep,
+    borderRadius: 16,
+    padding: 14,
+    gap: 4,
   },
-  summaryShort: { backgroundColor: '#fff1db' },
-  summaryPaused: { backgroundColor: '#f4f6fa' },
-  summaryTitle: { fontWeight: '800', color: '#0f1c2f', fontSize: 16 },
-  summaryDetail: { color: '#465874', lineHeight: 20 },
-  empty: { color: '#465874' },
+  summaryShort: { backgroundColor: '#3a2a16' },
+  summaryPaused: { backgroundColor: '#24344c' },
+  summaryTitle: { fontWeight: '800', color: steadTheme.white, fontSize: 18 },
+  summaryDetail: { color: steadTheme.heroMuted, lineHeight: 20 },
+  empty: { color: steadTheme.muted },
+  group: { gap: 6 },
+  groupDate: { color: steadTheme.muted, fontWeight: '700', marginTop: 4 },
   row: {
-    minHeight: 52,
-    paddingVertical: 10,
+    minHeight: 64,
+    paddingVertical: 12,
     borderTopWidth: 1,
-    borderColor: '#e6edf7',
+    borderColor: steadTheme.line,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 12,
   },
+  kindMark: {
+    width: 8,
+    height: 36,
+    borderRadius: 999,
+  },
+  kindIncome: { backgroundColor: steadTheme.good },
+  kindCost: { backgroundColor: steadTheme.navy },
   rowMain: { flex: 1, gap: 2 },
-  rowName: { fontWeight: '700', color: '#0f1c2f', fontSize: 16 },
-  rowMeta: { color: '#465874', lineHeight: 18 },
+  rowName: { fontWeight: '800', color: steadTheme.navyDeep, fontSize: 16 },
+  rowMeta: { color: steadTheme.muted, lineHeight: 18 },
+  rowSide: { alignItems: 'flex-end', gap: 2 },
   rowAmount: { fontWeight: '800', fontSize: 16 },
-  income: { color: '#0a7d29' },
-  cost: { color: '#0f1c2f' },
+  rowDate: { color: steadTheme.muted, fontSize: 13 },
+  income: { color: steadTheme.good },
+  cost: { color: steadTheme.navyDeep },
   form: {
     gap: 10,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderColor: '#e6edf7',
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: '#f7f1e6',
   },
-  formTitle: { fontWeight: '700', color: '#25324a' },
+  formTitle: { fontWeight: '800', color: steadTheme.navyDeep, fontSize: 16 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
     minHeight: 44,
     paddingHorizontal: 12,
-    borderRadius: 999,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#c5d0e0',
+    borderColor: steadTheme.line,
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: steadTheme.surface,
   },
-  pillActive: { backgroundColor: '#164fa2', borderColor: '#164fa2' },
-  pillText: { color: '#25324a', fontWeight: '700' },
-  pillTextActive: { color: '#fff' },
+  pillActive: {
+    backgroundColor: steadTheme.navy,
+    borderColor: steadTheme.navy,
+  },
+  pillText: { color: steadTheme.navyDeep, fontWeight: '700' },
+  pillTextActive: { color: steadTheme.white },
   input: {
     borderWidth: 1,
-    borderColor: '#8595ad',
-    borderRadius: 10,
+    borderColor: '#b7ad9c',
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 11,
-    color: '#0f1c2f',
+    color: steadTheme.ink,
     fontSize: 16,
+    backgroundColor: steadTheme.white,
   },
-  error: { color: '#ad1c1c' },
+  error: { color: steadTheme.danger },
   formActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -481,17 +524,17 @@ const styles = StyleSheet.create({
   primaryButton: {
     minHeight: 44,
     paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: '#164fa2',
+    borderRadius: 12,
+    backgroundColor: steadTheme.navy,
     justifyContent: 'center',
   },
-  primaryButtonText: { color: '#fff', fontWeight: '700' },
+  primaryButtonText: { color: steadTheme.white, fontWeight: '800' },
   secondaryButton: {
     minHeight: 44,
     paddingHorizontal: 12,
     justifyContent: 'center',
   },
-  secondaryButtonText: { color: '#164fa2', fontWeight: '700' },
-  deleteText: { color: '#ad1c1c', fontWeight: '700' },
+  secondaryButtonText: { color: steadTheme.blue, fontWeight: '700' },
+  deleteText: { color: steadTheme.danger, fontWeight: '700' },
   disabled: { opacity: 0.6 },
 });

@@ -255,7 +255,7 @@ it('hides both spending and preview until the balance is reconciled', async () =
     screen.getByRole('button', { name: 'See the numbers' }),
   );
   expect(
-    screen.getByText(/Unassigned after goal savings: ₦15,000.00/),
+    screen.getByText(/Left after setting the goal aside ₦15,000.00/),
   ).toBeOnTheScreen();
 });
 it('attaches an account and transfer reference without counting the transfer as a goal deposit', async () => {

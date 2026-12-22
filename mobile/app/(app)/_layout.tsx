@@ -1,8 +1,9 @@
 import React from 'react';
-import { Link, Stack, useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Link, Stack, usePathname, useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/lib/auth-state';
+import { steadTheme } from '../../src/theme';
 
 const LogoutButton = () => {
   const { logout } = useAuth();
@@ -11,49 +12,89 @@ const LogoutButton = () => {
   return (
     <Pressable
       testID="app-logout"
+      accessibilityRole="button"
+      accessibilityLabel="Logout"
       onPress={async () => {
         await logout();
         router.replace('/(auth)/request-otp');
       }}
-      style={{ marginRight: 12 }}
+      style={styles.logout}
     >
-      <Text style={{ color: '#c02020', fontWeight: '700' }}>Logout</Text>
+      <Text style={styles.logoutText}>Logout</Text>
     </Pressable>
   );
 };
 
-const TopNav = () => (
-  <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff' }}>
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        paddingVertical: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: '#e5eaf4',
-      }}
-    >
-      <Link href="/(app)/dashboard" testID="nav-dashboard">
-        Dashboard
-      </Link>
-      <Link href="/(app)/plan" testID="nav-plan">
-        Plan
-      </Link>
-      <Link href="/(app)/goal" testID="nav-goal">
-        Goal
-      </Link>
-      <Link href="/(app)/transactions" testID="nav-activity">
-        Activity
-      </Link>
-      <Link href="/(app)/alerts" testID="nav-alerts">
-        Alerts
-      </Link>
-      <Link href="/(app)/account" testID="nav-account">
-        Account
-      </Link>
-    </View>
-  </SafeAreaView>
-);
+const NAV = [
+  {
+    href: '/(app)/dashboard',
+    id: 'nav-dashboard',
+    label: 'Money',
+    match: '/dashboard',
+  },
+  { href: '/(app)/plan', id: 'nav-plan', label: 'Plan', match: '/plan' },
+  { href: '/(app)/goal', id: 'nav-goal', label: 'Goal', match: '/goal' },
+  {
+    href: '/(app)/transactions',
+    id: 'nav-activity',
+    label: 'Activity',
+    match: '/transactions',
+  },
+  {
+    href: '/(app)/alerts',
+    id: 'nav-alerts',
+    label: 'Alerts',
+    match: '/alerts',
+  },
+  {
+    href: '/(app)/account',
+    id: 'nav-account',
+    label: 'Account',
+    match: '/account',
+  },
+] as const;
+
+const TopNav = () => {
+  const pathname = usePathname();
+  return (
+    <SafeAreaView edges={['top']} style={styles.navSafe}>
+      <View style={styles.navBlock}>
+        <View style={styles.navRow}>
+          <Text style={styles.brand}>Stead</Text>
+          <LogoutButton />
+        </View>
+        <View style={styles.navLinks}>
+          {NAV.map((item) => {
+            const active =
+              pathname === item.match ||
+              pathname.endsWith(item.match) ||
+              (item.match === '/dashboard' && pathname.includes('what-if'));
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                testID={item.id}
+                style={StyleSheet.flatten([
+                  styles.navItem,
+                  active && styles.navItemActive,
+                ])}
+              >
+                <Text
+                  style={StyleSheet.flatten([
+                    styles.navLabel,
+                    active && styles.navLabelActive,
+                  ])}
+                >
+                  {item.label}
+                </Text>
+              </Link>
+            );
+          })}
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+};
 
 export default function AppLayout() {
   return (
@@ -61,12 +102,22 @@ export default function AppLayout() {
       <TopNav />
       <Stack
         screenOptions={{
-          headerRight: () => <LogoutButton />,
+          headerStyle: { backgroundColor: steadTheme.paper },
+          headerShadowVisible: false,
+          headerTintColor: steadTheme.navy,
+          headerTitleStyle: { fontWeight: '700', color: steadTheme.navyDeep },
+          contentStyle: { backgroundColor: steadTheme.paper },
         }}
       >
-        <Stack.Screen name="dashboard" options={{ title: 'Your money' }} />
-        <Stack.Screen name="plan" options={{ title: 'Your plan' }} />
-        <Stack.Screen name="what-if" options={{ title: 'Try a change' }} />
+        <Stack.Screen name="dashboard" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="plan"
+          options={{ title: '', headerBackTitle: 'Money' }}
+        />
+        <Stack.Screen
+          name="what-if"
+          options={{ title: '', headerBackTitle: 'Money' }}
+        />
         <Stack.Screen name="goal" options={{ title: 'Goal' }} />
         <Stack.Screen name="transactions" options={{ title: 'Activity' }} />
         <Stack.Screen name="balances" options={{ title: 'Balances' }} />
@@ -84,3 +135,40 @@ export default function AppLayout() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  navSafe: { backgroundColor: steadTheme.navyDeep },
+  brand: {
+    color: steadTheme.white,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    marginRight: 4,
+  },
+  navBlock: { paddingHorizontal: 12, paddingBottom: 8, gap: 6 },
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 8,
+  },
+  navLinks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  navItem: {
+    minHeight: 36,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+    justifyContent: 'center',
+  },
+  navItemActive: { backgroundColor: '#1d3b63' },
+  navLabel: { color: '#c5d2e6', fontWeight: '700', fontSize: 12 },
+  navLabelActive: { color: steadTheme.white },
+  logout: {
+    minHeight: 36,
+    paddingHorizontal: 8,
+    justifyContent: 'center',
+  },
+  logoutText: { color: '#c5d2e6', fontWeight: '700', fontSize: 13 },
+});

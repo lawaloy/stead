@@ -22,6 +22,7 @@ jest.mock('expo-router', () => {
     Link: ({ children }: { children: React.ReactNode }) =>
       ReactModule.createElement('Text', null, children),
     useRouter: () => ({ replace }),
+    usePathname: () => '/dashboard',
   };
 });
 jest.mock('../lib/auth-state', () => ({

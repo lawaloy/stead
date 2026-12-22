@@ -14,6 +14,7 @@ import {
   LoadingFeedback,
   RetryFeedback,
 } from '../../src/components/async-feedback';
+import { steadTheme } from '../../src/theme';
 
 export default function WhatIfScreen() {
   const { token } = useAuth();
@@ -43,7 +44,7 @@ export default function WhatIfScreen() {
 
   if (query.isLoading || planQuery.isLoading) {
     return (
-      <ScreenShell title="Try a change" scroll={false}>
+      <ScreenShell title="Try a change" scroll={false} canvas="paper">
         <LoadingFeedback message="Loading stability metrics..." />
       </ScreenShell>
     );
@@ -51,7 +52,7 @@ export default function WhatIfScreen() {
 
   if (!query.data) {
     return (
-      <ScreenShell title="Try a change" scroll={false}>
+      <ScreenShell title="Try a change" scroll={false} canvas="paper">
         <RetryFeedback
           message="Could not load dashboard. Check your connection and retry."
           onRetry={query.refetch}
@@ -63,7 +64,7 @@ export default function WhatIfScreen() {
 
   if (!query.data.ok) {
     return (
-      <ScreenShell title="Try a change" scroll={false}>
+      <ScreenShell title="Try a change" scroll={false} canvas="paper">
         <Text>{query.data.message || 'No active goal found.'}</Text>
       </ScreenShell>
     );
@@ -77,7 +78,7 @@ export default function WhatIfScreen() {
   const canPreview = fresh && !issues.length;
 
   return (
-    <ScreenShell title="Try a change" scroll={false}>
+    <ScreenShell title="Try a change" scroll={false} canvas="paper">
       <ScrollView
         testID="what-if-refresh"
         automaticallyAdjustKeyboardInsets
@@ -87,7 +88,7 @@ export default function WhatIfScreen() {
       >
         {!canPreview ? (
           <View style={styles.paused}>
-            <Text accessibilityRole="alert">
+            <Text accessibilityRole="alert" style={styles.pausedTitle}>
               Check balances before trying a change.
             </Text>
             {issues.map((issue) => (
@@ -112,6 +113,7 @@ export default function WhatIfScreen() {
             initialEntries={(planQuery.data?.occurrences ?? []).map(
               occurrenceToPreviewEntry,
             )}
+            savedForecast={planQuery.data?.forecast}
           />
         )}
       </ScrollView>
@@ -122,21 +124,20 @@ export default function WhatIfScreen() {
 const styles = StyleSheet.create({
   content: { gap: 12, paddingBottom: 24 },
   paused: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#dbe3f2',
-    borderRadius: 12,
-    padding: 14,
+    backgroundColor: steadTheme.navyDeep,
+    borderRadius: 22,
+    padding: 18,
     gap: 8,
   },
-  issue: { color: '#895000', fontWeight: '700' },
+  pausedTitle: { color: steadTheme.white, fontWeight: '800', fontSize: 18 },
+  issue: { color: '#f0d2a2', fontWeight: '700' },
   primaryButton: {
     minHeight: 44,
     alignSelf: 'flex-start',
     paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: '#164fa2',
+    borderRadius: 12,
+    backgroundColor: steadTheme.white,
     justifyContent: 'center',
   },
-  primaryButtonText: { color: '#fff', fontWeight: '700' },
+  primaryButtonText: { color: steadTheme.navyDeep, fontWeight: '800' },
 });

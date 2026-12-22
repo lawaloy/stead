@@ -20,6 +20,25 @@ const entry: PlanEntry = {
 };
 
 describe('saved plan editor', () => {
+  it('groups entries that share a date', async () => {
+    await render(
+      <SavedPlan
+        entries={[
+          entry,
+          { ...entry, id: 'phone', name: 'Phone', amountKobo: 500_000 },
+        ]}
+        paused={false}
+        forecast={null}
+        saving={false}
+        onCreate={jest.fn()}
+        onUpdate={jest.fn()}
+        onDelete={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('16 Feb')).toBeOnTheScreen();
+    expect(screen.getByText('Phone')).toBeOnTheScreen();
+  });
+
   it('creates, edits and deletes entries and reports validation errors', async () => {
     const onCreate = jest.fn();
     const onUpdate = jest.fn();
@@ -77,14 +96,38 @@ describe('saved plan editor', () => {
     expect(
       screen.getByText('Enter a valid date using YYYY-MM-DD.'),
     ).toBeOnTheScreen();
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date day'),
+      '1',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date day'),
+      '',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date month'),
+      '',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date year'),
+      '',
+    );
 
     await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
     await fireEvent.press(
       screen.getByRole('button', { name: 'Cadence Monthly' }),
     );
     await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date'),
-      '2027-02-15',
+      screen.getByLabelText('Plan entry date day'),
+      '15',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date month'),
+      '02',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date year'),
+      '2027',
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     expect(onCreate).toHaveBeenCalledWith({

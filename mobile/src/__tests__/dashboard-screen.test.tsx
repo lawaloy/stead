@@ -136,8 +136,39 @@ describe('stability dashboard screen', () => {
     await fireEvent.press(
       screen.getByRole('button', { name: 'See the numbers' }),
     );
-    expect(screen.getByText('Score 71')).toBeOnTheScreen();
+    expect(screen.getByText('How steady this looks: 71')).toBeOnTheScreen();
     expect(getPlan).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a short payday state from the saved forecast', async () => {
+    jest.mocked(getPlan).mockResolvedValue({
+      ...emptyPlan,
+      entries: [{ id: 'loan' }],
+      occurrences: [
+        {
+          entryId: 'pay',
+          kind: 'income',
+          name: 'Salary',
+          amountKobo: 10_000_000,
+          date: '2027-02-15',
+          overdue: false,
+        },
+      ],
+      forecast: {
+        ...emptyPlan.forecast,
+        lowestKobo: -2_000_000,
+        firstGap: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
+      },
+    } as never);
+    await renderScreen();
+    expect(
+      await screen.findByText(/Short by ₦20,000.00 on 16 Feb 2027/),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Short')).toBeOnTheScreen();
   });
 
   it('refetches stability when the screen regains focus', async () => {
@@ -212,7 +243,9 @@ describe('stability dashboard screen', () => {
     await fireEvent.press(
       screen.getByRole('button', { name: 'See the numbers' }),
     );
-    expect(screen.getByText('Tracked balance: -₦5,000.00')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Money in your accounts -₦5,000.00'),
+    ).toBeOnTheScreen();
     expect(screen.getByText('Amount still to set aside')).toBeOnTheScreen();
     expect(screen.queryByText('Required Monthly Pace')).toBeNull();
   });

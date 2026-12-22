@@ -95,9 +95,9 @@ describe('stability dashboard naira amounts', () => {
     await fireEvent.press(
       screen.getByRole('button', { name: 'See the numbers' }),
     );
-    expect(screen.getByText('Target: ₦1,200,000.00')).toBeOnTheScreen();
+    expect(screen.getByText('Goal amount ₦1,200,000.00')).toBeOnTheScreen();
     expect(
-      screen.getByText('Tracked balance: ₦1,250,000.00'),
+      screen.getByText('Money in your accounts ₦1,250,000.00'),
     ).toBeOnTheScreen();
     expect(screen.getByText('₦90,000.00')).toBeOnTheScreen();
     expect(screen.queryByText('120000000')).toBeNull();

@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { DashboardStabilityOkResponse } from '../contracts/generated/types.gen';
+import type {
+  DashboardStabilityOkResponse,
+  PlanForecast,
+} from '../contracts/generated/types.gen';
 import { type PlanEntry, previewCashFlow } from '../lib/cash-flow-preview';
 import {
   formatKoboAsNaira,
@@ -8,6 +11,8 @@ import {
   nairaInputToKobo,
 } from '../lib/transactions';
 import { HowThisWorks } from './how-this-works';
+import { DateEntry } from './date-entry';
+import { steadTheme } from '../theme';
 
 type Draft = PlanEntry & { id: number; slot: number };
 
@@ -21,7 +26,7 @@ function describePlan(
     if (!firstGap) {
       return {
         message: 'Everything listed still fits.',
-        detail: `Lowest point: ${formatKoboAsNaira(lowest)}.`,
+        detail: `Lowest balance before payday: ${formatKoboAsNaira(lowest)}.`,
       };
     }
     const names = firstGap.names.join(', ') || 'opening balance';
@@ -63,10 +68,12 @@ export function CashFlowPreview({
   snapshot,
   today,
   initialEntries = [],
+  savedForecast,
 }: {
   snapshot: DashboardStabilityOkResponse;
   today: string;
   initialEntries?: PlanEntry[];
+  savedForecast?: PlanForecast | null;
 }) {
   const seed = () =>
     initialEntries.map((entry, index) => ({
@@ -110,6 +117,42 @@ export function CashFlowPreview({
           Changes stay on this screen. Your saved plan is unchanged.
         </Text>
       </View>
+      {result && 'error' in result ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={styles.error}
+        >
+          {result.error}
+        </Text>
+      ) : result ? (
+        <View style={[styles.result, result.short && styles.short]}>
+          <Text accessibilityLiveRegion="polite" style={styles.resultTitle}>
+            {result.message}
+          </Text>
+          {result.detail ? (
+            <Text style={styles.resultDetail}>{result.detail}</Text>
+          ) : null}
+        </View>
+      ) : savedForecast ? (
+        <View style={styles.result}>
+          <Text style={styles.resultTitle}>
+            {savedForecast.firstGap
+              ? `Saved plan is short on ${formatTransactionDate(savedForecast.firstGap.date)}.`
+              : 'Saved plan holds.'}
+          </Text>
+          <Text style={styles.resultDetail}>
+            Lowest balance before payday:{' '}
+            {formatKoboAsNaira(savedForecast.lowestKobo)}.
+          </Text>
+        </View>
+      ) : null}
+      {savedForecast && result && !('error' in result) ? (
+        <Text style={styles.subtitle}>
+          Saved plan lowest balance before payday:{' '}
+          {formatKoboAsNaira(savedForecast.lowestKobo)}.
+        </Text>
+      ) : null}
       <View style={styles.body}>
         <View style={styles.quickRow}>
           <View style={styles.quickField}>
@@ -194,12 +237,10 @@ export function CashFlowPreview({
                       style={styles.input}
                       onChangeText={(naira) => update(entry.id, { naira })}
                     />
-                    <TextInput
-                      accessibilityLabel={`${label} date`}
-                      placeholder="YYYY-MM-DD"
+                    <DateEntry
+                      label={`${label} date`}
                       value={entry.date}
-                      style={styles.input}
-                      onChangeText={(date) => update(entry.id, { date })}
+                      onChange={(date) => update(entry.id, { date })}
                     />
                     <Pressable
                       accessibilityLabel={`Remove ${label}`}
@@ -243,24 +284,6 @@ export function CashFlowPreview({
             <Text style={styles.secondaryText}>Reset</Text>
           </Pressable>
         </View>
-        {result && 'error' in result ? (
-          <Text
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-            style={styles.error}
-          >
-            {result.error}
-          </Text>
-        ) : result ? (
-          <View style={[styles.result, result.short && styles.short]}>
-            <Text accessibilityLiveRegion="polite" style={styles.label}>
-              {result.message}
-            </Text>
-            {result.detail ? (
-              <Text style={styles.subtitle}>{result.detail}</Text>
-            ) : null}
-          </View>
-        ) : null}
         <HowThisWorks />
       </View>
     </View>
@@ -269,31 +292,32 @@ export function CashFlowPreview({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: steadTheme.surface,
     borderWidth: 1,
-    borderColor: '#dbe3f2',
-    borderRadius: 16,
+    borderColor: steadTheme.line,
+    borderRadius: 22,
     padding: 16,
     gap: 8,
   },
   headerCopy: { gap: 2 },
-  subtitle: { color: '#465874', lineHeight: 20 },
+  subtitle: { color: steadTheme.muted, lineHeight: 20 },
   body: { gap: 12, paddingTop: 4 },
   quickRow: { flexDirection: 'row', gap: 10 },
   quickField: { flex: 1, gap: 6 },
-  label: { fontWeight: '700', color: '#25324a', lineHeight: 20 },
+  label: { fontWeight: '800', color: steadTheme.navyDeep, lineHeight: 20 },
   input: {
     borderWidth: 1,
-    borderColor: '#8595ad',
-    borderRadius: 10,
+    borderColor: '#b7ad9c',
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 11,
-    color: '#0f1c2f',
+    color: steadTheme.ink,
     fontSize: 16,
+    backgroundColor: steadTheme.white,
   },
-  item: { borderTopWidth: 1, borderColor: '#e6edf7' },
+  item: { borderTopWidth: 1, borderColor: steadTheme.line },
   itemRow: {
-    minHeight: 52,
+    minHeight: 60,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -301,18 +325,37 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   itemMain: { flex: 1, gap: 2 },
-  itemName: { fontWeight: '700', color: '#0f1c2f' },
-  itemMeta: { color: '#465874' },
+  itemName: { fontWeight: '800', color: steadTheme.navyDeep },
+  itemMeta: { color: steadTheme.muted },
   itemAmount: { fontWeight: '800' },
-  income: { color: '#0a7d29' },
-  cost: { color: '#0f1c2f' },
-  editor: { gap: 8, paddingBottom: 10 },
+  income: { color: steadTheme.good },
+  cost: { color: steadTheme.navyDeep },
+  editor: {
+    gap: 8,
+    padding: 10,
+    marginBottom: 8,
+    borderRadius: 14,
+    backgroundColor: '#f7f1e6',
+  },
   remove: { minHeight: 44, justifyContent: 'center' },
-  removeText: { color: '#ad1c1c', fontWeight: '700' },
+  removeText: { color: steadTheme.danger, fontWeight: '700' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  secondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
-  secondaryText: { color: '#164fa2', fontWeight: '700' },
-  result: { backgroundColor: '#e7f6ef', padding: 12, borderRadius: 8, gap: 4 },
-  short: { backgroundColor: '#fff1db' },
-  error: { color: '#ad1c1c' },
+  secondary: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: '#ebe4d6',
+  },
+  secondaryText: { color: steadTheme.navyDeep, fontWeight: '800' },
+  result: {
+    backgroundColor: steadTheme.navyDeep,
+    padding: 14,
+    borderRadius: 16,
+    gap: 4,
+  },
+  resultTitle: { color: steadTheme.white, fontWeight: '800', lineHeight: 22 },
+  resultDetail: { color: steadTheme.heroMuted, lineHeight: 20 },
+  short: { backgroundColor: '#3a2a16' },
+  error: { color: steadTheme.danger },
 });

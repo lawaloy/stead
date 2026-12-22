@@ -72,7 +72,7 @@ export default function PlanScreen() {
 
   if (planQuery.isLoading) {
     return (
-      <ScreenShell title="Your plan" scroll={false}>
+      <ScreenShell title="Your plan" scroll={false} canvas="paper">
         <LoadingFeedback message="Loading saved plan..." />
       </ScreenShell>
     );
@@ -80,7 +80,7 @@ export default function PlanScreen() {
 
   if (!planQuery.data) {
     return (
-      <ScreenShell title="Your plan" scroll={false}>
+      <ScreenShell title="Your plan" scroll={false} canvas="paper">
         <RetryFeedback
           message="Could not load your saved plan. Check your connection and retry."
           onRetry={planQuery.refetch}
@@ -100,7 +100,7 @@ export default function PlanScreen() {
     !fresh || issues.length > 0 || Boolean(planQuery.data.forecastPaused);
 
   return (
-    <ScreenShell title="Your plan" scroll={false}>
+    <ScreenShell title="Your plan" scroll={false} canvas="paper">
       <ScrollView
         testID="plan-refresh"
         automaticallyAdjustKeyboardInsets

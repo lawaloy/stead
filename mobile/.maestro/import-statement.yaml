@@ -18,7 +18,7 @@ appId: com.lawaloy.stead
 - tapOn:
     id: nav-dashboard
 - extendedWaitUntil:
-    visible: '10% set aside'
+    visible: '10%'
     timeout: 60000
 
 # Reopen the same statement. Only the previously deselected debit is eligible.
@@ -39,7 +39,7 @@ appId: com.lawaloy.stead
 # (120,000 salary - 24,000 groceries) / 1,200,000 goal = 8%.
 # Counting salary twice or silently dropping the debit gives a different result.
 - extendedWaitUntil:
-    visible: '8% set aside'
+    visible: '8%'
     timeout: 60000
 
 # Same salary and groceries in a PDF, plus one new transport debit.
@@ -58,5 +58,5 @@ appId: com.lawaloy.stead
 - tapOn:
     id: nav-dashboard
 - extendedWaitUntil:
-    visible: '7% set aside'
+    visible: '7%'
     timeout: 60000

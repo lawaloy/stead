@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { steadTheme } from '../theme';
 
 export function HowThisWorks() {
   const [open, setOpen] = useState(false);
@@ -13,7 +14,7 @@ export function HowThisWorks() {
         onPress={() => setOpen((value) => !value)}
       >
         <Text style={styles.toggleText}>How this works</Text>
-        <Text style={styles.chevron}>{open ? 'Hide' : 'Show'}</Text>
+        <Text style={styles.chevron}>{open ? '–' : '+'}</Text>
       </Pressable>
       {open ? (
         <View style={styles.body}>
@@ -35,9 +36,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 4,
   },
-  toggleText: { color: '#164fa2', fontWeight: '700' },
-  chevron: { color: '#465874', fontWeight: '600' },
+  toggleText: { color: steadTheme.navy, fontWeight: '800' },
+  chevron: { color: steadTheme.navy, fontWeight: '700', fontSize: 18 },
   body: { gap: 4, paddingBottom: 4 },
-  rule: { color: '#465874', lineHeight: 20 },
+  rule: { color: steadTheme.muted, lineHeight: 20 },
 });

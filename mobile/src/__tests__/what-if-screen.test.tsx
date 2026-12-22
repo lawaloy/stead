@@ -90,6 +90,25 @@ describe('what-if screen', () => {
     jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
   });
 
+  it('shows the saved plan outcome before a change is tried', async () => {
+    jest.mocked(getPlan).mockResolvedValue({
+      ...emptyPlan,
+      forecast: {
+        ...emptyPlan.forecast!,
+        lowestKobo: -2_000_000,
+        firstGap: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
+      },
+    } as never);
+    await renderScreen();
+    expect(
+      await screen.findByText('Saved plan is short on 16 Feb 2027.'),
+    ).toBeOnTheScreen();
+  });
+
   it('checks a purchase and other bills to the kobo without another request', async () => {
     await renderScreen();
     const price = await screen.findByLabelText('Purchase price in naira');
@@ -126,9 +145,14 @@ describe('what-if screen', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);
     await fireEvent.changeText(screen.getByLabelText('Bill 1 name'), 'Tuition');
+    await fireEvent.changeText(screen.getByLabelText('Bill 1 date day'), '15');
     await fireEvent.changeText(
-      screen.getByLabelText('Bill 1 date'),
-      '2099-01-15',
+      screen.getByLabelText('Bill 1 date month'),
+      '01',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Bill 1 date year'),
+      '2099',
     );
     expect(screen.getByText(/₦20,000.00 short for Tuition/)).toBeOnTheScreen();
     expect(screen.getByText(/Largest gap/)).toBeOnTheScreen();
@@ -138,11 +162,22 @@ describe('what-if screen', () => {
       '100000',
     );
     await fireEvent.changeText(
-      screen.getByLabelText('Income 2 date'),
-      '2099-01-14',
+      screen.getByLabelText('Income 2 date day'),
+      '14',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Income 2 date month'),
+      '01',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Income 2 date year'),
+      '2099',
     );
     expect(screen.getByText(/Everything listed still fits/)).toBeOnTheScreen();
     expect(screen.getByText(/Your saved plan is unchanged/)).toBeOnTheScreen();
+    expect(
+      screen.getByText(/Saved plan lowest balance before payday/),
+    ).toBeOnTheScreen();
     const price = screen.getByLabelText('Purchase price in naira');
     await fireEvent.changeText(price, '60000');
     expect(
@@ -150,8 +185,8 @@ describe('what-if screen', () => {
     ).toBeOnTheScreen();
     await fireEvent.changeText(price, '');
     await fireEvent.changeText(
-      screen.getByLabelText('Income 2 date'),
-      '2099-01-16',
+      screen.getByLabelText('Income 2 date day'),
+      '16',
     );
     expect(screen.getByText(/₦20,000.00 short for Tuition/)).toBeOnTheScreen();
     await fireEvent.press(
