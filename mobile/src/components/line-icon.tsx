@@ -20,7 +20,8 @@ export type LineIconName =
   | 'repeat'
   | 'once'
   | 'receipt'
-  | 'save';
+  | 'save'
+  | 'shield';
 
 const strokeProps = {
   fill: 'none' as const,
@@ -155,6 +156,15 @@ export function LineIcon({
         </>
       ) : null}
       {name === 'save' ? <Path d="M5 12.5 10 17.5 19 7" {...stroke} /> : null}
+      {name === 'shield' ? (
+        <>
+          <Path
+            d="M12 3.5 19.5 6.3v5.4c0 4.3-3 7.6-7.5 8.8-4.5-1.2-7.5-4.5-7.5-8.8V6.3z"
+            {...stroke}
+          />
+          <Path d="m8.8 12 2.3 2.3 4.2-4.4" {...stroke} />
+        </>
+      ) : null}
     </Svg>
   );
 }

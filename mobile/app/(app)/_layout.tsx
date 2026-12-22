@@ -105,7 +105,17 @@ const TopBar = () => {
   return (
     <SafeAreaView edges={['top']} style={styles.topSafe}>
       <View style={styles.topRow}>
-        <Text style={styles.brand}>stead</Text>
+        <View style={styles.brandRow}>
+          <View style={styles.mark}>
+            <LineIcon
+              name="shield"
+              size={19}
+              color={steadTheme.white}
+              strokeWidth={1.9}
+            />
+          </View>
+          <Text style={styles.brand}>stead</Text>
+        </View>
         <View style={styles.topActions}>
           <LogoutButton />
           <Pressable
@@ -232,18 +242,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  brand: {
-    color: steadTheme.navy,
-    fontWeight: '800',
-    fontSize: 22,
-    letterSpacing: -0.8,
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mark: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: steadTheme.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brand: {
+    color: '#26251f',
+    fontWeight: '800',
+    fontSize: 20,
+    letterSpacing: -0.6,
+  },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logout: {
     minHeight: 44,
-    paddingHorizontal: 15,
+    paddingHorizontal: 14,
     borderRadius: 999,
-    backgroundColor: steadTheme.mist,
+    borderWidth: 1.5,
+    borderColor: steadTheme.navy,
+    backgroundColor: 'transparent',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -253,11 +274,11 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: steadTheme.mist,
+    backgroundColor: '#26251f',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: steadTheme.blue, fontWeight: '700' },
+  avatarText: { color: steadTheme.white, fontWeight: '700', fontSize: 15 },
   back: {
     width: 44,
     height: 44,
