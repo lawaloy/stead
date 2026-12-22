@@ -161,16 +161,22 @@ export default function DashboardScreen() {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={query.refetch}
+            refreshing={query.isRefetching || planQuery.isRefetching}
+            onRefresh={() => {
+              void query.refetch();
+              void planQuery.refetch();
+            }}
           />
         }
       >
         {query.isRefetchError ? (
           <RetryFeedback
             message="Could not refresh dashboard. Showing your last saved metrics."
-            onRetry={query.refetch}
-            retrying={query.isRefetching}
+            onRetry={() => {
+              void query.refetch();
+              void planQuery.refetch();
+            }}
+            retrying={query.isRefetching || planQuery.isRefetching}
           />
         ) : null}
         <View style={styles.card}>

@@ -135,6 +135,7 @@ describe('stability dashboard screen', () => {
     await act(async () => refresh.props.onRefresh());
     expect(await screen.findByText('25%')).toBeOnTheScreen();
     expect(screen.getByText('71')).toBeOnTheScreen();
+    expect(getPlan).toHaveBeenCalledTimes(2);
   });
 
   it('refetches stability when the screen regains focus', async () => {
