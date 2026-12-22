@@ -145,4 +145,12 @@ and the later parser fixes in the 5.x line, without the breaking defaults in
 `plist` 6. `simple-plist` loads it with `require()`, which Node 24 supports.
 Remove the override when `simple-plist` depends on `plist` 5.0.1 or newer.
 
+Mobile also overrides `domutils` to 4.1.2. `react-native-svg` depends on
+`css-select` 5, which still requests `domutils` 3. There is no patched 3.x
+release for
+[GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf).
+`css-select` loads `domutils` as its default adapter, and the SVG parser
+passes its own adapter. Remove the override when `css-select` depends on
+`domutils` 4.1.0 or newer.
+
 </details>
