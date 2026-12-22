@@ -8,12 +8,14 @@ export const ScreenShell = ({
   children,
   scroll = true,
   canvas = 'default',
+  hideTitle = false,
 }: {
   title: string;
   children: React.ReactNode;
   /** When false, the shell does not wrap children in a ScrollView (e.g. screens with their own RefreshControl). */
   scroll?: boolean;
   canvas?: 'default' | 'paper';
+  hideTitle?: boolean;
 }) => {
   const paper = canvas === 'paper';
   return (
@@ -25,22 +27,26 @@ export const ScreenShell = ({
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
         >
-          <Text
-            style={[styles.title, paper && styles.paperTitle]}
-            accessibilityRole="header"
-          >
-            {title}
-          </Text>
+          {hideTitle ? null : (
+            <Text
+              style={[styles.title, paper && styles.paperTitle]}
+              accessibilityRole="header"
+            >
+              {title}
+            </Text>
+          )}
           <View style={styles.body}>{children}</View>
         </ScrollView>
       ) : (
         <View testID="screen-shell-static" style={styles.staticWrap}>
-          <Text
-            style={[styles.title, paper && styles.paperTitle]}
-            accessibilityRole="header"
-          >
-            {title}
-          </Text>
+          {hideTitle ? null : (
+            <Text
+              style={[styles.title, paper && styles.paperTitle]}
+              accessibilityRole="header"
+            >
+              {title}
+            </Text>
+          )}
           <View style={[styles.body, styles.bodyFlex]}>{children}</View>
         </View>
       )}
@@ -49,7 +55,7 @@ export const ScreenShell = ({
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f6f8fb' },
+  safe: { flex: 1, backgroundColor: steadTheme.paper },
   paper: { backgroundColor: steadTheme.paper },
   // Do not put flex:1 on ScrollView content — that prevents scrolling past the viewport.
   scrollContent: { padding: 18, gap: 16 },

@@ -43,5 +43,5 @@ env:
 - tapOn:
     id: auth-verify-otp
 - extendedWaitUntil:
-    visible: Your money
+    visible: You can spend
     timeout: 90000

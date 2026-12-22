@@ -203,12 +203,23 @@ export function CashFlowPreview({
                     )
                   }
                 >
+                  {entry.date ? (
+                    <View style={styles.tile}>
+                      <Text style={styles.tileDay}>{entry.date.slice(8)}</Text>
+                      <Text style={styles.tileMonth}>
+                        {new Date(
+                          `${entry.date}T00:00:00.000Z`,
+                        ).toLocaleDateString('en-GB', {
+                          month: 'short',
+                          timeZone: 'UTC',
+                        })}
+                      </Text>
+                    </View>
+                  ) : null}
                   <View style={styles.itemMain}>
                     <Text style={styles.itemName}>{title}</Text>
                     <Text style={styles.itemMeta}>
-                      {entry.date
-                        ? formatTransactionDate(entry.date)
-                        : 'Add a date'}
+                      {entry.kind === 'income' ? 'Payday' : 'Bill'}
                     </Text>
                   </View>
                   <Text
@@ -324,6 +335,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  tile: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: steadTheme.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileDay: { color: steadTheme.ink, fontWeight: '800', fontSize: 16 },
+  tileMonth: { color: steadTheme.muted, fontSize: 11, fontWeight: '700' },
   itemMain: { flex: 1, gap: 2 },
   itemName: { fontWeight: '800', color: steadTheme.navyDeep },
   itemMeta: { color: steadTheme.muted },
@@ -349,13 +370,13 @@ const styles = StyleSheet.create({
   },
   secondaryText: { color: steadTheme.navyDeep, fontWeight: '800' },
   result: {
-    backgroundColor: steadTheme.navyDeep,
-    padding: 14,
-    borderRadius: 16,
+    backgroundColor: steadTheme.clay,
+    padding: 16,
+    borderRadius: 20,
     gap: 4,
   },
   resultTitle: { color: steadTheme.white, fontWeight: '800', lineHeight: 22 },
   resultDetail: { color: steadTheme.heroMuted, lineHeight: 20 },
-  short: { backgroundColor: '#3a2a16' },
+  short: { backgroundColor: '#8f3b32' },
   error: { color: steadTheme.danger },
 });

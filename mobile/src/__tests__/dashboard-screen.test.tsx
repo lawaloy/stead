@@ -171,6 +171,62 @@ describe('stability dashboard screen', () => {
     expect(screen.getByText('Short')).toBeOnTheScreen();
   });
 
+  it('lists dated plan items through the next payday', async () => {
+    jest.mocked(getPlan).mockResolvedValue({
+      ...emptyPlan,
+      entries: [{ id: 'loan' }],
+      occurrences: [
+        {
+          entryId: 'food',
+          kind: 'essential',
+          name: 'Essentials',
+          amountKobo: 7_000_000,
+          date: '2027-02-01',
+          overdue: false,
+        },
+        {
+          entryId: 'pay',
+          kind: 'income',
+          name: 'Salary',
+          amountKobo: 10_000_000,
+          date: '2027-02-15',
+          overdue: false,
+        },
+        {
+          entryId: 'loan',
+          kind: 'repayment',
+          name: 'Loan',
+          amountKobo: 5_000_000,
+          date: '2027-02-16',
+          overdue: false,
+        },
+        {
+          entryId: 'goal',
+          kind: 'goal',
+          name: 'School fees',
+          amountKobo: 1_000_000,
+          date: '2027-02-10',
+          overdue: false,
+        },
+      ],
+      forecast: {
+        ...emptyPlan.forecast,
+        today: '2027-02-01',
+        lowestKobo: 3_000_000,
+        occurrences: [],
+      },
+    } as never);
+    await renderScreen();
+    expect(await screen.findByText('UNTIL PAYDAY')).toBeOnTheScreen();
+    expect(screen.getByText('Today')).toBeOnTheScreen();
+    expect(screen.getByText('Payday')).toBeOnTheScreen();
+    expect(screen.getByText('Repayment')).toBeOnTheScreen();
+    expect(screen.getByText('Goal')).toBeOnTheScreen();
+    expect(screen.getByText('Steady')).toBeOnTheScreen();
+    expect(screen.getByText(/Payday 15 Feb/)).toBeOnTheScreen();
+    expect(screen.getByText(/Lowest ₦30,000.00/)).toBeOnTheScreen();
+  });
+
   it('refetches stability when the screen regains focus', async () => {
     let release!: (value: DashboardStabilityResponse) => void;
     mockDashboard.mockReturnValueOnce(
@@ -381,9 +437,7 @@ describe('stability dashboard screen', () => {
     jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
     expect(
-      await screen.findByText(
-        'Add income and bills to see if the month holds.',
-      ),
+      await screen.findByText('Add income to see the next payday.'),
     ).toBeOnTheScreen();
   });
 });

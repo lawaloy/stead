@@ -54,43 +54,46 @@ const NAV = [
   },
 ] as const;
 
-const TopNav = () => {
+const TopBar = () => (
+  <SafeAreaView edges={['top']} style={styles.topSafe}>
+    <View style={styles.topRow}>
+      <Text style={styles.brand}>stead</Text>
+      <LogoutButton />
+    </View>
+  </SafeAreaView>
+);
+
+const BottomNav = () => {
   const pathname = usePathname();
   return (
-    <SafeAreaView edges={['top']} style={styles.navSafe}>
-      <View style={styles.navBlock}>
-        <View style={styles.navRow}>
-          <Text style={styles.brand}>Stead</Text>
-          <LogoutButton />
-        </View>
-        <View style={styles.navLinks}>
-          {NAV.map((item) => {
-            const active =
-              pathname === item.match ||
-              pathname.endsWith(item.match) ||
-              (item.match === '/dashboard' && pathname.includes('what-if'));
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                testID={item.id}
+    <SafeAreaView edges={['bottom']} style={styles.bottomSafe}>
+      <View style={styles.bottomRow}>
+        {NAV.map((item) => {
+          const active =
+            pathname === item.match ||
+            pathname.endsWith(item.match) ||
+            (item.match === '/dashboard' && pathname.includes('what-if'));
+          return (
+            <Link
+              key={item.id}
+              href={item.href}
+              testID={item.id}
+              style={StyleSheet.flatten([
+                styles.navItem,
+                active && styles.navItemActive,
+              ])}
+            >
+              <Text
                 style={StyleSheet.flatten([
-                  styles.navItem,
-                  active && styles.navItemActive,
+                  styles.navLabel,
+                  active && styles.navLabelActive,
                 ])}
               >
-                <Text
-                  style={StyleSheet.flatten([
-                    styles.navLabel,
-                    active && styles.navLabelActive,
-                  ])}
-                >
-                  {item.label}
-                </Text>
-              </Link>
-            );
-          })}
-        </View>
+                {item.label}
+              </Text>
+            </Link>
+          );
+        })}
       </View>
     </SafeAreaView>
   );
@@ -98,77 +101,90 @@ const TopNav = () => {
 
 export default function AppLayout() {
   return (
-    <>
-      <TopNav />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: steadTheme.paper },
-          headerShadowVisible: false,
-          headerTintColor: steadTheme.navy,
-          headerTitleStyle: { fontWeight: '700', color: steadTheme.navyDeep },
-          contentStyle: { backgroundColor: steadTheme.paper },
-        }}
-      >
-        <Stack.Screen name="dashboard" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="plan"
-          options={{ title: '', headerBackTitle: 'Money' }}
-        />
-        <Stack.Screen
-          name="what-if"
-          options={{ title: '', headerBackTitle: 'Money' }}
-        />
-        <Stack.Screen name="goal" options={{ title: 'Goal' }} />
-        <Stack.Screen name="transactions" options={{ title: 'Activity' }} />
-        <Stack.Screen name="balances" options={{ title: 'Balances' }} />
-        <Stack.Screen
-          name="add-transaction"
-          options={{ title: 'Add activity' }}
-        />
-        <Stack.Screen
-          name="import-transactions"
-          options={{ title: 'Import activity' }}
-        />
-        <Stack.Screen name="alerts" options={{ title: 'Alerts' }} />
-        <Stack.Screen name="account" options={{ title: 'Account' }} />
-      </Stack>
-    </>
+    <View style={styles.shell}>
+      <TopBar />
+      <View style={styles.stack}>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: steadTheme.paper },
+            headerShadowVisible: false,
+            headerTintColor: steadTheme.ink,
+            headerTitleStyle: { fontWeight: '700', color: steadTheme.ink },
+            contentStyle: { backgroundColor: steadTheme.paper },
+          }}
+        >
+          <Stack.Screen name="dashboard" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="plan"
+            options={{ title: '', headerBackTitle: 'Money' }}
+          />
+          <Stack.Screen
+            name="what-if"
+            options={{ title: '', headerBackTitle: 'Money' }}
+          />
+          <Stack.Screen name="goal" options={{ title: 'Goal' }} />
+          <Stack.Screen name="transactions" options={{ title: 'Activity' }} />
+          <Stack.Screen name="balances" options={{ title: 'Balances' }} />
+          <Stack.Screen
+            name="add-transaction"
+            options={{ title: 'Add activity' }}
+          />
+          <Stack.Screen
+            name="import-transactions"
+            options={{ title: 'Import activity' }}
+          />
+          <Stack.Screen name="alerts" options={{ title: 'Alerts' }} />
+          <Stack.Screen name="account" options={{ title: 'Account' }} />
+        </Stack>
+      </View>
+      <BottomNav />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  navSafe: { backgroundColor: steadTheme.navyDeep },
-  brand: {
-    color: steadTheme.white,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    marginRight: 4,
-  },
-  navBlock: { paddingHorizontal: 12, paddingBottom: 8, gap: 6 },
-  navRow: {
+  shell: { flex: 1, backgroundColor: steadTheme.paper },
+  stack: { flex: 1 },
+  topSafe: { backgroundColor: steadTheme.paper },
+  topRow: {
+    minHeight: 48,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
   },
-  navLinks: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
+  brand: {
+    color: steadTheme.ink,
+    fontWeight: '800',
+    fontSize: 22,
+    letterSpacing: -0.4,
   },
-  navItem: {
-    minHeight: 36,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-    justifyContent: 'center',
-  },
-  navItemActive: { backgroundColor: '#1d3b63' },
-  navLabel: { color: '#c5d2e6', fontWeight: '700', fontSize: 12 },
-  navLabelActive: { color: steadTheme.white },
   logout: {
     minHeight: 36,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     justifyContent: 'center',
   },
-  logoutText: { color: '#c5d2e6', fontWeight: '700', fontSize: 13 },
+  logoutText: { color: steadTheme.muted, fontWeight: '700', fontSize: 13 },
+  bottomSafe: {
+    backgroundColor: steadTheme.paper,
+    borderTopWidth: 1,
+    borderTopColor: steadTheme.line,
+  },
+  bottomRow: {
+    minHeight: 56,
+    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  navItem: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  navItemActive: { backgroundColor: 'transparent' },
+  navLabel: { color: steadTheme.muted, fontWeight: '700', fontSize: 12 },
+  navLabelActive: { color: steadTheme.clay, fontWeight: '800' },
 });

@@ -244,7 +244,7 @@ env:
     clearState: false
     clearKeychain: false
 - extendedWaitUntil:
-    visible: Your money
+    visible: You can spend
     timeout: 240000
 - extendedWaitUntil:
     visible: Native journey goal
@@ -299,4 +299,4 @@ env:
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000
-- assertNotVisible: Your money
+- assertNotVisible: You can spend

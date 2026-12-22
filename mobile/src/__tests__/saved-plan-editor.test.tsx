@@ -35,7 +35,8 @@ describe('saved plan editor', () => {
         onDelete={jest.fn()}
       />,
     );
-    expect(screen.getByText('16 Feb')).toBeOnTheScreen();
+    expect(screen.getAllByText('16').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Feb').length).toBeGreaterThan(0);
     expect(screen.getByText('Phone')).toBeOnTheScreen();
   });
 

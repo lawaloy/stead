@@ -18,13 +18,6 @@ import { HowThisWorks } from './how-this-works';
 import { DateEntry } from './date-entry';
 import { steadTheme } from '../theme';
 
-const shortDate = (value: string) =>
-  new Date(value).toLocaleDateString('en-NG', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  });
-
 const KINDS: PlanEntryKind[] = ['income', 'essential', 'repayment', 'goal'];
 const CADENCES: PlanCadence[] = ['one_off', 'biweekly', 'monthly'];
 
@@ -359,50 +352,40 @@ export function SavedPlan({
             const rightDate = nextDateFor.get(right.id) ?? right.dueOn;
             return leftDate.localeCompare(rightDate);
           })
-          .map((entry, index, sorted) => {
+          .map((entry) => {
             const next = nextDateFor.get(entry.id) ?? entry.dueOn;
-            const previous = sorted[index - 1];
-            const previousDate = previous
-              ? (nextDateFor.get(previous.id) ?? previous.dueOn)
-              : undefined;
             return (
-              <View key={entry.id} style={styles.group}>
-                {previousDate === next ? null : (
-                  <Text style={styles.groupDate}>{shortDate(next)}</Text>
-                )}
-                <Pressable
-                  key={entry.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${entry.name}, ${signedAmount(entry)}`}
-                  style={styles.row}
-                  onPress={() => openEdit(entry)}
+              <Pressable
+                key={entry.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${entry.name}, ${signedAmount(entry)}`}
+                style={styles.row}
+                onPress={() => openEdit(entry)}
+              >
+                <View style={styles.tile}>
+                  <Text style={styles.tileDay}>{next.slice(8, 10)}</Text>
+                  <Text style={styles.tileMonth}>
+                    {new Date(`${next}T00:00:00.000Z`).toLocaleDateString(
+                      'en-GB',
+                      { month: 'short', timeZone: 'UTC' },
+                    )}
+                  </Text>
+                </View>
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowName}>{entry.name}</Text>
+                  <Text style={styles.rowMeta}>
+                    {kindLabel(entry.kind)} · {cadenceLabel(entry.cadence)}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.rowAmount,
+                    entry.kind === 'income' ? styles.income : styles.cost,
+                  ]}
                 >
-                  <View
-                    style={[
-                      styles.kindMark,
-                      entry.kind === 'income'
-                        ? styles.kindIncome
-                        : styles.kindCost,
-                    ]}
-                  />
-                  <View style={styles.rowMain}>
-                    <Text style={styles.rowName}>{entry.name}</Text>
-                    <Text style={styles.rowMeta}>
-                      {kindLabel(entry.kind)} · {cadenceLabel(entry.cadence)}
-                    </Text>
-                  </View>
-                  <View style={styles.rowSide}>
-                    <Text
-                      style={[
-                        styles.rowAmount,
-                        entry.kind === 'income' ? styles.income : styles.cost,
-                      ]}
-                    >
-                      {signedAmount(entry)}
-                    </Text>
-                  </View>
-                </Pressable>
-              </View>
+                  {signedAmount(entry)}
+                </Text>
+              </Pressable>
             );
           })
       )}
@@ -440,23 +423,21 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: 12,
-    backgroundColor: steadTheme.navy,
+    backgroundColor: steadTheme.ink,
     justifyContent: 'center',
   },
   addPillText: { color: steadTheme.white, fontWeight: '800' },
   summary: {
-    backgroundColor: steadTheme.navyDeep,
+    backgroundColor: steadTheme.clay,
     borderRadius: 16,
     padding: 14,
     gap: 4,
   },
-  summaryShort: { backgroundColor: '#3a2a16' },
-  summaryPaused: { backgroundColor: '#24344c' },
+  summaryShort: { backgroundColor: '#8f3b32' },
+  summaryPaused: { backgroundColor: '#5c534c' },
   summaryTitle: { fontWeight: '800', color: steadTheme.white, fontSize: 18 },
   summaryDetail: { color: steadTheme.heroMuted, lineHeight: 20 },
   empty: { color: steadTheme.muted },
-  group: { gap: 6 },
-  groupDate: { color: steadTheme.muted, fontWeight: '700', marginTop: 4 },
   row: {
     minHeight: 64,
     paddingVertical: 12,
@@ -466,13 +447,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  kindMark: {
-    width: 8,
-    height: 36,
-    borderRadius: 999,
+  tile: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: steadTheme.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  kindIncome: { backgroundColor: steadTheme.good },
-  kindCost: { backgroundColor: steadTheme.navy },
+  tileDay: { color: steadTheme.ink, fontWeight: '800', fontSize: 16 },
+  tileMonth: { color: steadTheme.muted, fontSize: 11, fontWeight: '700' },
   rowMain: { flex: 1, gap: 2 },
   rowName: { fontWeight: '800', color: steadTheme.navyDeep, fontSize: 16 },
   rowMeta: { color: steadTheme.muted, lineHeight: 18 },
@@ -499,8 +483,8 @@ const styles = StyleSheet.create({
     backgroundColor: steadTheme.surface,
   },
   pillActive: {
-    backgroundColor: steadTheme.navy,
-    borderColor: steadTheme.navy,
+    backgroundColor: steadTheme.ink,
+    borderColor: steadTheme.ink,
   },
   pillText: { color: steadTheme.navyDeep, fontWeight: '700' },
   pillTextActive: { color: steadTheme.white },
@@ -525,7 +509,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: 12,
-    backgroundColor: steadTheme.navy,
+    backgroundColor: steadTheme.ink,
     justifyContent: 'center',
   },
   primaryButtonText: { color: steadTheme.white, fontWeight: '800' },
