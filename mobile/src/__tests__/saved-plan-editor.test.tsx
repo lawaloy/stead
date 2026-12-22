@@ -114,6 +114,11 @@ describe('saved plan editor', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
     expect(onDelete).toHaveBeenCalledWith('loan');
+    expect(screen.queryByLabelText('Plan entry name')).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'How this works' }),
+    );
+    expect(screen.getByText('Count each cost once.')).toBeOnTheScreen();
   });
 
   it('maps saved occurrences into preview bills and income, including kobo fractions', () => {

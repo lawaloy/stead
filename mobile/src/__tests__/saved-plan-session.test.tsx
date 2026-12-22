@@ -1,12 +1,14 @@
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import DashboardScreen from '../../app/(app)/dashboard';
+import PlanScreen from '../../app/(app)/plan';
+import WhatIfScreen from '../../app/(app)/what-if';
 import type {
   DashboardStabilityResponse,
   PlanResponse,
@@ -22,6 +24,7 @@ import { queryClient } from '../lib/query-client';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
+  useRouter: () => ({ push: jest.fn() }),
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('react-native-safe-area-context', () => {
@@ -160,13 +163,14 @@ const savedPlan: PlanResponse = {
 
 describe('saved plan across sessions', () => {
   beforeEach(() => {
+    cleanup();
     queryClient.clear();
     jest.clearAllMocks();
     jest.mocked(getDashboardStability).mockResolvedValue(snapshot);
     jest.mocked(getPlan).mockResolvedValue(savedPlan);
   });
 
-  it('reopens the delayed-payday plan and keeps scenario edits off the saved entries', async () => {
+  it('reopens the delayed-payday plan without opening the editor', async () => {
     const delayed = previewCashFlow({
       snapshot,
       today: '2027-02-01',
@@ -189,17 +193,22 @@ describe('saved plan across sessions', () => {
 
     await render(
       <QueryClientProvider client={queryClient}>
-        <DashboardScreen />
+        <PlanScreen />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText('Saved plan')).toBeOnTheScreen();
+    expect(await screen.findByText('Coming up')).toBeOnTheScreen();
     expect(screen.getByText('Essentials')).toBeOnTheScreen();
     expect(screen.getByText('Loan')).toBeOnTheScreen();
-    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
+    expect(screen.queryByLabelText('Plan entry name')).toBeNull();
+  });
 
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Try a what-if' }),
+  it('keeps delayed-payday scenario edits off the saved entries', async () => {
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <WhatIfScreen />
+      </QueryClientProvider>,
     );
+    await screen.findByRole('button', { name: 'Adjust Salary' });
     await fireEvent.changeText(
       screen.getByLabelText('Purchase price in naira'),
       '50000',
@@ -208,11 +217,11 @@ describe('saved plan across sessions', () => {
       screen.getByRole('button', { name: 'Adjust Salary' }),
     );
     await fireEvent.changeText(
-      screen.getByLabelText('Income 3 date'),
+      await screen.findByLabelText('Income 3 date'),
       '2027-02-26',
     );
     expect(
-      await screen.findByText(/First gap on 16 Feb 2027: ₦20,000.00 short/),
+      await screen.findByText(/16 Feb 2027: ₦20,000.00 short/),
     ).toBeOnTheScreen();
     expect(updatePlanEntry).not.toHaveBeenCalled();
     expect(createPlanEntry).not.toHaveBeenCalled();
@@ -233,12 +242,11 @@ describe('saved plan across sessions', () => {
     });
     await render(
       <QueryClientProvider client={queryClient}>
-        <DashboardScreen />
+        <PlanScreen />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText('Saved plan')).toBeOnTheScreen();
-    expect(screen.queryByText('Try a what-if')).toBeNull();
-    expect(screen.getByText('Forecast paused')).toBeOnTheScreen();
+    expect(await screen.findByText('Coming up')).toBeOnTheScreen();
+    expect(screen.getByText('Plan check paused')).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', { name: 'Add plan entry' }),
     );

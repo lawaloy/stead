@@ -176,8 +176,8 @@ export function SavedPlan({
   const summary = paused
     ? {
         tone: 'paused' as const,
-        title: 'Forecast paused',
-        detail: 'Check balances to see if this plan holds.',
+        title: 'Plan check paused',
+        detail: 'Confirm balances to see if this plan holds.',
       }
     : forecast?.firstGap
       ? {
@@ -189,7 +189,7 @@ export function SavedPlan({
         ? {
             tone: 'ok' as const,
             title: 'This plan holds',
-            detail: `Smallest buffer: ${formatKoboAsNaira(forecast.lowestKobo)}.`,
+            detail: `Lowest point: ${formatKoboAsNaira(forecast.lowestKobo)}.`,
           }
         : null;
 
@@ -197,7 +197,7 @@ export function SavedPlan({
     <View style={styles.card}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.heading}>
-          Saved plan
+          Coming up
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -222,38 +222,6 @@ export function SavedPlan({
           <Text style={styles.summaryDetail}>{summary.detail}</Text>
         </View>
       ) : null}
-      {entries.length === 0 ? (
-        <Text style={styles.empty}>No saved income or bills yet.</Text>
-      ) : (
-        entries.map((entry) => {
-          const next = nextDateFor.get(entry.id) ?? entry.dueOn;
-          return (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${entry.name}, ${signedAmount(entry)}`}
-              style={styles.row}
-              onPress={() => openEdit(entry)}
-            >
-              <View style={styles.rowMain}>
-                <Text style={styles.rowName}>{entry.name}</Text>
-                <Text style={styles.rowMeta}>
-                  {kindLabel(entry.kind)} · {cadenceLabel(entry.cadence)} · Next{' '}
-                  {formatTransactionDate(next)}
-                </Text>
-              </View>
-              <Text
-                style={[
-                  styles.rowAmount,
-                  entry.kind === 'income' ? styles.income : styles.cost,
-                ]}
-              >
-                {signedAmount(entry)}
-              </Text>
-            </Pressable>
-          );
-        })
-      )}
       {formOpen ? (
         <View style={styles.form}>
           <Text style={styles.formTitle}>
@@ -377,7 +345,38 @@ export function SavedPlan({
             </Pressable>
           </View>
         </View>
-      ) : null}
+      ) : entries.length === 0 ? (
+        <Text style={styles.empty}>No income or bills saved yet.</Text>
+      ) : (
+        entries.map((entry) => {
+          const next = nextDateFor.get(entry.id) ?? entry.dueOn;
+          return (
+            <Pressable
+              key={entry.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${entry.name}, ${signedAmount(entry)}`}
+              style={styles.row}
+              onPress={() => openEdit(entry)}
+            >
+              <View style={styles.rowMain}>
+                <Text style={styles.rowName}>{entry.name}</Text>
+                <Text style={styles.rowMeta}>
+                  {kindLabel(entry.kind)} · {cadenceLabel(entry.cadence)} · Next{' '}
+                  {formatTransactionDate(next)}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.rowAmount,
+                  entry.kind === 'income' ? styles.income : styles.cost,
+                ]}
+              >
+                {signedAmount(entry)}
+              </Text>
+            </Pressable>
+          );
+        })
+      )}
       {!formOpen && error ? (
         <Text
           accessibilityRole="alert"
@@ -409,8 +408,8 @@ const styles = StyleSheet.create({
   },
   heading: { fontWeight: '800', fontSize: 18, color: '#0f1c2f' },
   addPill: {
-    minHeight: 36,
-    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingHorizontal: 14,
     borderRadius: 999,
     backgroundColor: '#164fa2',
     justifyContent: 'center',
@@ -452,7 +451,7 @@ const styles = StyleSheet.create({
   formTitle: { fontWeight: '700', color: '#25324a' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,

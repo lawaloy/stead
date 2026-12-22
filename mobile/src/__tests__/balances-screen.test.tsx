@@ -40,6 +40,7 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   Link: ({ children }: { children: React.ReactNode }) => children,
   useFocusEffect: () => undefined,
+  useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('../lib/auth-state', () => ({
   useAuth: () => ({ token: 'test-session' }),
@@ -240,16 +241,19 @@ it('hides both spending and preview until the balance is reconciled', async () =
   await open(<DashboardScreen />);
   expect(await screen.findByText('Missing transfer')).toBeOnTheScreen();
   expect(screen.queryByText('₦10,000.00')).toBeNull();
-  expect(screen.queryByText('Try a what-if')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Try a change' })).toBeNull();
   const refresh = screen.getByTestId('dashboard-refresh').props
     .refreshControl as React.ReactElement<{ onRefresh: () => void }>;
   await act(async () => refresh.props.onRefresh());
   expect(
     await screen.findByText(/Check the closing balances for today/),
   ).toBeOnTheScreen();
-  expect(screen.queryByText('Try a what-if')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Try a change' })).toBeNull();
   await act(async () => refresh.props.onRefresh());
   expect(await screen.findByText('₦10,000.00')).toBeOnTheScreen();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'See the numbers' }),
+  );
   expect(
     screen.getByText(/Unassigned after goal savings: ₦15,000.00/),
   ).toBeOnTheScreen();

@@ -43,5 +43,5 @@ env:
 - tapOn:
     id: auth-verify-otp
 - extendedWaitUntil:
-    visible: Stability Dashboard
+    visible: Your money
     timeout: 90000

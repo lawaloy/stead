@@ -15,12 +15,12 @@ one preference does not implicitly enable the other.
 | ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tracked balance               | How much is in the accounts I checked through today (UTC)?                     | Each account starts from the opening amount you supply. Stead does not fetch live balances.                                                                       |
 | Unassigned after goal savings | How much cash have I yet to assign to this goal?                               | Some of this cash may still be needed to reach the goal or pay bills.                                                                                             |
-| Safe To Spend                 | How much of that balance is left after reserving the full active goal now?     | The estimate excludes other unpaid bills and expected pay. It shows zero when the target exceeds the balance and reports the gap separately.                      |
-| Saved plan                    | Which income, essentials, repayments and extra goals have I already committed? | Entries persist across sessions. Multiple active `Goal` records are still pending. Leave out the current active goal and anything already in the tracked balance. |
-| Try a plan                    | If the dates and amounts I enter hold, which payment could fall short first?   | The preview starts from the saved plan. Scenario edits stay local and never change the saved entries. It cannot anticipate missing expenses by itself.            |
+| You can spend                 | How much of that balance is left after reserving the full active goal now?     | The estimate excludes other unpaid bills and expected pay. It shows zero when the target exceeds the balance and reports the gap separately.                      |
+| Your plan                     | Which income, essentials, repayments and extra goals have I already committed? | Entries persist across sessions. Multiple active `Goal` records are still pending. Leave out the current active goal and anything already in the tracked balance. |
+| Try a change                  | If the dates and amounts I enter hold, which payment could fall short first?   | The preview starts from the saved plan. Scenario edits stay local and never change the saved entries. It cannot anticipate missing expenses by itself.            |
 
 For example, the [delayed payday scenario](overview.md#a-delayed-payday)
-starts with ₦240,000 tracked and a ₦90,000 goal. **Safe To Spend shows
+starts with ₦240,000 tracked and a ₦90,000 goal. **You can spend shows
 ₦150,000 before other bills.** Include ₦70,000 of essentials, a ₦50,000
 purchase and a ₦50,000 loan payment in the preview. If pay arrives after
 the loan falls due, **the loan is ₦20,000 short**. Changing the payday in

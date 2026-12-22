@@ -9,7 +9,7 @@ import {
 } from '../lib/transactions';
 import { HowThisWorks } from './how-this-works';
 
-type Draft = PlanEntry & { id: number };
+type Draft = PlanEntry & { id: number; slot: number };
 
 function describePlan(
   result: ReturnType<typeof previewCashFlow>,
@@ -20,13 +20,13 @@ function describePlan(
   if (dated) {
     if (!firstGap) {
       return {
-        message: 'All listed commitments fit if income arrives as entered.',
-        detail: `Smallest buffer: ${formatKoboAsNaira(lowest)}.`,
+        message: 'Everything listed still fits.',
+        detail: `Lowest point: ${formatKoboAsNaira(lowest)}.`,
       };
     }
     const names = firstGap.names.join(', ') || 'opening balance';
     return {
-      message: `First gap on ${formatTransactionDate(firstGap.date)}: ${formatKoboAsNaira(firstGap.amount)} short for ${names}.`,
+      message: `${formatTransactionDate(firstGap.date)}: ${formatKoboAsNaira(firstGap.amount)} short for ${names}.`,
       detail:
         purchaseLimit > 0
           ? `Reducing today’s purchase to ${formatKoboAsNaira(purchaseLimit)} would cover all listed commitments.`
@@ -69,8 +69,11 @@ export function CashFlowPreview({
   initialEntries?: PlanEntry[];
 }) {
   const seed = () =>
-    initialEntries.map((entry, index) => ({ ...entry, id: index }));
-  const [expanded, setExpanded] = useState(false);
+    initialEntries.map((entry, index) => ({
+      ...entry,
+      id: index,
+      slot: index + 1,
+    }));
   const [purchase, setPurchase] = useState('');
   const [bills, setBills] = useState('');
   const [entries, setEntries] = useState<Draft[]>(seed);
@@ -80,7 +83,7 @@ export function CashFlowPreview({
     const id = nextId.current++;
     setEntries((rows) => [
       ...rows,
-      { id, kind, name: '', naira: '', date: '' },
+      { id, slot: id + 1, kind, name: '', naira: '', date: '' },
     ]);
     setEditingId(id);
   };
@@ -102,51 +105,47 @@ export function CashFlowPreview({
 
   return (
     <View style={styles.card}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel="Try a what-if"
-        style={styles.header}
-        onPress={() => setExpanded((value) => !value)}
-      >
-        <View style={styles.headerCopy}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            Try a what-if
-          </Text>
-          <Text style={styles.subtitle}>
-            Test a purchase or late payday without changing your saved plan
-          </Text>
-        </View>
-        <Text style={styles.toggle}>{expanded ? 'Hide' : 'Show'}</Text>
-      </Pressable>
-      {expanded ? (
-        <View style={styles.body}>
-          <View style={styles.quickRow}>
-            <View style={styles.quickField}>
-              <Text style={styles.label}>Purchase today</Text>
-              <TextInput
-                accessibilityLabel="Purchase price in naira"
-                keyboardType="decimal-pad"
-                placeholder="0.00"
-                style={styles.input}
-                value={purchase}
-                onChangeText={setPurchase}
-              />
-            </View>
-            <View style={styles.quickField}>
-              <Text style={styles.label}>Extra bills</Text>
-              <TextInput
-                accessibilityLabel="Other upcoming bills in naira, optional"
-                keyboardType="decimal-pad"
-                placeholder="0.00"
-                style={styles.input}
-                value={bills}
-                onChangeText={setBills}
-              />
-            </View>
+      <View style={styles.headerCopy}>
+        <Text style={styles.subtitle}>
+          Changes stay on this screen. Your saved plan is unchanged.
+        </Text>
+      </View>
+      <View style={styles.body}>
+        <View style={styles.quickRow}>
+          <View style={styles.quickField}>
+            <Text style={styles.label}>Buy today</Text>
+            <TextInput
+              accessibilityLabel="Purchase price in naira"
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+              style={styles.input}
+              value={purchase}
+              onChangeText={setPurchase}
+            />
           </View>
-          {entries.map((entry, index) => {
-            const label = `${entry.kind === 'bill' ? 'Bill' : 'Income'} ${index + 1}`;
+          <View style={styles.quickField}>
+            <Text style={styles.label}>Other bills</Text>
+            <TextInput
+              accessibilityLabel="Other upcoming bills in naira, optional"
+              keyboardType="decimal-pad"
+              placeholder="Optional"
+              style={styles.input}
+              value={bills}
+              onChangeText={setBills}
+            />
+          </View>
+        </View>
+        {[...entries]
+          .sort((left, right) => {
+            if (!left.date && !right.date) return left.slot - right.slot;
+            if (!left.date) return 1;
+            if (!right.date) return -1;
+            return (
+              left.date.localeCompare(right.date) || left.slot - right.slot
+            );
+          })
+          .map((entry) => {
+            const label = `${entry.kind === 'bill' ? 'Bill' : 'Income'} ${entry.slot}`;
             const title = entry.name.trim() || label;
             const open = editingId === entry.id;
             return (
@@ -220,51 +219,50 @@ export function CashFlowPreview({
               </View>
             );
           })}
-          <View style={styles.actions}>
-            <Pressable
-              accessibilityRole="button"
-              style={styles.secondary}
-              onPress={() => add('bill')}
-            >
-              <Text style={styles.secondaryText}>Add bill</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              style={styles.secondary}
-              onPress={() => add('income')}
-            >
-              <Text style={styles.secondaryText}>Add income</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Reset what-if"
-              style={styles.secondary}
-              onPress={reset}
-            >
-              <Text style={styles.secondaryText}>Reset</Text>
-            </Pressable>
-          </View>
-          {result && 'error' in result ? (
-            <Text
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={styles.error}
-            >
-              {result.error}
-            </Text>
-          ) : result ? (
-            <View style={[styles.result, result.short && styles.short]}>
-              <Text accessibilityLiveRegion="polite" style={styles.label}>
-                {result.message}
-              </Text>
-              {result.detail ? (
-                <Text style={styles.subtitle}>{result.detail}</Text>
-              ) : null}
-            </View>
-          ) : null}
-          <HowThisWorks />
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.secondary}
+            onPress={() => add('bill')}
+          >
+            <Text style={styles.secondaryText}>Add bill</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.secondary}
+            onPress={() => add('income')}
+          >
+            <Text style={styles.secondaryText}>Add income</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reset what-if"
+            style={styles.secondary}
+            onPress={reset}
+          >
+            <Text style={styles.secondaryText}>Reset</Text>
+          </Pressable>
         </View>
-      ) : null}
+        {result && 'error' in result ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={styles.error}
+          >
+            {result.error}
+          </Text>
+        ) : result ? (
+          <View style={[styles.result, result.short && styles.short]}>
+            <Text accessibilityLiveRegion="polite" style={styles.label}>
+              {result.message}
+            </Text>
+            {result.detail ? (
+              <Text style={styles.subtitle}>{result.detail}</Text>
+            ) : null}
+          </View>
+        ) : null}
+        <HowThisWorks />
+      </View>
     </View>
   );
 }
@@ -278,17 +276,8 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
-  header: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  headerCopy: { flex: 1, gap: 2 },
-  heading: { fontWeight: '800', fontSize: 18, color: '#0f1c2f' },
+  headerCopy: { gap: 2 },
   subtitle: { color: '#465874', lineHeight: 20 },
-  toggle: { color: '#164fa2', fontWeight: '700' },
   body: { gap: 12, paddingTop: 4 },
   quickRow: { flexDirection: 'row', gap: 10 },
   quickField: { flex: 1, gap: 6 },

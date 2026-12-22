@@ -9,21 +9,17 @@ import {
 } from '@testing-library/react-native';
 import DashboardScreen from '../../app/(app)/dashboard';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
-import {
-  createPlanEntry,
-  deletePlanEntry,
-  getDashboardStability,
-  getPlan,
-  updatePlanEntry,
-} from '../lib/api';
+import { getDashboardStability, getPlan } from '../lib/api';
 import { queryClient } from '../lib/query-client';
 
 let onFocus: (() => void) | undefined;
+const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => {
     onFocus = effect;
   },
+  useRouter: () => ({ push: mockPush }),
 }));
 jest.mock('react-native-safe-area-context', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -97,15 +93,10 @@ const renderScreen = () =>
     </QueryClientProvider>,
   );
 
-const expandWhatIf = async () => {
-  await fireEvent.press(
-    await screen.findByRole('button', { name: 'Try a what-if' }),
-  );
-};
-
 describe('stability dashboard screen', () => {
   beforeEach(() => {
     onFocus = undefined;
+    mockPush.mockReset();
     queryClient.clear();
     jest.clearAllMocks();
     mockDashboard.mockResolvedValue(stability);
@@ -128,9 +119,11 @@ describe('stability dashboard screen', () => {
 
     await act(async () => release(stability));
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText('WARNING')).toBeOnTheScreen();
-    expect(screen.getByText('17%')).toBeOnTheScreen();
-    expect(screen.getByText('65')).toBeOnTheScreen();
+    expect(screen.getByText('Needs a closer look')).toBeOnTheScreen();
+    expect(screen.getByText(/17% set aside/)).toBeOnTheScreen();
+    expect(screen.getByText('You can spend')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Plan entry name')).toBeNull();
+    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
 
     mockDashboard.mockResolvedValueOnce({
       ...stability,
@@ -139,8 +132,11 @@ describe('stability dashboard screen', () => {
     const refresh = screen.getByTestId('dashboard-refresh').props
       .refreshControl as React.ReactElement<{ onRefresh: () => void }>;
     await act(async () => refresh.props.onRefresh());
-    expect(await screen.findByText('25%')).toBeOnTheScreen();
-    expect(screen.getByText('71')).toBeOnTheScreen();
+    expect(await screen.findByText(/25% set aside/)).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'See the numbers' }),
+    );
+    expect(screen.getByText('Score 71')).toBeOnTheScreen();
     expect(getPlan).toHaveBeenCalledTimes(2);
   });
 
@@ -157,103 +153,25 @@ describe('stability dashboard screen', () => {
     expect(mockDashboard).toHaveBeenCalledTimes(1);
 
     await act(async () => release(stability));
-    expect(await screen.findByText('17%')).toBeOnTheScreen();
+    expect(await screen.findByText(/17% set aside/)).toBeOnTheScreen();
 
     mockDashboard.mockResolvedValueOnce({
       ...stability,
       metrics: { ...stability.metrics, readinessPct: 20, stabilityScore: 16 },
     });
     await act(async () => onFocus?.());
-    expect(await screen.findByText('20%')).toBeOnTheScreen();
-    expect(screen.getByText('16')).toBeOnTheScreen();
+    expect(await screen.findByText(/20% set aside/)).toBeOnTheScreen();
     expect(mockDashboard).toHaveBeenCalledTimes(2);
   });
 
-  it('checks a purchase and other bills to the kobo without another request', async () => {
+  it('opens the plan and what-if from the first screen', async () => {
     await renderScreen();
-    await expandWhatIf();
-    const price = await screen.findByLabelText('Purchase price in naira');
-    const bills = screen.getByLabelText(
-      'Other upcoming bills in naira, optional',
-    );
-    await fireEvent.changeText(price, '40,000');
-    await fireEvent.changeText(bills, '0.00');
-    expect(
-      screen.getByText(/₦10,000.00 left above the target/),
-    ).toBeOnTheScreen();
-    await fireEvent.changeText(bills, '10000');
-    expect(screen.getByText(/cover the target exactly/)).toBeOnTheScreen();
-    await fireEvent.changeText(price, '40000.01');
-    expect(screen.getByText(/₦0.01 short of the target/)).toBeOnTheScreen();
-    expect(screen.getByText(/up to ₦40,000.00/)).toBeOnTheScreen();
-    await fireEvent.changeText(bills, '');
-    expect(
-      screen.getByText(/₦9,999.99 left above the target/),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('₦50,000.00')).toBeOnTheScreen();
-    expect(mockDashboard).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the first bill at risk when income is delayed, even without a purchase', async () => {
-    await renderScreen();
-    await expandWhatIf();
     await fireEvent.press(
-      await screen.findByRole('button', { name: 'Add bill' }),
+      await screen.findByRole('button', { name: 'Open your plan' }),
     );
-    expect(screen.getByRole('alert')).toHaveTextContent(/Bill 1 needs/);
-    await fireEvent.changeText(
-      screen.getByLabelText('Bill 1 amount in naira'),
-      '70,000',
-    );
-    expect(screen.getByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);
-    await fireEvent.changeText(screen.getByLabelText('Bill 1 name'), 'Tuition');
-    await fireEvent.changeText(
-      screen.getByLabelText('Bill 1 date'),
-      '2099-01-15',
-    );
-    expect(screen.getByText(/₦20,000.00 short for Tuition/)).toBeOnTheScreen();
-    expect(screen.getByText(/Largest gap/)).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Add income' }));
-    await fireEvent.changeText(
-      screen.getByLabelText('Income 2 amount in naira'),
-      '100000',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Income 2 date'),
-      '2099-01-14',
-    );
-    expect(screen.getByText(/All listed commitments fit/)).toBeOnTheScreen();
-    expect(
-      screen.getByText(/before other bills and excludes future pay/),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText(/without changing your saved plan/),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText('Tracked balance: ₦1,250,000.00'),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('₦50,000.00')).toBeOnTheScreen();
-    const price = screen.getByLabelText('Purchase price in naira');
-    await fireEvent.changeText(price, '60000');
-    expect(
-      screen.getByText(/Reducing today’s purchase to ₦50,000.00/),
-    ).toBeOnTheScreen();
-    await fireEvent.changeText(price, '');
-    await fireEvent.changeText(
-      screen.getByLabelText('Income 2 date'),
-      '2099-01-16',
-    );
-    expect(
-      screen.getByText(/First gap .*₦20,000.00 short for Tuition/),
-    ).toBeOnTheScreen();
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Adjust Tuition' }),
-    );
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Remove Bill 1' }),
-    );
-    expect(screen.queryByText(/First gap/)).toBeNull();
-    expect(mockDashboard).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/(app)/plan');
+    await fireEvent.press(screen.getByRole('button', { name: 'Try a change' }));
+    expect(mockPush).toHaveBeenCalledWith('/(app)/what-if');
   });
 
   it('adds a purchase to the existing cash gap even with unassigned money', async () => {
@@ -270,44 +188,6 @@ describe('stability dashboard screen', () => {
     expect(
       await screen.findByText(/₦50,000.00 more to cover/),
     ).toBeOnTheScreen();
-    await expandWhatIf();
-    await fireEvent.changeText(
-      screen.getByLabelText('Purchase price in naira'),
-      '20,000',
-    );
-    expect(
-      screen.getByText(/₦70,000.00 short of the target/),
-    ).toBeOnTheScreen();
-    expect(screen.queryByText(/A purchase of up to/)).toBeNull();
-  });
-
-  it('removes a previous estimate for invalid, unsafe or cleared inputs', async () => {
-    await renderScreen();
-    await expandWhatIf();
-    const price = await screen.findByLabelText('Purchase price in naira');
-    const bills = screen.getByLabelText(
-      'Other upcoming bills in naira, optional',
-    );
-    await fireEvent.changeText(price, '10');
-    expect(screen.getByText(/left above the target/)).toBeOnTheScreen();
-    await fireEvent.changeText(bills, '-10');
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      /valid amount for bills/,
-    );
-    expect(screen.queryByText(/left above the target/)).toBeNull();
-    await fireEvent.changeText(bills, '');
-    await fireEvent.changeText(price, '1,25');
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      /positive purchase price/,
-    );
-    await fireEvent.changeText(price, '90071992547409.91');
-    await fireEvent.changeText(bills, '50001');
-    expect(screen.getByRole('alert')).toHaveTextContent(/too large/);
-    await fireEvent.changeText(price, '');
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText(/₦1.00 short of the target/)).toBeOnTheScreen();
-    await fireEvent.changeText(bills, '');
-    expect(screen.queryByText(/short of the target/)).toBeNull();
   });
 
   it('shows the immediate gap and a negative tracked balance when the goal is due', async () => {
@@ -327,22 +207,19 @@ describe('stability dashboard screen', () => {
       },
     });
     await renderScreen();
-    expect(
-      await screen.findByText('Tracked balance: -₦5,000.00'),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('Amount still to set aside')).toBeOnTheScreen();
+    expect(await screen.findByText('At risk')).toBeOnTheScreen();
     expect(screen.getByText(/₦1,205,000.00 more to cover/)).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'See the numbers' }),
+    );
+    expect(screen.getByText('Tracked balance: -₦5,000.00')).toBeOnTheScreen();
+    expect(screen.getByText('Amount still to set aside')).toBeOnTheScreen();
     expect(screen.queryByText('Required Monthly Pace')).toBeNull();
   });
 
   it('keeps cached metrics when a focus refresh fails', async () => {
     await renderScreen();
-    expect(await screen.findByText('17%')).toBeOnTheScreen();
-    await expandWhatIf();
-    await fireEvent.changeText(
-      screen.getByLabelText('Purchase price in naira'),
-      '100',
-    );
+    expect(await screen.findByText(/17% set aside/)).toBeOnTheScreen();
 
     mockDashboard.mockRejectedValue(new Error('Offline'));
     await act(async () => {
@@ -358,7 +235,7 @@ describe('stability dashboard screen', () => {
     });
 
     expect(screen.getByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText('17%')).toBeOnTheScreen();
+    expect(screen.getByText(/17% set aside/)).toBeOnTheScreen();
     expect(
       await screen.findByRole(
         'alert',
@@ -369,14 +246,10 @@ describe('stability dashboard screen', () => {
       ),
     ).toBeOnTheScreen();
     expect(screen.queryByText('₦50,000.00')).toBeNull();
-    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
-    expect(screen.queryByText(/left above the target/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try a change' })).toBeNull();
     mockDashboard.mockResolvedValueOnce(stability);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
-    await expandWhatIf();
-    expect(
-      await screen.findByLabelText('Purchase price in naira'),
-    ).toHaveDisplayValue('');
+    expect(await screen.findByText('₦50,000.00')).toBeOnTheScreen();
   });
 
   it('shows a missing-goal state instead of fabricated metrics', async () => {
@@ -387,7 +260,7 @@ describe('stability dashboard screen', () => {
     await renderScreen();
 
     expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
-    expect(screen.queryByText('Readiness')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/set aside/)).not.toBeOnTheScreen();
     expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
   });
 
@@ -413,7 +286,7 @@ describe('stability dashboard screen', () => {
     });
 
     expect(screen.getByText('No active goal found')).toBeOnTheScreen();
-    expect(screen.queryByText('Readiness')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/set aside/)).not.toBeOnTheScreen();
     expect(
       await screen.findByRole(
         'alert',
@@ -446,7 +319,21 @@ describe('stability dashboard screen', () => {
     );
   });
 
-  it('retries a failed saved-plan read and saves plan edits through the API', async () => {
+  it('sends the customer to balances when spending is paused', async () => {
+    mockDashboard.mockResolvedValue({
+      ...stability,
+      balanceIssues: ['Missing transfer'],
+      checkedThrough: null,
+    });
+    await renderScreen();
+    expect(await screen.findByText('Missing transfer')).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Check balances' }),
+    );
+    expect(mockPush).toHaveBeenCalledWith('/(app)/balances');
+  });
+
+  it('retries a failed saved-plan read from the first screen', async () => {
     jest.mocked(getPlan).mockRejectedValue(new Error('Offline'));
     await renderScreen();
     expect(
@@ -456,63 +343,12 @@ describe('stability dashboard screen', () => {
         { timeout: 3_000 },
       ),
     ).toBeOnTheScreen();
-    jest.mocked(getPlan).mockResolvedValue({
-      ...emptyPlan,
-      entries: [
-        {
-          id: 'loan',
-          userId: 'user_1',
-          kind: 'repayment',
-          name: 'Loan',
-          amountKobo: 5_000_000,
-          startsOn: '2099-01-16',
-          dueOn: '2099-01-16',
-          cadence: 'one_off',
-          endsOn: null,
-          goalId: null,
-          createdAt: '2027-02-01T12:00:00.000Z',
-          updatedAt: '2027-02-01T12:00:00.000Z',
-        },
-      ],
-    } as never);
+    jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText(/Repayment · One-off/)).toBeOnTheScreen();
-
-    jest.mocked(createPlanEntry).mockResolvedValue({} as never);
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Add plan entry' }),
-    );
-    await fireEvent.changeText(screen.getByLabelText('Plan entry name'), 'Pay');
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry amount in naira'),
-      '100000',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date'),
-      '2099-01-15',
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
-    await waitFor(() => expect(createPlanEntry).toHaveBeenCalled());
-
-    jest.mocked(updatePlanEntry).mockRejectedValueOnce(new Error('nope'));
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Loan, -₦50,000.00' }),
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(
       await screen.findByText(
-        'Could not save the plan. Check the entry and retry.',
+        'Add income and bills to see if the month holds.',
       ),
     ).toBeOnTheScreen();
-
-    jest.mocked(deletePlanEntry).mockResolvedValue({ ok: true, id: 'loan' });
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Loan, -₦50,000.00' }),
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
-    await waitFor(() =>
-      expect(deletePlanEntry).toHaveBeenCalledWith('loan', expect.anything()),
-    );
   });
 });

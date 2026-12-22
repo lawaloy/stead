@@ -244,7 +244,7 @@ env:
     clearState: false
     clearKeychain: false
 - extendedWaitUntil:
-    visible: Stability Dashboard
+    visible: Your money
     timeout: 240000
 - extendedWaitUntil:
     visible: Native journey goal
@@ -282,7 +282,7 @@ env:
 - extendedWaitUntil:
     visible: '0%'
     timeout: 60000
-- assertVisible: Safe To Spend
+- assertVisible: You can spend
 
 - runFlow: import-statement.yaml
 
@@ -299,4 +299,4 @@ env:
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000
-- assertNotVisible: Stability Dashboard
+- assertNotVisible: Your money

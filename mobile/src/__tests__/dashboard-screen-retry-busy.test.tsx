@@ -8,6 +8,7 @@ import { sessionQueryKeys } from '../lib/session-query-cache';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
+  useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('react-native-safe-area-context', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -131,6 +132,6 @@ describe('dashboard screen retry busy guard', () => {
     ).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.getByText('Annual rent')).toBeOnTheScreen();
-    expect(screen.getByText('17%')).toBeOnTheScreen();
+    expect(screen.getByText(/17% set aside/)).toBeOnTheScreen();
   });
 });

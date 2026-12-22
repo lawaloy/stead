@@ -1,57 +1,32 @@
-import React, { useCallback } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import {
-  createPlanEntry,
-  deletePlanEntry,
-  getDashboardStability,
-  getPlan,
-  updatePlanEntry,
-} from '../../src/lib/api';
+import { getDashboardStability, getPlan } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { sessionQueryKeys } from '../../src/lib/session-query-cache';
 import { ScreenShell } from '../../src/components/screen-shell';
-import { CashFlowPreview } from '../../src/components/cash-flow-preview';
-import { SavedPlan } from '../../src/components/saved-plan';
-import { occurrenceToPreviewEntry } from '../../src/lib/cash-flow-preview';
+import { planningIssues, statusCopy } from '../../src/lib/planning';
 import {
   formatKoboAsNaira,
   formatTransactionDate,
-  isoToDateInput,
 } from '../../src/lib/transactions';
 import {
   LoadingFeedback,
   RetryFeedback,
 } from '../../src/components/async-feedback';
 
-const StatusBadge = ({
-  status,
-}: {
-  status: 'stable' | 'warning' | 'critical';
-}) => {
-  const color =
-    status === 'stable'
-      ? '#0a7d29'
-      : status === 'warning'
-        ? '#895800'
-        : '#c02020';
-  return (
-    <View style={[styles.badge, { borderColor: color }]}>
-      <Text style={[styles.badgeText, { color }]}>{status.toUpperCase()}</Text>
-    </View>
-  );
-};
-
 export default function DashboardScreen() {
   const { token } = useAuth();
-  const queryClient = useQueryClient();
+  const router = useRouter();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const query = useQuery({
     queryKey: sessionQueryKeys.dashboard(token),
     queryFn: getDashboardStability,
@@ -67,31 +42,6 @@ export default function DashboardScreen() {
     queryFn: getPlan,
     enabled: Boolean(token),
     retry: 1,
-  });
-  const refreshPlan = () =>
-    queryClient.invalidateQueries({ queryKey: sessionQueryKeys.plan(token) });
-  const createEntry = useMutation({
-    mutationFn: createPlanEntry,
-    onSuccess: refreshPlan,
-  });
-  const editEntry = useMutation({
-    mutationFn: ({
-      id,
-      ...payload
-    }: {
-      id: string;
-      kind: Parameters<typeof updatePlanEntry>[1]['kind'];
-      name: string;
-      amountKobo: number;
-      dueOn: string;
-      startsOn: string;
-      cadence: Parameters<typeof updatePlanEntry>[1]['cadence'];
-    }) => updatePlanEntry(id, payload),
-    onSuccess: refreshPlan,
-  });
-  const removeEntry = useMutation({
-    mutationFn: deletePlanEntry,
-    onSuccess: refreshPlan,
   });
   const { refetch } = query;
   const { refetch: refetchPlan } = planQuery;
@@ -109,7 +59,7 @@ export default function DashboardScreen() {
 
   if (query.isLoading) {
     return (
-      <ScreenShell title="Stability Dashboard" scroll={false}>
+      <ScreenShell title="Your money" scroll={false}>
         <LoadingFeedback message="Loading stability metrics..." />
       </ScreenShell>
     );
@@ -117,7 +67,7 @@ export default function DashboardScreen() {
 
   if (!query.data) {
     return (
-      <ScreenShell title="Stability Dashboard" scroll={false}>
+      <ScreenShell title="Your money" scroll={false}>
         <RetryFeedback
           message="Could not load dashboard. Check your connection and retry."
           onRetry={query.refetch}
@@ -129,7 +79,7 @@ export default function DashboardScreen() {
 
   if (!query.data?.ok) {
     return (
-      <ScreenShell title="Stability Dashboard" scroll={false}>
+      <ScreenShell title="Your money" scroll={false}>
         {query.isRefetchError ? (
           <RetryFeedback
             message="Could not refresh dashboard. Showing your last saved status."
@@ -143,16 +93,29 @@ export default function DashboardScreen() {
   }
 
   const { goal, metrics } = query.data;
-  const issues =
-    query.data.balanceIssues.length ||
-    query.data.checkedThrough === new Date().toISOString().slice(0, 10)
-      ? query.data.balanceIssues
-      : ['Check the closing balances for today before trying a plan.'];
+  const issues = planningIssues(
+    query.data.balanceIssues,
+    query.data.checkedThrough,
+  );
   const fresh = !query.isRefetchError && query.fetchStatus === 'idle';
   const canPreview = fresh && !issues.length;
+  const forecast = planQuery.data?.forecast;
+  const planPaused =
+    !canPreview || Boolean(planQuery.data?.forecastPaused) || !planQuery.data;
+  const planLine = planQuery.isError
+    ? 'Could not load your plan.'
+    : !planQuery.data
+      ? 'Loading your plan…'
+      : planPaused
+        ? 'Plan check paused until balances are confirmed.'
+        : forecast?.firstGap
+          ? `${formatKoboAsNaira(forecast.firstGap.amountKobo)} short on ${formatTransactionDate(forecast.firstGap.date)}.`
+          : planQuery.data.entries.length === 0
+            ? 'Add income and bills to see if the month holds.'
+            : 'Your plan holds.';
 
   return (
-    <ScreenShell title="Stability Dashboard" scroll={false}>
+    <ScreenShell title="Your money" scroll={false}>
       <ScrollView
         testID="dashboard-refresh"
         automaticallyAdjustKeyboardInsets
@@ -179,59 +142,37 @@ export default function DashboardScreen() {
             retrying={query.isRefetching || planQuery.isRefetching}
           />
         ) : null}
-        <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.cardTitle}>
-            {goal.name}
-          </Text>
-          <Text>Target: {formatKoboAsNaira(goal.amountTotalKobo)}</Text>
-          <Text>Due: {formatTransactionDate(goal.dueDate)}</Text>
-          <View style={styles.metricGrid}>
-            <View>
-              <Text style={styles.metricLabel}>Readiness</Text>
-              <Text style={styles.metricValue}>{metrics.readinessPct}%</Text>
-            </View>
-            <View>
-              <Text style={styles.metricLabel}>Score</Text>
-              <Text style={styles.metricValue}>{metrics.stabilityScore}</Text>
-            </View>
-            <StatusBadge status={metrics.status} />
-          </View>
-          <Text style={styles.metricLabel}>
-            Readiness counts goal-linked savings still covered by your tracked
-            balance.
-          </Text>
-        </View>
-        <View style={[styles.card, styles.spending]}>
-          <Text accessibilityRole="header" style={styles.cardTitle}>
-            Safe To Spend
-          </Text>
+
+        <View style={styles.answer}>
           {fresh && issues.length ? (
-            <View>
-              <Text accessibilityRole="alert">Spending estimate paused</Text>
+            <View style={styles.answerBody}>
+              <Text accessibilityRole="header" style={styles.answerLabel}>
+                Spending estimate paused
+              </Text>
               {issues.map((issue) => (
                 <Text key={issue} style={styles.shortfall}>
                   {issue}
                 </Text>
               ))}
-              <Link style={styles.cardTitle} href="/(app)/balances">
-                <Text>Check balances</Text>
-              </Link>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Check balances"
+                style={styles.primaryButton}
+                onPress={() => router.push('/(app)/balances')}
+              >
+                <Text style={styles.primaryButtonText}>Check balances</Text>
+              </Pressable>
             </View>
           ) : canPreview ? (
-            <>
-              <Text style={styles.spendingValue}>
+            <View style={styles.answerBody}>
+              <Text accessibilityRole="header" style={styles.answerLabel}>
+                You can spend
+              </Text>
+              <Text style={styles.answerValue}>
                 {formatKoboAsNaira(metrics.safeToSpendKobo)}
               </Text>
-              <Text>
-                Tracked balance:{' '}
-                {formatKoboAsNaira(metrics.estimatedBalanceKobo)}
-              </Text>
-              <Text>
-                Unassigned after goal savings:{' '}
-                {formatKoboAsNaira(query.data.unassignedKobo)}
-              </Text>
-              <Text>
-                Balances checked through {query.data.checkedThrough} (UTC)
+              <Text style={styles.answerHint}>
+                After setting aside {goal.name}. Other bills are on your plan.
               </Text>
               {metrics.cashShortfallKobo > 0 ? (
                 <Text style={styles.shortfall}>
@@ -239,77 +180,116 @@ export default function DashboardScreen() {
                   to cover the full target.
                 </Text>
               ) : null}
-              <Text style={styles.metricLabel}>
-                This estimate sets aside the full target before other bills and
-                excludes future pay. Your tracked balance includes account
-                openings and recorded activity since then.
-              </Text>
-            </>
+            </View>
           ) : (
-            <Text accessibilityLiveRegion="polite" style={styles.metricLabel}>
+            <Text accessibilityLiveRegion="polite" style={styles.answerHint}>
               {query.isRefetching
                 ? 'Updating spending estimate…'
                 : 'Refresh the dashboard to try a plan.'}
             </Text>
           )}
         </View>
+
         <View style={styles.card}>
-          <Text style={styles.metricLabel}>
-            {metrics.daysRemaining === 0
-              ? 'Amount still to set aside'
-              : 'Required Monthly Pace'}
+          <Text accessibilityRole="header" style={styles.cardTitle}>
+            {goal.name}
           </Text>
-          <Text style={styles.metricValue}>
-            {formatKoboAsNaira(metrics.paceRequiredMonthlyKobo)}
+          <Text style={styles.goalMeta}>
+            {metrics.readinessPct}% set aside · due{' '}
+            {formatTransactionDate(goal.dueDate)}
           </Text>
-          <Text style={styles.metricLabel}>
-            Based on the amount still to assign to this goal.
+          <Text style={styles.status}>
+            {metrics.goalSavedKobo > 0
+              ? statusCopy(metrics.status)
+              : 'Nothing set aside yet'}
           </Text>
         </View>
-        {planQuery.data ? (
-          <SavedPlan
-            entries={planQuery.data.entries}
-            occurrences={planQuery.data.occurrences}
-            forecast={planQuery.data.forecast}
-            paused={!canPreview || planQuery.data.forecastPaused}
-            saving={
-              createEntry.isPending ||
-              editEntry.isPending ||
-              removeEntry.isPending
-            }
-            error={
-              createEntry.error || editEntry.error || removeEntry.error
-                ? 'Could not save the plan. Check the entry and retry.'
-                : undefined
-            }
-            onCreate={async (input) => {
-              await createEntry.mutateAsync(input);
-            }}
-            onUpdate={async (id, input) => {
-              await editEntry.mutateAsync({ id, ...input });
-            }}
-            onDelete={async (id) => {
-              await removeEntry.mutateAsync(id);
-            }}
-          />
-        ) : planQuery.isError ? (
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open your plan"
+          style={styles.destination}
+          onPress={() => router.push('/(app)/plan')}
+        >
+          <View style={styles.destinationCopy}>
+            <Text style={styles.destinationTitle}>Your plan</Text>
+            <Text style={styles.destinationHint}>{planLine}</Text>
+          </View>
+          <Text style={styles.destinationAction}>Open</Text>
+        </Pressable>
+
+        {canPreview ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try a change"
+            style={styles.destination}
+            onPress={() => router.push('/(app)/what-if')}
+          >
+            <View style={styles.destinationCopy}>
+              <Text style={styles.destinationTitle}>Try a change</Text>
+              <Text style={styles.destinationHint}>
+                See a purchase or late payday without changing your plan.
+              </Text>
+            </View>
+            <Text style={styles.destinationAction}>Open</Text>
+          </Pressable>
+        ) : null}
+
+        {planQuery.isError ? (
           <RetryFeedback
             message="Could not load your saved plan. Check your connection and retry."
             onRetry={planQuery.refetch}
             retrying={planQuery.isRefetching}
           />
-        ) : (
-          <LoadingFeedback message="Loading saved plan..." />
-        )}
-        {canPreview ? (
-          <CashFlowPreview
-            key={`${goal.id}-${query.dataUpdatedAt}-${planQuery.dataUpdatedAt}`}
-            snapshot={query.data}
-            today={isoToDateInput(new Date(query.dataUpdatedAt).toISOString())}
-            initialEntries={(planQuery.data?.occurrences ?? []).map(
-              occurrenceToPreviewEntry,
-            )}
-          />
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: detailsOpen }}
+          accessibilityLabel="See the numbers"
+          style={styles.detailsToggle}
+          onPress={() => setDetailsOpen((open) => !open)}
+        >
+          <Text style={styles.detailsToggleText}>See the numbers</Text>
+          <Text style={styles.detailsChevron}>
+            {detailsOpen ? 'Hide' : 'Show'}
+          </Text>
+        </Pressable>
+        {detailsOpen ? (
+          <View style={styles.card}>
+            <Text>Target: {formatKoboAsNaira(goal.amountTotalKobo)}</Text>
+            {canPreview ? (
+              <>
+                <Text>
+                  Tracked balance:{' '}
+                  {formatKoboAsNaira(metrics.estimatedBalanceKobo)}
+                </Text>
+                <Text>
+                  Unassigned after goal savings:{' '}
+                  {formatKoboAsNaira(query.data.unassignedKobo)}
+                </Text>
+                <Text>
+                  Balances checked through {query.data.checkedThrough} (UTC)
+                </Text>
+              </>
+            ) : null}
+            <Text style={styles.metricLabel}>
+              {metrics.daysRemaining === 0
+                ? 'Amount still to set aside'
+                : 'Required Monthly Pace'}
+            </Text>
+            <Text style={styles.metricValue}>
+              {formatKoboAsNaira(metrics.paceRequiredMonthlyKobo)}
+            </Text>
+            <Text style={styles.metricLabel}>
+              Score {metrics.stabilityScore}
+            </Text>
+            <Text style={styles.metricLabel}>
+              Readiness counts goal-linked savings still covered by your tracked
+              balance. The spending figure sets aside the full target before
+              other bills and excludes future pay.
+            </Text>
+          </View>
         ) : null}
       </ScrollView>
     </ScreenShell>
@@ -318,33 +298,62 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   content: { gap: 12, paddingBottom: 24 },
+  answer: {
+    backgroundColor: '#edf5ff',
+    borderWidth: 1,
+    borderColor: '#c1d9f7',
+    borderRadius: 16,
+    padding: 18,
+  },
+  answerBody: { gap: 8 },
+  answerLabel: { fontWeight: '700', fontSize: 16, color: '#103c78' },
+  answerValue: { fontSize: 36, fontWeight: '800', color: '#103c78' },
+  answerHint: { color: '#465874', lineHeight: 20 },
   card: {
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: '#dbe3f2',
     borderRadius: 12,
-    padding: 12,
+    padding: 14,
     gap: 6,
   },
   cardTitle: { fontWeight: '800', fontSize: 20, color: '#0f1c2f' },
-  metricGrid: {
+  goalMeta: { color: '#465874', lineHeight: 20 },
+  status: { fontWeight: '700', color: '#0f1c2f' },
+  destination: {
+    minHeight: 72,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#dbe3f2',
+    borderRadius: 12,
+    padding: 14,
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  spending: { backgroundColor: '#edf5ff', borderColor: '#c1d9f7' },
-  spendingValue: { fontSize: 30, fontWeight: '800', color: '#103c78' },
+  destinationCopy: { flex: 1, gap: 4 },
+  destinationTitle: { fontWeight: '800', fontSize: 18, color: '#0f1c2f' },
+  destinationHint: { color: '#465874', lineHeight: 20 },
+  destinationAction: { color: '#164fa2', fontWeight: '700' },
   shortfall: { color: '#895000', fontWeight: '700' },
   metricLabel: { color: '#465874', lineHeight: 20 },
   metricValue: { fontWeight: '800', fontSize: 22, color: '#0f1c2f' },
-  badge: {
-    marginTop: 8,
-    borderWidth: 1,
-    borderRadius: 999,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  detailsToggle: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  badgeText: { fontWeight: '800' },
+  detailsToggleText: { color: '#164fa2', fontWeight: '700' },
+  detailsChevron: { color: '#465874', fontWeight: '600' },
+  primaryButton: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: '#164fa2',
+    justifyContent: 'center',
+  },
+  primaryButtonText: { color: '#fff', fontWeight: '700' },
 });

@@ -36,6 +36,9 @@ const TopNav = () => (
       <Link href="/(app)/dashboard" testID="nav-dashboard">
         Dashboard
       </Link>
+      <Link href="/(app)/plan" testID="nav-plan">
+        Plan
+      </Link>
       <Link href="/(app)/goal" testID="nav-goal">
         Goal
       </Link>
@@ -60,7 +63,24 @@ export default function AppLayout() {
         screenOptions={{
           headerRight: () => <LogoutButton />,
         }}
-      />
+      >
+        <Stack.Screen name="dashboard" options={{ title: 'Your money' }} />
+        <Stack.Screen name="plan" options={{ title: 'Your plan' }} />
+        <Stack.Screen name="what-if" options={{ title: 'Try a change' }} />
+        <Stack.Screen name="goal" options={{ title: 'Goal' }} />
+        <Stack.Screen name="transactions" options={{ title: 'Activity' }} />
+        <Stack.Screen name="balances" options={{ title: 'Balances' }} />
+        <Stack.Screen
+          name="add-transaction"
+          options={{ title: 'Add activity' }}
+        />
+        <Stack.Screen
+          name="import-transactions"
+          options={{ title: 'Import activity' }}
+        />
+        <Stack.Screen name="alerts" options={{ title: 'Alerts' }} />
+        <Stack.Screen name="account" options={{ title: 'Account' }} />
+      </Stack>
     </>
   );
 }
