@@ -140,12 +140,20 @@ env:
     timeout: 40000
     visibilityPercentage: 50
 - tapOn: Edit Native journey income transaction
+- waitForAnimationToEnd
+# The editor mounts above the list. Account controls now sit above the amount
+# field, so iOS cannot expose 100% of that field by scrolling UP from the row.
+# Find the heading first, then scroll down to the amount input.
+- scrollUntilVisible:
+    element: Edit transaction
+    direction: UP
+    timeout: 40000
+    visibilityPercentage: 50
 - scrollUntilVisible:
     element:
       id: transaction-edit-amount
-    direction: UP
     timeout: 40000
-    visibilityPercentage: 100
+    visibilityPercentage: 50
     centerElement: true
 - waitForAnimationToEnd
 # Tap the right padding so backspace starts at the end of the prefilled value.
@@ -173,12 +181,13 @@ env:
             id: nav-activity
 # Android's IME can obscure the editor in the accessibility tree. Check the
 # entered value only after dismissing the keyboard and exposing the field.
+# Default DOWN: after tapping the Activity title, the amount field is below
+# the account controls, not above the current viewport.
 - scrollUntilVisible:
     element:
       id: transaction-edit-amount
-    direction: UP
     timeout: 40000
-    visibilityPercentage: 100
+    visibilityPercentage: 50
     centerElement: true
 - assertVisible:
     id: transaction-edit-amount
