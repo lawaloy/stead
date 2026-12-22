@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#26251f',
+    backgroundColor: steadTheme.navy,
     alignItems: 'center',
     justifyContent: 'center',
   },
