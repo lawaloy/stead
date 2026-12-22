@@ -50,14 +50,18 @@ function describePlan(
 export function CashFlowPreview({
   snapshot,
   today,
+  initialEntries = [],
 }: {
   snapshot: DashboardStabilityOkResponse;
   today: string;
+  initialEntries?: PlanEntry[];
 }) {
   const [purchase, setPurchase] = useState('');
   const [bills, setBills] = useState('');
-  const [entries, setEntries] = useState<Draft[]>([]);
-  const nextId = useRef(0);
+  const [entries, setEntries] = useState<Draft[]>(() =>
+    initialEntries.map((entry, index) => ({ ...entry, id: index })),
+  );
+  const nextId = useRef(initialEntries.length);
   const add = (kind: PlanEntry['kind']) => {
     const entry = { id: nextId.current++, kind, name: '', naira: '', date: '' };
     setEntries((rows) => [...rows, entry]);
@@ -77,9 +81,9 @@ export function CashFlowPreview({
         Try a plan
       </Text>
       <Text style={styles.help}>
-        Try a purchase, bills or a late payday. This forecast counts expected
-        pay from the date you enter. Refresh clears the preview. Your records
-        and alerts stay unchanged.
+        Try a purchase, bills or a late payday. This forecast starts from your
+        saved plan. Scenario edits stay on this screen and never change the
+        saved plan. Refresh reloads the saved plan.
       </Text>
       <Text style={styles.label}>Purchase today (₦, optional)</Text>
       <TextInput

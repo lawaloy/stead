@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useFocusEffect } from 'expo-router';
 import {
   RefreshControl,
@@ -8,11 +8,19 @@ import {
   Text,
   View,
 } from 'react-native';
-import { getDashboardStability } from '../../src/lib/api';
+import {
+  createPlanEntry,
+  deletePlanEntry,
+  getDashboardStability,
+  getPlan,
+  updatePlanEntry,
+} from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { sessionQueryKeys } from '../../src/lib/session-query-cache';
 import { ScreenShell } from '../../src/components/screen-shell';
 import { CashFlowPreview } from '../../src/components/cash-flow-preview';
+import { SavedPlan } from '../../src/components/saved-plan';
+import { occurrenceToPreviewEntry } from '../../src/lib/cash-flow-preview';
 import {
   formatKoboAsNaira,
   formatTransactionDate,
@@ -43,6 +51,7 @@ const StatusBadge = ({
 
 export default function DashboardScreen() {
   const { token } = useAuth();
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: sessionQueryKeys.dashboard(token),
     queryFn: getDashboardStability,
@@ -53,7 +62,39 @@ export default function DashboardScreen() {
       return new Date(now).setUTCHours(24, 0, 0, 0) - now.getTime() + 100;
     },
   });
+  const planQuery = useQuery({
+    queryKey: sessionQueryKeys.plan(token),
+    queryFn: getPlan,
+    enabled: Boolean(token),
+    retry: 1,
+  });
+  const refreshPlan = () =>
+    queryClient.invalidateQueries({ queryKey: sessionQueryKeys.plan(token) });
+  const createEntry = useMutation({
+    mutationFn: createPlanEntry,
+    onSuccess: refreshPlan,
+  });
+  const editEntry = useMutation({
+    mutationFn: ({
+      id,
+      ...payload
+    }: {
+      id: string;
+      kind: Parameters<typeof updatePlanEntry>[1]['kind'];
+      name: string;
+      amountKobo: number;
+      dueOn: string;
+      startsOn: string;
+      cadence: Parameters<typeof updatePlanEntry>[1]['cadence'];
+    }) => updatePlanEntry(id, payload),
+    onSuccess: refreshPlan,
+  });
+  const removeEntry = useMutation({
+    mutationFn: deletePlanEntry,
+    onSuccess: refreshPlan,
+  });
   const { refetch } = query;
+  const { refetch: refetchPlan } = planQuery;
 
   // This screen stays mounted under the stack. Invalidating it while another
   // route is focused can refresh the cache without the covered screen painting
@@ -62,7 +103,8 @@ export default function DashboardScreen() {
     useCallback(() => {
       if (!token) return;
       void refetch({ cancelRefetch: false });
-    }, [refetch, token]),
+      void refetchPlan({ cancelRefetch: false });
+    }, [refetch, refetchPlan, token]),
   );
 
   if (query.isLoading) {
@@ -218,11 +260,59 @@ export default function DashboardScreen() {
             Based on the amount still to assign to this goal.
           </Text>
         </View>
+        {planQuery.data ? (
+          <SavedPlan
+            entries={planQuery.data.entries}
+            paused={!canPreview || planQuery.data.forecastPaused}
+            saving={
+              createEntry.isPending ||
+              editEntry.isPending ||
+              removeEntry.isPending
+            }
+            error={
+              createEntry.error || editEntry.error || removeEntry.error
+                ? 'Could not save the plan. Check the entry and retry.'
+                : undefined
+            }
+            onCreate={async (input) => {
+              try {
+                await createEntry.mutateAsync(input);
+              } catch {
+                // The mutation error is shown on the saved-plan card.
+              }
+            }}
+            onUpdate={async (id, input) => {
+              try {
+                await editEntry.mutateAsync({ id, ...input });
+              } catch {
+                // The mutation error is shown on the saved-plan card.
+              }
+            }}
+            onDelete={async (id) => {
+              try {
+                await removeEntry.mutateAsync(id);
+              } catch {
+                // The mutation error is shown on the saved-plan card.
+              }
+            }}
+          />
+        ) : planQuery.isError ? (
+          <RetryFeedback
+            message="Could not load your saved plan. Check your connection and retry."
+            onRetry={planQuery.refetch}
+            retrying={planQuery.isRefetching}
+          />
+        ) : (
+          <LoadingFeedback message="Loading saved plan..." />
+        )}
         {canPreview ? (
           <CashFlowPreview
-            key={`${goal.id}-${query.dataUpdatedAt}`}
+            key={`${goal.id}-${query.dataUpdatedAt}-${planQuery.dataUpdatedAt}`}
             snapshot={query.data}
             today={isoToDateInput(new Date(query.dataUpdatedAt).toISOString())}
+            initialEntries={(planQuery.data?.occurrences ?? []).map(
+              occurrenceToPreviewEntry,
+            )}
           />
         ) : null}
       </ScrollView>

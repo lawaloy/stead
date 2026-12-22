@@ -18,6 +18,8 @@ describe('AccountService deletion ledger', () => {
     alertPreference: { deleteMany: jest.fn() },
     consentPreference: { deleteMany: jest.fn() },
     consentRecord: { deleteMany: jest.fn() },
+    planEntry: { deleteMany: jest.fn() },
+    plan: { deleteMany: jest.fn() },
     goal: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };

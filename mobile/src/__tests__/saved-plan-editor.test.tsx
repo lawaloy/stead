@@ -1,0 +1,131 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { SavedPlan } from '../components/saved-plan';
+import { occurrenceToPreviewEntry } from '../lib/cash-flow-preview';
+import type { PlanEntry } from '../contracts/generated/types.gen';
+
+const entry: PlanEntry = {
+  id: 'loan',
+  userId: 'user_1',
+  kind: 'repayment',
+  name: 'Loan',
+  amountKobo: 5_000_050,
+  startsOn: '2027-02-16',
+  dueOn: '2027-02-16',
+  cadence: 'one_off',
+  endsOn: null,
+  goalId: null,
+  createdAt: '2027-02-01T12:00:00.000Z',
+  updatedAt: '2027-02-01T12:00:00.000Z',
+};
+
+describe('saved plan editor', () => {
+  it('creates, edits and deletes entries and reports validation errors', async () => {
+    const onCreate = jest.fn();
+    const onUpdate = jest.fn();
+    const onDelete = jest.fn();
+    await render(
+      <SavedPlan
+        entries={[entry]}
+        paused={false}
+        saving={false}
+        error="Could not save the plan. Check the entry and retry."
+        onCreate={onCreate}
+        onUpdate={onUpdate}
+        onDelete={onDelete}
+      />,
+    );
+
+    expect(screen.getByText(/₦50,000.50 on 2027-02-16/)).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Add to saved plan' }),
+    );
+    expect(
+      screen.getByText('Enter a name for this plan entry.'),
+    ).toBeOnTheScreen();
+
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry name'),
+      'Rent',
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Add to saved plan' }),
+    );
+    expect(
+      screen.getByText(
+        'Enter a positive amount with up to two decimal places.',
+      ),
+    ).toBeOnTheScreen();
+
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry amount in naira'),
+      '12000',
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Add to saved plan' }),
+    );
+    expect(
+      screen.getByText('Enter a valid date using YYYY-MM-DD.'),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Cadence Monthly' }),
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry date'),
+      '2027-02-15',
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Add to saved plan' }),
+    );
+    expect(onCreate).toHaveBeenCalledWith({
+      kind: 'income',
+      name: 'Rent',
+      amountKobo: 1_200_000,
+      dueOn: '2027-02-15',
+      startsOn: '2027-02-15',
+      cadence: 'monthly',
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Loan' }));
+    await fireEvent.changeText(
+      screen.getByLabelText('Plan entry name'),
+      'Car loan',
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Save plan entry' }),
+    );
+    expect(onUpdate).toHaveBeenCalledWith(
+      'loan',
+      expect.objectContaining({ name: 'Car loan', amountKobo: 5_000_050 }),
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
+    expect(onDelete).toHaveBeenCalledWith('loan');
+  });
+
+  it('maps saved occurrences into preview bills and income, including kobo fractions', () => {
+    expect(
+      occurrenceToPreviewEntry({
+        kind: 'repayment',
+        name: 'Loan',
+        date: '2027-02-16',
+        amountKobo: 5_000_050,
+      }),
+    ).toEqual({
+      kind: 'bill',
+      name: 'Loan',
+      date: '2027-02-16',
+      naira: '50000.50',
+    });
+    expect(
+      occurrenceToPreviewEntry({
+        kind: 'income',
+        name: 'Salary',
+        date: '2027-02-15',
+        amountKobo: 10_000_000,
+      }).kind,
+    ).toBe('income');
+  });
+});

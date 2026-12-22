@@ -100,6 +100,7 @@ export type ExportNotification = {
 };
 
 export type AccountDataExport = {
+  plan?: ExportPlan;
   cashAccounts?: Array<BalanceInput>;
   schemaVersion: 1;
   exportedAt: string;
@@ -423,6 +424,104 @@ export type ErrorResponse = {
   message: string | Array<string>;
   error?: string;
 };
+
+export type PlanEntryKind = 'income' | 'essential' | 'repayment' | 'goal';
+
+export type PlanCadence = 'one_off' | 'biweekly' | 'monthly';
+
+export type PlanEntry = {
+  id: string;
+  userId: string;
+  kind: PlanEntryKind;
+  name: string;
+  amountKobo: number;
+  startsOn: string;
+  dueOn: string;
+  cadence: PlanCadence;
+  endsOn: string | null;
+  goalId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreatePlanEntryRequest = {
+  kind: PlanEntryKind;
+  name: string;
+  amountKobo: number;
+  startsOn?: string;
+  dueOn: string;
+  cadence: PlanCadence;
+  endsOn?: string | null;
+  goalId?: string | null;
+};
+
+export type UpdatePlanEntryRequest = {
+  kind?: PlanEntryKind;
+  name?: string;
+  amountKobo?: number;
+  startsOn?: string;
+  dueOn?: string;
+  cadence?: PlanCadence;
+  endsOn?: string | null;
+  goalId?: string | null;
+};
+
+export type DeletePlanEntryResponse = {
+  ok: true;
+  id: string;
+};
+
+export type PlanOccurrence = {
+  entryId: string;
+  kind: PlanEntryKind;
+  name: string;
+  amountKobo: number;
+  date: string;
+  overdue: boolean;
+};
+
+export type PlanForecastGap = {
+  date: string;
+  names: Array<string>;
+  amountKobo: number;
+};
+
+export type PlanForecastDay = {
+  date: string;
+  costsKobo: number;
+  incomeKobo: number;
+  commitments: Array<string>;
+};
+
+export type PlanForecast = {
+  calculationVersion: string;
+  today: string;
+  horizonEnd: string;
+  openingBalanceKobo: number;
+  remainingObligationKobo: number;
+  goalDueOn: string;
+  occurrences: Array<PlanOccurrence>;
+  days: Array<PlanForecastDay>;
+  firstGap?: PlanForecastGap;
+  lowestKobo: number;
+  purchaseLimitKobo: number;
+};
+
+export type PlanResponse = {
+  currency: 'NGN';
+  updatedAt: string | null;
+  entries: Array<PlanEntry>;
+  occurrences: Array<PlanOccurrence>;
+  forecastPaused: boolean;
+  balanceIssues: Array<string>;
+  forecast: PlanForecast | null;
+};
+
+export type ExportPlan = {
+  currency: 'NGN';
+  updatedAt: string;
+  entries: Array<PlanEntry>;
+} | null;
 
 /**
  * Optional caller-provided request identifier. The API returns the validated value, or a generated replacement, in the response header.
@@ -1098,6 +1197,136 @@ export type GetDashboardStabilityResponses = {
 
 export type GetDashboardStabilityResponse =
   GetDashboardStabilityResponses[keyof GetDashboardStabilityResponses];
+
+export type GetPlanData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/plan';
+};
+
+export type GetPlanErrors = {
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+};
+
+export type GetPlanError = GetPlanErrors[keyof GetPlanErrors];
+
+export type GetPlanResponses = {
+  /**
+   * Saved plan entries, expanded occurrences, and the current forecast when balances are reconciled.
+   */
+  200: PlanResponse;
+};
+
+export type GetPlanResponse = GetPlanResponses[keyof GetPlanResponses];
+
+export type CreatePlanEntryData = {
+  body: CreatePlanEntryRequest;
+  path?: never;
+  query?: never;
+  url: '/plan/entries';
+};
+
+export type CreatePlanEntryErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type CreatePlanEntryError =
+  CreatePlanEntryErrors[keyof CreatePlanEntryErrors];
+
+export type CreatePlanEntryResponses = {
+  /**
+   * Plan entry created.
+   */
+  201: PlanEntry;
+};
+
+export type CreatePlanEntryResponse =
+  CreatePlanEntryResponses[keyof CreatePlanEntryResponses];
+
+export type DeletePlanEntryData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/plan/entries/{id}';
+};
+
+export type DeletePlanEntryErrors = {
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type DeletePlanEntryError =
+  DeletePlanEntryErrors[keyof DeletePlanEntryErrors];
+
+export type DeletePlanEntryResponses = {
+  /**
+   * Plan entry deleted.
+   */
+  200: DeletePlanEntryResponse;
+};
+
+export type DeletePlanEntryResponse2 =
+  DeletePlanEntryResponses[keyof DeletePlanEntryResponses];
+
+export type UpdatePlanEntryData = {
+  body: UpdatePlanEntryRequest;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/plan/entries/{id}';
+};
+
+export type UpdatePlanEntryErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type UpdatePlanEntryError =
+  UpdatePlanEntryErrors[keyof UpdatePlanEntryErrors];
+
+export type UpdatePlanEntryResponses = {
+  /**
+   * Plan entry updated.
+   */
+  200: PlanEntry;
+};
+
+export type UpdatePlanEntryResponse =
+  UpdatePlanEntryResponses[keyof UpdatePlanEntryResponses];
 
 export type GetAlertPreferencesData = {
   body?: never;

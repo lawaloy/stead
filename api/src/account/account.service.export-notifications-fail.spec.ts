@@ -13,6 +13,7 @@ const user = {
   consentRecords: [],
   goals: [],
   cashAccounts: [],
+  plan: null,
   transactions: [],
   alertPreference: null,
 };
@@ -58,6 +59,11 @@ describe('AccountService data export when notification history read fails', () =
         cashAccounts: true,
         transactions: { orderBy: { occurredAt: 'asc' } },
         alertPreference: true,
+        plan: {
+          include: {
+            entries: { orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] },
+          },
+        },
       },
     });
     expect(prisma.notificationJob.findMany).toHaveBeenCalledWith({

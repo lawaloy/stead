@@ -33,6 +33,8 @@ describe('AccountService', () => {
     transaction: { deleteMany: jest.fn() },
     alertState: { deleteMany: jest.fn() },
     alertPreference: { deleteMany: jest.fn() },
+    planEntry: { deleteMany: jest.fn() },
+    plan: { deleteMany: jest.fn() },
     goal: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };
@@ -180,6 +182,7 @@ describe('AccountService', () => {
         },
       ],
       cashAccounts: [],
+      plan: null,
       transactions: [
         {
           id: 'txn_1',

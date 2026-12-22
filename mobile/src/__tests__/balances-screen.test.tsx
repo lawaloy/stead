@@ -17,6 +17,7 @@ import {
   saveBalance,
   keepSeparatePayments,
   getDashboardStability,
+  getPlan,
   createTransaction,
   getActiveGoal,
   listTransactions,
@@ -48,6 +49,10 @@ jest.mock('../lib/api', () => ({
   saveBalance: jest.fn(),
   keepSeparatePayments: jest.fn(),
   getDashboardStability: jest.fn(),
+  getPlan: jest.fn(),
+  createPlanEntry: jest.fn(),
+  updatePlanEntry: jest.fn(),
+  deletePlanEntry: jest.fn(),
   createTransaction: jest.fn(),
   getActiveGoal: jest.fn(),
   listTransactions: jest.fn(),
@@ -105,6 +110,15 @@ beforeEach(() => {
   jest.resetAllMocks();
   queryClient.clear();
   jest.mocked(getBalances).mockResolvedValue(sheet);
+  jest.mocked(getPlan).mockResolvedValue({
+    currency: 'NGN',
+    updatedAt: null,
+    entries: [],
+    occurrences: [],
+    forecastPaused: false,
+    balanceIssues: [],
+    forecast: null,
+  } as never);
   jest.mocked(getActiveGoal).mockResolvedValue(null);
   jest.mocked(saveBalance).mockResolvedValue({ ok: true });
   jest.mocked(keepSeparatePayments).mockResolvedValue({ ok: true });

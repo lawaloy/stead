@@ -144,6 +144,11 @@ export class AccountService {
         cashAccounts: true,
         transactions: { orderBy: { occurredAt: 'asc' } },
         alertPreference: true,
+        plan: {
+          include: {
+            entries: { orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] },
+          },
+        },
       },
     });
     if (!user) throw new NotFoundException('Account not found');
@@ -203,6 +208,28 @@ export class AccountService {
         endedAt: goal.endedAt?.toISOString() ?? null,
         createdAt: goal.createdAt.toISOString(),
       })),
+      plan: user.plan
+        ? {
+            currency: 'NGN' as const,
+            updatedAt: user.plan.updatedAt.toISOString(),
+            entries: user.plan.entries.map((entry) => ({
+              id: entry.id,
+              userId: entry.userId,
+              kind: entry.kind,
+              name: entry.name,
+              amountKobo: Number(entry.amountKobo),
+              startsOn: entry.startsOn.toISOString().slice(0, 10),
+              dueOn: entry.dueOn.toISOString().slice(0, 10),
+              cadence: entry.cadence,
+              endsOn: entry.endsOn
+                ? entry.endsOn.toISOString().slice(0, 10)
+                : null,
+              goalId: entry.goalId,
+              createdAt: entry.createdAt.toISOString(),
+              updatedAt: entry.updatedAt.toISOString(),
+            })),
+          }
+        : null,
       cashAccounts: user.cashAccounts.map(accountInput),
       transactions: user.transactions.map((transaction) => ({
         id: transaction.id,
@@ -296,6 +323,8 @@ export class AccountService {
         });
         await transaction.otpCode.deleteMany({ where: { userId } });
         await transaction.transaction.deleteMany({ where: { userId } });
+        await transaction.planEntry.deleteMany({ where: { userId } });
+        await transaction.plan.deleteMany({ where: { userId } });
         await transaction.alertState.deleteMany({ where: { userId } });
         await transaction.alertPreference.deleteMany({ where: { userId } });
         await transaction.consentPreference.deleteMany({ where: { userId } });
