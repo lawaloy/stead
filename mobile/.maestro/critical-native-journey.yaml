@@ -22,8 +22,8 @@ env:
     visible: Native journey goal
     timeout: 60000
 - scrollUntilVisible:
-    element: Nothing set aside yet
-- assertVisible: Nothing set aside yet
+    element: Nothing set aside yet · ₦1,200,000.00 goal
+- assertVisible: Nothing set aside yet · ₦1,200,000.00 goal
 
 # Create an income worth 20% of the goal, then correct its amount and note.
 - tapOn:
@@ -127,8 +127,10 @@ env:
           from:
             id: dashboard-refresh
           direction: DOWN
+- scrollUntilVisible:
+    element: '₦240,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '₦240,000.00 set aside'
+    visible: '₦240,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 90000
 
 - tapOn:
@@ -235,8 +237,10 @@ env:
 - assertNotVisible: Native journey income
 - tapOn:
     id: nav-dashboard
+- scrollUntilVisible:
+    element: '₦360,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '₦360,000.00 set aside'
+    visible: '₦360,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 90000
 
 # A real process restart on both platforms must restore the saved credential
@@ -251,8 +255,10 @@ env:
 - extendedWaitUntil:
     visible: Native journey goal
     timeout: 90000
+- scrollUntilVisible:
+    element: '₦360,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '₦360,000.00 set aside'
+    visible: '₦360,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 90000
 - assertNotVisible: Stead Login
 - tapOn:
@@ -281,8 +287,10 @@ env:
           from:
             id: dashboard-refresh
           direction: DOWN
+- scrollUntilVisible:
+    element: Nothing set aside yet · ₦1,200,000.00 goal
 - extendedWaitUntil:
-    visible: Nothing set aside yet
+    visible: Nothing set aside yet · ₦1,200,000.00 goal
     timeout: 60000
 - assertVisible: You can spend today
 
