@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: steadTheme.paper },
   paper: { backgroundColor: steadTheme.paper },
   // Do not put flex:1 on ScrollView content — that prevents scrolling past the viewport.
-  scrollContent: { padding: 18, gap: 16 },
+  scrollContent: { padding: 18, gap: 16, paddingBottom: 112 },
   staticWrap: { flex: 1, padding: 18, gap: 16 },
   title: { fontSize: 28, fontWeight: '800', color: '#0f1c2f' },
   paperTitle: {

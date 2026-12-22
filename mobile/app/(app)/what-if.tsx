@@ -122,7 +122,7 @@ export default function WhatIfScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 12, paddingBottom: 96 },
+  content: { gap: 12, paddingBottom: 112 },
   paused: {
     backgroundColor: steadTheme.navy,
     borderRadius: 22,
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignSelf: 'flex-start',
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 22,
     backgroundColor: steadTheme.white,
     justifyContent: 'center',
   },

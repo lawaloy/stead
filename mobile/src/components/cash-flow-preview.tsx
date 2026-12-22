@@ -12,6 +12,7 @@ import {
 } from '../lib/transactions';
 import { HowThisWorks } from './how-this-works';
 import { DateEntry } from './date-entry';
+import { LineIcon } from './line-icon';
 import { steadTheme } from '../theme';
 
 type Draft = PlanEntry & { id: number; slot: number };
@@ -277,6 +278,12 @@ export function CashFlowPreview({
             style={styles.secondary}
             onPress={() => add('bill')}
           >
+            <LineIcon
+              name="plus"
+              size={16}
+              color={steadTheme.navy}
+              strokeWidth={2.2}
+            />
             <Text style={styles.secondaryText}>Add bill</Text>
           </Pressable>
           <Pressable
@@ -284,6 +291,12 @@ export function CashFlowPreview({
             style={styles.secondary}
             onPress={() => add('income')}
           >
+            <LineIcon
+              name="plus"
+              size={16}
+              color={steadTheme.navy}
+              strokeWidth={2.2}
+            />
             <Text style={styles.secondaryText}>Add income</Text>
           </Pressable>
           <Pressable
@@ -365,8 +378,11 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: '#ebe4d6',
+    borderRadius: 22,
+    backgroundColor: steadTheme.mist,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   secondaryText: { color: steadTheme.navyDeep, fontWeight: '800' },
   result: {

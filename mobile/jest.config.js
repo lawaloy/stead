@@ -12,6 +12,7 @@ module.exports = {
     '^expo-secure-store$': '<rootDir>/src/__tests__/expo-secure-store-mock.ts',
     '^@sentry/react-native$':
       '<rootDir>/src/__tests__/sentry-react-native-mock.ts',
+    '^react-native-svg$': '<rootDir>/src/__tests__/react-native-svg-mock.ts',
   },
   clearMocks: true,
   collectCoverageFrom: [

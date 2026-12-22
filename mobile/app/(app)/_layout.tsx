@@ -1,7 +1,8 @@
 import React from 'react';
-import { Link, Stack, usePathname, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LineIcon, type LineIconName } from '../../src/components/line-icon';
 import { useAuth } from '../../src/lib/auth-state';
 import { steadTheme } from '../../src/theme';
 
@@ -20,33 +21,84 @@ const LogoutButton = () => {
       }}
       style={styles.logout}
     >
+      <LineIcon
+        name="logout"
+        size={17}
+        color={steadTheme.navy}
+        strokeWidth={1.9}
+      />
       <Text style={styles.logoutText}>Logout</Text>
     </Pressable>
   );
 };
 
-const NAV = [
+const HeaderBack = () => {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      onPress={() => router.back()}
+      style={styles.back}
+    >
+      <LineIcon
+        name="back"
+        size={22}
+        color={steadTheme.navy}
+        strokeWidth={2.2}
+      />
+    </Pressable>
+  );
+};
+
+const NAV: {
+  href:
+    | '/(app)/dashboard'
+    | '/(app)/plan'
+    | '/(app)/goal'
+    | '/(app)/transactions'
+    | '/(app)/alerts';
+  id: string;
+  label: string;
+  match: string;
+  icon: LineIconName;
+}[] = [
   {
     href: '/(app)/dashboard',
     id: 'nav-dashboard',
     label: 'Money',
     match: '/dashboard',
+    icon: 'wallet',
   },
-  { href: '/(app)/plan', id: 'nav-plan', label: 'Plan', match: '/plan' },
-  { href: '/(app)/goal', id: 'nav-goal', label: 'Goal', match: '/goal' },
+  {
+    href: '/(app)/plan',
+    id: 'nav-plan',
+    label: 'Plan',
+    match: '/plan',
+    icon: 'cal',
+  },
+  {
+    href: '/(app)/goal',
+    id: 'nav-goal',
+    label: 'Goal',
+    match: '/goal',
+    icon: 'target',
+  },
   {
     href: '/(app)/transactions',
     id: 'nav-activity',
     label: 'Activity',
     match: '/transactions',
+    icon: 'activity',
   },
   {
     href: '/(app)/alerts',
     id: 'nav-alerts',
     label: 'Alerts',
     match: '/alerts',
+    icon: 'bell',
   },
-] as const;
+];
 
 const TopBar = () => {
   const router = useRouter();
@@ -73,6 +125,7 @@ const TopBar = () => {
 
 const BottomNav = () => {
   const pathname = usePathname();
+  const router = useRouter();
   return (
     <SafeAreaView edges={['bottom']} style={styles.bottomSafe}>
       <View style={styles.bottomRow}>
@@ -81,16 +134,26 @@ const BottomNav = () => {
             pathname === item.match ||
             pathname.endsWith(item.match) ||
             (item.match === '/dashboard' && pathname.includes('what-if'));
+          const color = active ? steadTheme.white : '#c5ddd9';
           return (
-            <Link
+            <Pressable
               key={item.id}
-              href={item.href}
               testID={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+              accessibilityState={{ selected: active }}
+              onPress={() => router.push(item.href)}
               style={StyleSheet.flatten([
                 styles.navItem,
                 active && styles.navItemActive,
               ])}
             >
+              <LineIcon
+                name={item.icon}
+                size={22}
+                color={color}
+                strokeWidth={active ? 2.2 : 1.8}
+              />
               <Text
                 style={StyleSheet.flatten([
                   styles.navLabel,
@@ -99,7 +162,7 @@ const BottomNav = () => {
               >
                 {item.label}
               </Text>
-            </Link>
+            </Pressable>
           );
         })}
       </View>
@@ -124,11 +187,19 @@ export default function AppLayout() {
           <Stack.Screen name="dashboard" options={{ headerShown: false }} />
           <Stack.Screen
             name="plan"
-            options={{ title: '', headerBackTitle: 'Money' }}
+            options={{
+              title: '',
+              headerBackVisible: false,
+              headerLeft: () => <HeaderBack />,
+            }}
           />
           <Stack.Screen
             name="what-if"
-            options={{ title: '', headerBackTitle: 'Money' }}
+            options={{
+              title: '',
+              headerBackVisible: false,
+              headerLeft: () => <HeaderBack />,
+            }}
           />
           <Stack.Screen name="goal" options={{ title: 'Goal' }} />
           <Stack.Screen name="transactions" options={{ title: 'Activity' }} />
@@ -169,30 +240,42 @@ const styles = StyleSheet.create({
   },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logout: {
-    minHeight: 36,
-    paddingHorizontal: 4,
-    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 15,
+    borderRadius: 999,
+    backgroundColor: steadTheme.mist,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  logoutText: { color: steadTheme.muted, fontWeight: '700', fontSize: 13 },
+  logoutText: { color: steadTheme.navy, fontWeight: '700', fontSize: 15 },
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: steadTheme.mist,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: { color: steadTheme.blue, fontWeight: '700' },
+  back: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: steadTheme.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   bottomSafe: {
     backgroundColor: steadTheme.paper,
     paddingHorizontal: 16,
     paddingBottom: 8,
   },
   bottomRow: {
-    minHeight: 52,
-    paddingHorizontal: 6,
-    paddingVertical: 8,
-    borderRadius: 22,
+    minHeight: 60,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 30,
     backgroundColor: steadTheme.navy,
     flexDirection: 'row',
     alignItems: 'center',
@@ -200,11 +283,14 @@ const styles = StyleSheet.create({
   },
   navItem: {
     flex: 1,
-    minHeight: 36,
+    minHeight: 48,
+    marginHorizontal: 2,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 2,
   },
-  navItemActive: { backgroundColor: 'transparent' },
+  navItemActive: { backgroundColor: 'rgba(255,255,255,0.15)' },
   navLabel: { color: '#c5ddd9', fontWeight: '700', fontSize: 12 },
   navLabelActive: { color: steadTheme.white, fontWeight: '800' },
 });

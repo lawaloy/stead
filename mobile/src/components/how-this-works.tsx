@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { LineIcon } from './line-icon';
 import { steadTheme } from '../theme';
 
 export function HowThisWorks() {
@@ -14,7 +15,14 @@ export function HowThisWorks() {
         onPress={() => setOpen((value) => !value)}
       >
         <Text style={styles.toggleText}>How this works</Text>
-        <Text style={styles.chevron}>{open ? '–' : '+'}</Text>
+        <View style={styles.mark}>
+          <LineIcon
+            name={open ? 'minus' : 'plus'}
+            size={16}
+            color={steadTheme.blue}
+            strokeWidth={2.2}
+          />
+        </View>
       </Pressable>
       {open ? (
         <View style={styles.body}>
@@ -39,7 +47,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   toggleText: { color: steadTheme.navy, fontWeight: '800' },
-  chevron: { color: steadTheme.navy, fontWeight: '700', fontSize: 18 },
+  mark: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: steadTheme.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   body: { gap: 4, paddingBottom: 4 },
   rule: { color: steadTheme.muted, lineHeight: 20 },
 });

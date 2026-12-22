@@ -155,5 +155,5 @@ export default function PlanScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 12, paddingBottom: 96 },
+  content: { gap: 12, paddingBottom: 112 },
 });

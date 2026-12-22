@@ -13,6 +13,7 @@ import { getDashboardStability, getPlan } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { sessionQueryKeys } from '../../src/lib/session-query-cache';
 import { ScreenShell } from '../../src/components/screen-shell';
+import { LineIcon, kindIcon } from '../../src/components/line-icon';
 import { planningIssues, statusCopy } from '../../src/lib/planning';
 import { nextPayday, planState } from '../../src/lib/project-balances';
 import { steadTheme } from '../../src/theme';
@@ -242,12 +243,24 @@ export default function DashboardScreen() {
               <View style={styles.chips}>
                 {payday ? (
                   <View style={styles.chip}>
+                    <LineIcon
+                      name="cal"
+                      size={16}
+                      color={steadTheme.white}
+                      strokeWidth={2}
+                    />
                     <Text style={styles.chipText}>
                       Payday {shortDayMonth(payday)}
                     </Text>
                   </View>
                 ) : null}
                 <View style={styles.chip}>
+                  <LineIcon
+                    name="check"
+                    size={16}
+                    color={steadTheme.white}
+                    strokeWidth={2}
+                  />
                   <Text style={styles.chipText}>{statusChip}</Text>
                 </View>
               </View>
@@ -269,6 +282,21 @@ export default function DashboardScreen() {
                 key={`${item.entryId}-${item.date}`}
                 style={styles.upcomingRow}
               >
+                <View
+                  style={[
+                    styles.badge,
+                    item.kind === 'income' && styles.badgeIncome,
+                  ]}
+                >
+                  <LineIcon
+                    name={kindIcon(item.kind)}
+                    size={20}
+                    color={
+                      item.kind === 'income' ? steadTheme.good : steadTheme.blue
+                    }
+                    strokeWidth={1.9}
+                  />
+                </View>
                 <View style={styles.upcomingCopy}>
                   <Text style={styles.upcomingName}>{item.name}</Text>
                   <Text style={styles.upcomingMeta}>
@@ -291,7 +319,15 @@ export default function DashboardScreen() {
 
         <View style={styles.goalOnce}>
           <View style={styles.goalHead}>
-            <Text style={styles.goalName}>{goal.name}</Text>
+            <View style={styles.goalTitle}>
+              <LineIcon
+                name="cap"
+                size={19}
+                color={steadTheme.blue}
+                strokeWidth={1.9}
+              />
+              <Text style={styles.goalName}>{goal.name}</Text>
+            </View>
             <Text style={styles.goalDue}>
               Due {shortDayMonth(goal.dueDate)}
             </Text>
@@ -329,6 +365,12 @@ export default function DashboardScreen() {
             style={styles.primaryAction}
             onPress={() => router.push('/(app)/what-if')}
           >
+            <LineIcon
+              name="clock"
+              size={18}
+              color={steadTheme.white}
+              strokeWidth={1.9}
+            />
             <Text style={styles.primaryActionText}>
               See what happens if payday is late
             </Text>
@@ -351,7 +393,14 @@ export default function DashboardScreen() {
           onPress={() => setDetailsOpen((open) => !open)}
         >
           <Text style={styles.detailsToggleText}>See the numbers</Text>
-          <Text style={styles.detailsChevron}>{detailsOpen ? '–' : '+'}</Text>
+          <View style={styles.detailsMark}>
+            <LineIcon
+              name={detailsOpen ? 'minus' : 'plus'}
+              size={16}
+              color={steadTheme.blue}
+              strokeWidth={2.2}
+            />
+          </View>
         </Pressable>
         {detailsOpen ? (
           <View style={styles.details}>
@@ -394,7 +443,7 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 0, paddingBottom: 96 },
+  content: { gap: 0, paddingBottom: 112 },
   missing: { color: steadTheme.ink, fontSize: 16 },
   hello: { paddingTop: 8, paddingBottom: 18, gap: 6 },
   hi: {
@@ -439,7 +488,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: 999,
     paddingHorizontal: 11,
-    paddingVertical: 7,
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   chipText: { color: steadTheme.white, fontWeight: '700', fontSize: 13 },
   upcoming: { paddingTop: 18 },
@@ -458,6 +510,15 @@ const styles = StyleSheet.create({
     borderBottomColor: steadTheme.line,
     paddingVertical: 11,
   },
+  badge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: steadTheme.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeIncome: { backgroundColor: '#e3f3e6' },
   tile: {
     width: 48,
     height: 48,
@@ -485,6 +546,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
+  },
+  goalTitle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   goalName: { color: steadTheme.ink, fontWeight: '800', fontSize: 16, flex: 1 },
   goalDue: { color: steadTheme.ink, fontWeight: '800', fontSize: 16 },
@@ -500,10 +568,12 @@ const styles = StyleSheet.create({
   primaryAction: {
     marginTop: 14,
     minHeight: 52,
-    borderRadius: 18,
+    borderRadius: 26,
     backgroundColor: steadTheme.blue,
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 10,
     paddingHorizontal: 15,
   },
   primaryActionText: {
@@ -526,15 +596,20 @@ const styles = StyleSheet.create({
   },
   detailsToggle: {
     minHeight: 48,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    backgroundColor: steadTheme.tile,
+    paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  detailsToggleText: { color: steadTheme.ink, fontWeight: '800' },
-  detailsChevron: { color: steadTheme.ink, fontWeight: '700', fontSize: 20 },
+  detailsToggleText: { color: steadTheme.navy, fontWeight: '800' },
+  detailsMark: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: steadTheme.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   details: {
     backgroundColor: steadTheme.surface,
     borderRadius: 18,
