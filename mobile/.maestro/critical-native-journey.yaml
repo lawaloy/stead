@@ -21,9 +21,10 @@ env:
 - extendedWaitUntil:
     visible: Native journey goal
     timeout: 60000
+# Progress lives in "Nothing set aside yet · ₦… goal", not a prefix-only node.
 - scrollUntilVisible:
-    element: Nothing set aside yet
-- assertVisible: Nothing set aside yet
+    element: 'Nothing set aside yet.*'
+- assertVisible: 'Nothing set aside yet.*'
 
 # Create an income worth 20% of the goal, then correct its amount and note.
 - tapOn:
@@ -128,7 +129,7 @@ env:
             id: dashboard-refresh
           direction: DOWN
 - extendedWaitUntil:
-    visible: '₦240,000.00 set aside'
+    visible: '₦240,000.00 set aside.*'
     timeout: 90000
 
 - tapOn:
@@ -236,7 +237,7 @@ env:
 - tapOn:
     id: nav-dashboard
 - extendedWaitUntil:
-    visible: '₦360,000.00 set aside'
+    visible: '₦360,000.00 set aside.*'
     timeout: 90000
 
 # A real process restart on both platforms must restore the saved credential
@@ -252,7 +253,7 @@ env:
     visible: Native journey goal
     timeout: 90000
 - extendedWaitUntil:
-    visible: '₦360,000.00 set aside'
+    visible: '₦360,000.00 set aside.*'
     timeout: 90000
 - assertNotVisible: Stead Login
 - tapOn:
@@ -282,7 +283,7 @@ env:
             id: dashboard-refresh
           direction: DOWN
 - extendedWaitUntil:
-    visible: Nothing set aside yet
+    visible: 'Nothing set aside yet.*'
     timeout: 60000
 - assertVisible: You can spend today
 
