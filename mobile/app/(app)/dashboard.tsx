@@ -147,8 +147,9 @@ export default function DashboardScreen() {
           {fresh && issues.length ? (
             <View style={styles.answerBody}>
               <Text accessibilityRole="header" style={styles.answerLabel}>
-                Spending estimate paused
+                You can spend
               </Text>
+              <Text>Spending estimate paused</Text>
               {issues.map((issue) => (
                 <Text key={issue} style={styles.shortfall}>
                   {issue}

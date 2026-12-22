@@ -327,6 +327,8 @@ describe('stability dashboard screen', () => {
     });
     await renderScreen();
     expect(await screen.findByText('Missing transfer')).toBeOnTheScreen();
+    expect(screen.getByText('You can spend')).toBeOnTheScreen();
+    expect(screen.getByText('Spending estimate paused')).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', { name: 'Check balances' }),
     );

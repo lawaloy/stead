@@ -21,7 +21,7 @@ env:
 - extendedWaitUntil:
     visible: Native journey goal
     timeout: 60000
-- assertVisible: '0%'
+- assertVisible: '0% set aside'
 
 # Create an income worth 20% of the goal, then correct its amount and note.
 - tapOn:
@@ -126,7 +126,7 @@ env:
             id: dashboard-refresh
           direction: DOWN
 - extendedWaitUntil:
-    visible: '20%'
+    visible: '20% set aside'
     timeout: 90000
 
 - tapOn:
@@ -234,7 +234,7 @@ env:
 - tapOn:
     id: nav-dashboard
 - extendedWaitUntil:
-    visible: '30%'
+    visible: '30% set aside'
     timeout: 90000
 
 # A real process restart on both platforms must restore the saved credential
@@ -250,7 +250,7 @@ env:
     visible: Native journey goal
     timeout: 90000
 - extendedWaitUntil:
-    visible: '30%'
+    visible: '30% set aside'
     timeout: 90000
 - assertNotVisible: Stead Login
 - tapOn:
@@ -280,7 +280,7 @@ env:
             id: dashboard-refresh
           direction: DOWN
 - extendedWaitUntil:
-    visible: '0%'
+    visible: '0% set aside'
     timeout: 60000
 - assertVisible: You can spend
 
