@@ -269,6 +269,8 @@ export default function DashboardScreen() {
         {planQuery.data ? (
           <SavedPlan
             entries={planQuery.data.entries}
+            occurrences={planQuery.data.occurrences}
+            forecast={planQuery.data.forecast}
             paused={!canPreview || planQuery.data.forecastPaused}
             saving={
               createEntry.isPending ||
@@ -281,25 +283,13 @@ export default function DashboardScreen() {
                 : undefined
             }
             onCreate={async (input) => {
-              try {
-                await createEntry.mutateAsync(input);
-              } catch {
-                // The mutation error is shown on the saved-plan card.
-              }
+              await createEntry.mutateAsync(input);
             }}
             onUpdate={async (id, input) => {
-              try {
-                await editEntry.mutateAsync({ id, ...input });
-              } catch {
-                // The mutation error is shown on the saved-plan card.
-              }
+              await editEntry.mutateAsync({ id, ...input });
             }}
             onDelete={async (id) => {
-              try {
-                await removeEntry.mutateAsync(id);
-              } catch {
-                // The mutation error is shown on the saved-plan card.
-              }
+              await removeEntry.mutateAsync(id);
             }}
           />
         ) : planQuery.isError ? (

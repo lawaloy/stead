@@ -240,14 +240,14 @@ it('hides both spending and preview until the balance is reconciled', async () =
   await open(<DashboardScreen />);
   expect(await screen.findByText('Missing transfer')).toBeOnTheScreen();
   expect(screen.queryByText('₦10,000.00')).toBeNull();
-  expect(screen.queryByText('Try a plan')).toBeNull();
+  expect(screen.queryByText('Try a what-if')).toBeNull();
   const refresh = screen.getByTestId('dashboard-refresh').props
     .refreshControl as React.ReactElement<{ onRefresh: () => void }>;
   await act(async () => refresh.props.onRefresh());
   expect(
     await screen.findByText(/Check the closing balances for today/),
   ).toBeOnTheScreen();
-  expect(screen.queryByText('Try a plan')).toBeNull();
+  expect(screen.queryByText('Try a what-if')).toBeNull();
   await act(async () => refresh.props.onRefresh());
   expect(await screen.findByText('₦10,000.00')).toBeOnTheScreen();
   expect(

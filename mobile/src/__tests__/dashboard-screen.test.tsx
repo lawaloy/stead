@@ -97,6 +97,12 @@ const renderScreen = () =>
     </QueryClientProvider>,
   );
 
+const expandWhatIf = async () => {
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Try a what-if' }),
+  );
+};
+
 describe('stability dashboard screen', () => {
   beforeEach(() => {
     onFocus = undefined;
@@ -165,6 +171,7 @@ describe('stability dashboard screen', () => {
 
   it('checks a purchase and other bills to the kobo without another request', async () => {
     await renderScreen();
+    await expandWhatIf();
     const price = await screen.findByLabelText('Purchase price in naira');
     const bills = screen.getByLabelText(
       'Other upcoming bills in naira, optional',
@@ -189,8 +196,9 @@ describe('stability dashboard screen', () => {
 
   it('shows the first bill at risk when income is delayed, even without a purchase', async () => {
     await renderScreen();
+    await expandWhatIf();
     await fireEvent.press(
-      await screen.findByRole('button', { name: 'Add dated bill' }),
+      await screen.findByRole('button', { name: 'Add bill' }),
     );
     expect(screen.getByRole('alert')).toHaveTextContent(/Bill 1 needs/);
     await fireEvent.changeText(
@@ -218,7 +226,9 @@ describe('stability dashboard screen', () => {
     expect(
       screen.getByText(/before other bills and excludes future pay/),
     ).toBeOnTheScreen();
-    expect(screen.getByText(/never change the saved plan/)).toBeOnTheScreen();
+    expect(
+      screen.getByText(/without changing your saved plan/),
+    ).toBeOnTheScreen();
     expect(
       screen.getByText('Tracked balance: ₦1,250,000.00'),
     ).toBeOnTheScreen();
@@ -236,6 +246,9 @@ describe('stability dashboard screen', () => {
     expect(
       screen.getByText(/First gap .*₦20,000.00 short for Tuition/),
     ).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Adjust Tuition' }),
+    );
     await fireEvent.press(
       screen.getByRole('button', { name: 'Remove Bill 1' }),
     );
@@ -257,6 +270,7 @@ describe('stability dashboard screen', () => {
     expect(
       await screen.findByText(/₦50,000.00 more to cover/),
     ).toBeOnTheScreen();
+    await expandWhatIf();
     await fireEvent.changeText(
       screen.getByLabelText('Purchase price in naira'),
       '20,000',
@@ -269,6 +283,7 @@ describe('stability dashboard screen', () => {
 
   it('removes a previous estimate for invalid, unsafe or cleared inputs', async () => {
     await renderScreen();
+    await expandWhatIf();
     const price = await screen.findByLabelText('Purchase price in naira');
     const bills = screen.getByLabelText(
       'Other upcoming bills in naira, optional',
@@ -323,6 +338,7 @@ describe('stability dashboard screen', () => {
   it('keeps cached metrics when a focus refresh fails', async () => {
     await renderScreen();
     expect(await screen.findByText('17%')).toBeOnTheScreen();
+    await expandWhatIf();
     await fireEvent.changeText(
       screen.getByLabelText('Purchase price in naira'),
       '100',
@@ -357,6 +373,7 @@ describe('stability dashboard screen', () => {
     expect(screen.queryByText(/left above the target/)).toBeNull();
     mockDashboard.mockResolvedValueOnce(stability);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await expandWhatIf();
     expect(
       await screen.findByLabelText('Purchase price in naira'),
     ).toHaveDisplayValue('');
@@ -459,9 +476,12 @@ describe('stability dashboard screen', () => {
       ],
     } as never);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText(/Repayment · Loan/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Repayment · One-off/)).toBeOnTheScreen();
 
     jest.mocked(createPlanEntry).mockResolvedValue({} as never);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Add plan entry' }),
+    );
     await fireEvent.changeText(screen.getByLabelText('Plan entry name'), 'Pay');
     await fireEvent.changeText(
       screen.getByLabelText('Plan entry amount in naira'),
@@ -472,16 +492,14 @@ describe('stability dashboard screen', () => {
       '2099-01-15',
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Add to saved plan' }),
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     await waitFor(() => expect(createPlanEntry).toHaveBeenCalled());
 
     jest.mocked(updatePlanEntry).mockRejectedValueOnce(new Error('nope'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Edit Loan' }));
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Save plan entry' }),
+      screen.getByRole('button', { name: 'Loan, -₦50,000.00' }),
     );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(
       await screen.findByText(
         'Could not save the plan. Check the entry and retry.',
@@ -489,6 +507,9 @@ describe('stability dashboard screen', () => {
     ).toBeOnTheScreen();
 
     jest.mocked(deletePlanEntry).mockResolvedValue({ ok: true, id: 'loan' });
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Loan, -₦50,000.00' }),
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
     await waitFor(() =>
       expect(deletePlanEntry).toHaveBeenCalledWith('loan', expect.anything()),

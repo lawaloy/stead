@@ -28,6 +28,18 @@ describe('saved plan editor', () => {
       <SavedPlan
         entries={[entry]}
         paused={false}
+        forecast={{
+          calculationVersion: 'cash-flow-preview-v1',
+          today: '2027-02-01',
+          horizonEnd: '2027-05-02',
+          openingBalanceKobo: 24_000_000,
+          remainingObligationKobo: 9_000_000,
+          goalDueOn: '2027-02-08',
+          occurrences: [],
+          days: [],
+          lowestKobo: 3_000_000,
+          purchaseLimitKobo: 3_000_000,
+        }}
         saving={false}
         error="Could not save the plan. Check the entry and retry."
         onCreate={onCreate}
@@ -36,10 +48,12 @@ describe('saved plan editor', () => {
       />,
     );
 
-    expect(screen.getByText(/₦50,000.50 on 2027-02-16/)).toBeOnTheScreen();
+    expect(screen.getByText('-₦50,000.50')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Plan entry name')).toBeNull();
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Add to saved plan' }),
+      screen.getByRole('button', { name: 'Add plan entry' }),
     );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     expect(
       screen.getByText('Enter a name for this plan entry.'),
     ).toBeOnTheScreen();
@@ -48,9 +62,7 @@ describe('saved plan editor', () => {
       screen.getByLabelText('Plan entry name'),
       'Rent',
     );
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Add to saved plan' }),
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     expect(
       screen.getByText(
         'Enter a positive amount with up to two decimal places.',
@@ -61,9 +73,7 @@ describe('saved plan editor', () => {
       screen.getByLabelText('Plan entry amount in naira'),
       '12000',
     );
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Add to saved plan' }),
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     expect(
       screen.getByText('Enter a valid date using YYYY-MM-DD.'),
     ).toBeOnTheScreen();
@@ -76,9 +86,7 @@ describe('saved plan editor', () => {
       screen.getByLabelText('Plan entry date'),
       '2027-02-15',
     );
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Add to saved plan' }),
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     expect(onCreate).toHaveBeenCalledWith({
       kind: 'income',
       name: 'Rent',
@@ -88,19 +96,22 @@ describe('saved plan editor', () => {
       cadence: 'monthly',
     });
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Edit Loan' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Loan, -₦50,000.50' }),
+    );
     await fireEvent.changeText(
       screen.getByLabelText('Plan entry name'),
       'Car loan',
     );
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Save plan entry' }),
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(onUpdate).toHaveBeenCalledWith(
       'loan',
       expect.objectContaining({ name: 'Car loan', amountKobo: 5_000_050 }),
     );
 
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Loan, -₦50,000.50' }),
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
     expect(onDelete).toHaveBeenCalledWith('loan');
   });

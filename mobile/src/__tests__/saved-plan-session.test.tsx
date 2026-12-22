@@ -193,12 +193,19 @@ describe('saved plan across sessions', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Saved plan')).toBeOnTheScreen();
-    expect(screen.getByText(/Essential · Essentials/)).toBeOnTheScreen();
-    expect(screen.getByDisplayValue('Loan')).toBeOnTheScreen();
+    expect(screen.getByText('Essentials')).toBeOnTheScreen();
+    expect(screen.getByText('Loan')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
 
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Try a what-if' }),
+    );
     await fireEvent.changeText(
       screen.getByLabelText('Purchase price in naira'),
       '50000',
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Adjust Salary' }),
     );
     await fireEvent.changeText(
       screen.getByLabelText('Income 3 date'),
@@ -230,10 +237,11 @@ describe('saved plan across sessions', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Saved plan')).toBeOnTheScreen();
-    expect(screen.queryByText('Try a plan')).toBeNull();
-    expect(
-      screen.getByText(/You can still view, add, edit and delete/),
-    ).toBeOnTheScreen();
+    expect(screen.queryByText('Try a what-if')).toBeNull();
+    expect(screen.getByText('Forecast paused')).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Add plan entry' }),
+    );
     await waitFor(() =>
       expect(screen.getByLabelText('Plan entry name')).toBeOnTheScreen(),
     );
