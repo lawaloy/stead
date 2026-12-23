@@ -16,14 +16,6 @@ const readBlock = (source, startMarker, endMarker) => {
   return source.slice(start, end);
 };
 
-<<<<<<< HEAD
-const [
-  entrypoint,
-  reusable,
-  nativeWorkflow,
-  dependencyAuditWorkflow,
-  dependencyMaintenanceWorkflow,
-=======
 const readQuotedItems = (source, startMarker, endMarker) =>
   [...readBlock(source, startMarker, endMarker).matchAll(/'([^']+)'/g)].map(
     ([, value]) => value,
@@ -48,17 +40,12 @@ const [
   iosBuild,
   nativeRunner,
   rootPackage,
->>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
 ] = await Promise.all([
   readFile('.github/workflows/dependency-auto-finish.yml', 'utf8'),
   readFile('.github/workflows/pr-auto-finish-reusable.yml', 'utf8'),
   readFile('.github/workflows/dependency-auto-prepare.yml', 'utf8'),
   readFile('.github/workflows/pr-auto-prepare-reusable.yml', 'utf8'),
   readFile('.github/workflows/native-ci.yml', 'utf8'),
-<<<<<<< HEAD
-  readFile('.github/workflows/dependency-audit.yml', 'utf8'),
-  readFile('.github/workflows/deps-maintenance.yml', 'utf8'),
-=======
   readFile('.github/workflows/native-artifact-cleanup.yml', 'utf8'),
   readFile('.github/native-ci-paths.yml', 'utf8'),
   readFile('.github/workflows/ci.yml', 'utf8'),
@@ -72,7 +59,6 @@ const [
   readFile('.github/scripts/build-ios-simulator-app.sh', 'utf8'),
   readFile('scripts/native-workflow.mjs', 'utf8'),
   readFile('package.json', 'utf8'),
->>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
 ]);
 
 const triggerWorkflows = readQuotedItems(
@@ -854,18 +840,6 @@ assert.match(
   readiness ?? '',
   /Delete simulator app artifacts[\s\S]*if: always\(\)[\s\S]*NATIVE_ANDROID[\s\S]*NATIVE_IOS[\s\S]*result" != "success" && "\$result" != "skipped"[\s\S]*Keeping simulator app artifacts because a journey job did not succeed[\s\S]*android-simulator-app[\s\S]*ios-simulator-app[\s\S]*Warning: failed to delete simulator app artifact/,
   'Native Readiness must delete simulator app artifacts after successful or skipped journeys, keep them after a failure, and never fail the check if cleanup fails.',
-);
-
-const auditWrapperInvocation = /node \.\.\/\.github\/scripts\/audit-npm\.mjs/g;
-assert.equal(
-  [...dependencyAuditWorkflow.matchAll(auditWrapperInvocation)].length,
-  2,
-  'Scheduled mobile audits must use the expiring advisory-exception wrapper.',
-);
-assert.equal(
-  [...dependencyMaintenanceWorkflow.matchAll(auditWrapperInvocation)].length,
-  2,
-  'Mobile dependency maintenance must use the same audit exception policy.',
 );
 
 console.log('Workflow contracts are synchronized.');

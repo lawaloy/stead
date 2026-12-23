@@ -5,11 +5,7 @@
       "ghsa": "GHSA-vfj7-8cjw-p6xm",
       "package": "braces",
       "workspace": "mobile",
-<<<<<<< HEAD
-      "expiresOn": "2026-10-17",
-=======
       "expiresOn": "2026-11-06",
->>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
       "allowedVulnerabilities": [
         "@expo/cli",
         "@expo/metro",
@@ -32,18 +28,6 @@
       ]
     },
     {
-<<<<<<< HEAD
-      "advisoryId": 1240912,
-      "ghsa": "GHSA-86w9-cpqp-85rv",
-      "package": "node-forge",
-      "workspace": "mobile",
-      "expiresOn": "2026-10-17",
-      "allowedVulnerabilities": [
-        "@expo/cli",
-        "@expo/code-signing-certificates",
-        "expo",
-        "node-forge"
-=======
       "advisoryId": 1247710,
       "ghsa": "GHSA-fc5q-39xc-vjpf",
       "package": "picomatch",
@@ -116,7 +100,6 @@
         "react-native",
         "tinyglobby",
         "ts-jest"
->>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
       ]
     }
   ]

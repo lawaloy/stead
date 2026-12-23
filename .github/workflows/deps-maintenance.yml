@@ -202,11 +202,7 @@ jobs:
       - name: Mobile full-tree audit report
         if: always()
         working-directory: mobile
-<<<<<<< HEAD
-        run: node ../.github/scripts/audit-npm.mjs --audit-level=moderate
-=======
         run: node ../.github/scripts/audit-npm.mjs --audit-level=moderate --report-only
->>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
 
       - name: Verify Expo dependency compatibility
         working-directory: mobile
