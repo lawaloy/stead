@@ -1,0 +1,144 @@
+import { forecastPlan } from './forecast';
+import type { PlanOccurrence } from './recurrence';
+
+const snapshot = {
+  goalName: 'School fees',
+  goalDueOn: '2027-02-08',
+  remainingObligationKobo: 9_000_000,
+  safeToSpendKobo: 15_000_000,
+  cashShortfallKobo: 0,
+};
+
+const loan: PlanOccurrence = {
+  entryId: 'loan',
+  kind: 'repayment',
+  name: 'Loan',
+  amountKobo: 5_000_000,
+  date: '2027-02-16',
+  overdue: false,
+};
+const pay: PlanOccurrence = {
+  entryId: 'pay',
+  kind: 'income',
+  name: 'Salary',
+  amountKobo: 10_000_000,
+  date: '2027-02-15',
+  overdue: false,
+};
+const essentials: PlanOccurrence = {
+  entryId: 'food',
+  kind: 'essential',
+  name: 'Essentials',
+  amountKobo: 7_000_000,
+  date: '2027-02-01',
+  overdue: false,
+};
+
+describe('server cash-flow forecast', () => {
+  it('matches the delayed-payday preview: pay on the 15th fits, late pay leaves the loan ₦20,000 short', () => {
+    const onTime = forecastPlan({
+      snapshot,
+      today: '2027-02-01',
+      horizonEnd: '2027-05-02',
+      occurrences: [essentials, loan, pay],
+      purchaseKobo: 5_000_000,
+    });
+    expect(onTime).toMatchObject({
+      lowestKobo: 3_000_000,
+      purchaseLimitKobo: 8_000_000,
+    });
+    expect('firstGap' in onTime ? onTime.firstGap : undefined).toBeUndefined();
+
+    const delayed = forecastPlan({
+      snapshot,
+      today: '2027-02-01',
+      horizonEnd: '2027-05-02',
+      occurrences: [essentials, loan, { ...pay, date: '2027-02-26' }],
+      purchaseKobo: 5_000_000,
+    });
+    expect(delayed).toMatchObject({
+      lowestKobo: -2_000_000,
+      purchaseLimitKobo: 3_000_000,
+      firstGap: { date: '2027-02-16', names: ['Loan'], amountKobo: 2_000_000 },
+    });
+  });
+
+  it('deducts same-day costs before income and keeps an earlier gap after a later deposit', () => {
+    const result = forecastPlan({
+      snapshot,
+      today: '2027-02-01',
+      horizonEnd: '2027-05-02',
+      occurrences: [
+        essentials,
+        { ...pay, date: '2027-02-16', amountKobo: 1_000_000 },
+        loan,
+        {
+          entryId: 'phone',
+          kind: 'essential',
+          name: 'Phone',
+          amountKobo: 500_000,
+          date: '2027-02-16',
+          overdue: false,
+        },
+      ],
+      purchaseKobo: 5_000_000,
+    });
+    expect(result).toMatchObject({
+      firstGap: {
+        date: '2027-02-16',
+        names: ['Loan', 'Phone'],
+        amountKobo: 2_500_000,
+      },
+    });
+  });
+
+  it('brings overdue occurrences into today before later income', () => {
+    const result = forecastPlan({
+      snapshot,
+      today: '2027-02-01',
+      horizonEnd: '2027-05-02',
+      occurrences: [
+        { ...loan, date: '2027-01-20', overdue: true, amountKobo: 25_000_000 },
+        pay,
+      ],
+    });
+    expect(result).toMatchObject({
+      firstGap: { date: '2027-02-01', names: ['Loan'] },
+    });
+  });
+
+  it('rejects unsafe running totals', () => {
+    expect(
+      forecastPlan({
+        snapshot: {
+          ...snapshot,
+          safeToSpendKobo: Number.MAX_SAFE_INTEGER,
+          remainingObligationKobo: 0,
+        },
+        today: '2027-02-01',
+        horizonEnd: '2027-05-02',
+        occurrences: [
+          { ...pay, amountKobo: Number.MAX_SAFE_INTEGER },
+          { ...pay, amountKobo: Number.MAX_SAFE_INTEGER },
+        ],
+      }),
+    ).toEqual({ error: 'These amounts are too large to compare.' });
+  });
+
+  it('counts assigned goal savings once and reserves only the remaining target', () => {
+    const funded = forecastPlan({
+      snapshot: { ...snapshot, remainingObligationKobo: 0 },
+      today: '2027-02-01',
+      horizonEnd: '2027-05-02',
+      occurrences: [
+        { ...loan, date: '2027-02-03' },
+        { ...pay, date: '2027-02-04' },
+      ],
+      purchaseKobo: 5_000_000,
+      otherCostsKobo: 7_000_000,
+    });
+    expect(funded).toMatchObject({
+      firstGap: { date: '2027-02-03', names: ['Loan'] },
+    });
+  });
+});

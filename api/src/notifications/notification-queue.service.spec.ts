@@ -1,4 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
+import { runWithCorrelationId } from '../observability/request-context';
 import { NotificationQueueService } from './notification-queue.service';
 
 describe('NotificationQueueService', () => {
@@ -113,6 +114,25 @@ describe('NotificationQueueService', () => {
     });
   });
 
+  it('persists the request correlation id on newly queued work', async () => {
+    prisma.notificationJob.create.mockResolvedValue({ id: 'job_1' });
+
+    await runWithCorrelationId('request_123', () =>
+      queue.enqueueOtpRequested(
+        { phone: '+2348000000000', otp: '123456' },
+        'user_1',
+        'otp_1',
+        'otp.requested:request_123',
+      ),
+    );
+
+    expect(prisma.notificationJob.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        correlationId: 'request_123',
+      }) as unknown,
+    });
+  });
+
   it('reuses the existing OTP job when the dedupe key collides', async () => {
     prisma.notificationJob.create.mockRejectedValue({ code: 'P2002' });
     prisma.notificationJob.findUnique.mockResolvedValue({
@@ -200,6 +220,7 @@ describe('NotificationQueueService', () => {
       data: {
         otpCodeId: 'otp_1',
         dedupeKey: 'otp.requested:key-hash',
+        correlationId: expect.any(String) as unknown,
       },
     });
   });
@@ -545,6 +566,38 @@ describe('NotificationQueueService', () => {
     });
   });
 
+  it('records an accepted-but-unconfirmed send as terminal without a retry', async () => {
+    await queue.markUnconfirmed({ id: 'job_1' } as never, {
+      provider: 'termii',
+    });
+
+    expect(prisma.notificationJob.update).toHaveBeenCalledWith({
+      where: { id: 'job_1' },
+      data: {
+        payloadJson: redactedPayloadJson,
+        status: 'unconfirmed',
+        sentAt: expect.any(Date) as unknown,
+        provider: 'termii',
+        providerMessageId: null,
+        lastError: null,
+        failedAt: null,
+        lockedAt: null,
+      },
+    });
+  });
+
+  it('ignores an unconfirmed send for a job deleted with its account', async () => {
+    prisma.notificationJob.update.mockRejectedValueOnce({ code: 'P2025' });
+    await expect(
+      queue.markUnconfirmed({ id: 'job_1' } as never, { provider: 'twilio' }),
+    ).resolves.toBeUndefined();
+
+    prisma.notificationJob.update.mockRejectedValueOnce(new Error('db down'));
+    await expect(
+      queue.markUnconfirmed({ id: 'job_1' } as never, { provider: 'twilio' }),
+    ).rejects.toThrow('db down');
+  });
+
   it('stores a fallback error message for non-Error failures', async () => {
     await queue.markFailed(
       {
@@ -636,7 +689,8 @@ describe('NotificationQueueService', () => {
     prisma.notificationJob.count
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(1);
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(3);
     prisma.notificationFailureAttempt.count.mockResolvedValue(4);
     prisma.notificationJob.findFirst.mockResolvedValue({
       id: 'job_pending',
@@ -658,6 +712,7 @@ describe('NotificationQueueService', () => {
       staleProcessing: 1,
       attemptFailuresLast24Hours: 4,
       deadLettersLast24Hours: 1,
+      unconfirmedLast24Hours: 3,
       oldestPending: {
         id: 'job_pending',
         nextRunAt: new Date('2026-08-05T11:55:00.000Z'),
@@ -688,6 +743,14 @@ describe('NotificationQueueService', () => {
           where: {
             status: 'dead_letter',
             failedAt: { gte: new Date('2026-08-04T12:00:00.000Z') },
+          },
+        },
+      ],
+      [
+        {
+          where: {
+            status: 'unconfirmed',
+            sentAt: { gte: new Date('2026-08-04T12:00:00.000Z') },
           },
         },
       ],
@@ -812,7 +875,7 @@ describe('NotificationQueueService', () => {
 
     expect(prisma.notificationJob.updateMany).toHaveBeenCalledWith({
       where: {
-        status: { in: ['sent', 'dead_letter'] },
+        status: { in: ['sent', 'unconfirmed', 'dead_letter'] },
         NOT: { payloadJson: redactedPayloadJson },
       },
       data: { payloadJson: redactedPayloadJson },

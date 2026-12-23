@@ -1,3 +1,4 @@
+import { readLedger } from '../balances/ledger';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeStability } from './engine';
@@ -11,60 +12,61 @@ export class DashboardService {
     userId: string,
     today = new Date(),
   ): Promise<DashboardStabilityResponse> {
-    const goal = await this.prisma.goal.findFirst({
-      where: { userId, isActive: true },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.$transaction(
+      async (db) => {
+        const goal = await db.goal.findFirst({
+          where: { userId, isActive: true },
+          orderBy: { createdAt: 'desc' },
+        });
 
-    if (!goal) return { ok: false as const, message: 'No active goal found' };
+        if (!goal)
+          return { ok: false as const, message: 'No active goal found' };
 
-    const transactions = await this.prisma.transaction.findMany({
-      where: { userId },
-      select: {
-        amountKobo: true,
-        direction: true,
-        goalId: true,
+        const { sheet, goalSavedKobo } = await readLedger(
+          db,
+          userId,
+          today,
+          goal.id,
+        );
+        const estimatedBalanceKobo = sheet.totalKobo;
+        const result = computeStability({
+          goalTotalKobo: Number(goal.amountTotalKobo),
+          goalSavedKobo,
+          dueDate: goal.dueDate,
+          today,
+          estimatedBalanceKobo,
+          monthlyIncomeKobo: goal.monthlyIncomeKobo
+            ? Number(goal.monthlyIncomeKobo)
+            : null,
+        });
+
+        return {
+          ok: true as const,
+          balanceIssues: sheet.issues,
+          checkedThrough: sheet.issues.length ? null : sheet.asOf,
+          unassignedKobo: Math.max(
+            0,
+            estimatedBalanceKobo -
+              (Number(goal.amountTotalKobo) - result.remainingObligationKobo),
+          ),
+          goal: {
+            id: goal.id,
+            name: goal.name,
+            amountTotalKobo: Number(goal.amountTotalKobo),
+            dueDate: goal.dueDate.toISOString(),
+            monthlyIncomeKobo: goal.monthlyIncomeKobo
+              ? Number(goal.monthlyIncomeKobo)
+              : null,
+          },
+          metrics: {
+            ...result,
+            safeToSpendKobo: sheet.issues.length ? 0 : result.safeToSpendKobo,
+            goalSavedKobo,
+            estimatedBalanceKobo,
+          },
+        };
       },
-    });
-
-    const estimatedBalanceKobo = transactions.reduce((sum, tx) => {
-      const amount = Number(tx.amountKobo);
-      return tx.direction === 'in' ? sum + amount : sum - amount;
-    }, 0);
-
-    const goalSavedKobo = transactions.reduce((sum, tx) => {
-      if (tx.goalId !== goal.id) return sum;
-      const amount = Number(tx.amountKobo);
-      return tx.direction === 'in' ? sum + amount : sum - amount;
-    }, 0);
-
-    const result = computeStability({
-      goalTotalKobo: Number(goal.amountTotalKobo),
-      goalSavedKobo,
-      dueDate: goal.dueDate,
-      today,
-      estimatedBalanceKobo,
-      monthlyIncomeKobo: goal.monthlyIncomeKobo
-        ? Number(goal.monthlyIncomeKobo)
-        : null,
-    });
-
-    return {
-      ok: true as const,
-      goal: {
-        id: goal.id,
-        name: goal.name,
-        amountTotalKobo: Number(goal.amountTotalKobo),
-        dueDate: goal.dueDate.toISOString(),
-        monthlyIncomeKobo: goal.monthlyIncomeKobo
-          ? Number(goal.monthlyIncomeKobo)
-          : null,
-      },
-      metrics: {
-        ...result,
-        goalSavedKobo,
-        estimatedBalanceKobo,
-      },
-    };
+      { isolationLevel: 'RepeatableRead' },
+    );
   }
 }

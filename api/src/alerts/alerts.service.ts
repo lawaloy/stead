@@ -70,7 +70,7 @@ export class AlertsService {
     }
 
     const snapshot = await this.dashboard.getStability(userId, now);
-    if (!snapshot.ok) return;
+    if (!snapshot.ok || snapshot.balanceIssues?.length) return;
     const { goal, metrics } = snapshot;
 
     const state = await this.prisma.alertState.findUnique({

@@ -202,6 +202,7 @@ export default function GoalScreen() {
             </Text>
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: activeGoalQuery.isFetching }}
               disabled={activeGoalQuery.isFetching}
               style={styles.secondaryButton}
               onPress={() => void activeGoalQuery.refetch()}
@@ -319,6 +320,9 @@ export default function GoalScreen() {
             <Pressable
               testID="goal-save"
               accessibilityRole="button"
+              accessibilityState={{
+                disabled: Boolean(validation) || saveMutation.isPending,
+              }}
               style={[
                 styles.button,
                 (Boolean(validation) || saveMutation.isPending) &&

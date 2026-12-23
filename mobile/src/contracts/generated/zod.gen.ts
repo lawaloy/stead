@@ -191,12 +191,18 @@ export const zGoal = z.object({
   createdAt: z.iso.datetime(),
 });
 
+export const zExtractedStatement = z.object({
+  csv: z.string().min(1).max(200000),
+});
+
 export const zPreviewTransactionImportRequest = z.object({
+  cashAccountId: z.string().optional(),
   csv: z.string().min(1).max(200000),
   goalId: z.string().min(1).optional(),
 });
 
 export const zConfirmTransactionImportRequest = z.object({
+  cashAccountId: z.string().optional(),
   csv: z.string().min(1).max(200000),
   rowNumbers: z.array(z.int().gte(2)).min(1).max(500),
   goalId: z.string().min(1).optional(),
@@ -210,6 +216,8 @@ export const zTransactionImportResult = z.object({
 export const zTransactionDirection = z.enum(['in', 'out']);
 
 export const zExportTransaction = z.object({
+  cashAccountId: z.string().nullish(),
+  transferRef: z.string().max(40).nullish(),
   id: z.string(),
   goalId: z.string().nullable(),
   amountKobo: z.int(),
@@ -219,20 +227,9 @@ export const zExportTransaction = z.object({
   createdAt: z.iso.datetime(),
 });
 
-export const zAccountDataExport = z.object({
-  schemaVersion: z.literal(1),
-  exportedAt: z.iso.datetime(),
-  profile: zAccountProfile,
-  consents: zAccountConsents,
-  consentHistory: z.array(zConsentHistoryRecord),
-  goals: z.array(zExportGoal),
-  transactions: z.array(zExportTransaction),
-  alertPreferences: zExportAlertPreferences.nullable(),
-  authHistory: z.array(zExportAuthEvent),
-  notificationHistory: z.array(zExportNotification),
-});
-
 export const zCreateTransactionRequest = z.object({
+  cashAccountId: z.string().nullish(),
+  transferRef: z.string().max(40).nullish(),
   direction: zTransactionDirection,
   amountKobo: z.int().gte(1),
   occurredAt: z.iso.datetime(),
@@ -241,6 +238,7 @@ export const zCreateTransactionRequest = z.object({
 });
 
 export const zTransactionImportRow = z.object({
+  possibleDuplicate: z.boolean().optional(),
   rowNumber: z.int().gte(2),
   occurredAt: z.iso.datetime().nullable(),
   direction: zTransactionDirection.nullable(),
@@ -259,6 +257,8 @@ export const zTransactionImportPreview = z.object({
 });
 
 export const zUpdateTransactionRequest = z.object({
+  cashAccountId: z.string().nullish(),
+  transferRef: z.string().max(40).nullish(),
   direction: zTransactionDirection.optional(),
   amountKobo: z.int().gte(1).optional(),
   occurredAt: z.iso.datetime().optional(),
@@ -267,6 +267,8 @@ export const zUpdateTransactionRequest = z.object({
 });
 
 export const zTransaction = z.object({
+  cashAccountId: z.string().nullish(),
+  transferRef: z.string().max(40).nullish(),
   id: z.string().min(1),
   userId: z.string().min(1),
   goalId: z.string().nullable(),
@@ -277,12 +279,52 @@ export const zTransaction = z.object({
   createdAt: z.iso.datetime(),
 });
 
+export const zBalanceInput = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1).max(60),
+  currency: z.enum(['NGN']),
+  openingOn: z.iso.date(),
+  openingKobo: z.int(),
+  checkedOn: z.iso.date(),
+  closingKobo: z.int(),
+  coverage: z.enum(['complete', 'incomplete']),
+});
+
+export const zBalanceAccount = z.object({
+  id: z.string(),
+  name: z.string().min(1).max(60),
+  currency: z.enum(['NGN']),
+  openingOn: z.iso.date(),
+  openingKobo: z.int(),
+  checkedOn: z.iso.date(),
+  closingKobo: z.int(),
+  coverage: z.enum(['complete', 'incomplete']),
+  calculatedKobo: z.int(),
+  differenceKobo: z.int(),
+  updatedAt: z.iso.datetime(),
+});
+
+export const zSeparatePaymentsRequest = z.object({
+  ids: z.array(z.string()).min(2),
+});
+
+export const zBalanceSheet = z.object({
+  asOf: z.iso.date(),
+  currency: z.enum(['NGN']),
+  accounts: z.array(zBalanceAccount),
+  totalKobo: z.int(),
+  externalIncomeKobo: z.int(),
+  issues: z.array(z.string()),
+  possibleDuplicates: z.array(z.array(zTransaction)),
+});
+
 export const zDashboardMetrics = z.object({
   daysRemaining: z.int(),
   remainingObligationKobo: z.int(),
   readinessPct: z.number(),
   paceRequiredMonthlyKobo: z.int(),
-  safeToSpendKobo: z.int(),
+  safeToSpendKobo: z.int().gte(0),
+  cashShortfallKobo: z.int().gte(0),
   stabilityScore: z.int(),
   status: z.enum(['stable', 'warning', 'critical']),
   goalSavedKobo: z.int(),
@@ -298,6 +340,9 @@ export const zDashboardGoal = z.object({
 });
 
 export const zDashboardStabilityOkResponse = z.object({
+  balanceIssues: z.array(z.string()),
+  unassignedKobo: z.int(),
+  checkedThrough: z.iso.date().nullable(),
   ok: z.literal(true),
   goal: zDashboardGoal,
   metrics: zDashboardMetrics,
@@ -323,8 +368,137 @@ export const zErrorResponse = z.object({
   error: z.string().optional(),
 });
 
+export const zPlanEntryKind = z.enum([
+  'income',
+  'essential',
+  'repayment',
+  'goal',
+]);
+
+export const zPlanCadence = z.enum(['one_off', 'biweekly', 'monthly']);
+
+export const zPlanEntry = z.object({
+  id: z.string(),
+  userId: z.string(),
+  kind: zPlanEntryKind,
+  name: z.string().min(1).max(100),
+  amountKobo: z.int().gte(1),
+  startsOn: z.iso.date(),
+  dueOn: z.iso.date(),
+  cadence: zPlanCadence,
+  endsOn: z.iso.date().nullable(),
+  goalId: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+export const zCreatePlanEntryRequest = z.object({
+  kind: zPlanEntryKind,
+  name: z.string().min(1).max(100),
+  amountKobo: z.int().gte(1),
+  startsOn: z.iso.date().optional(),
+  dueOn: z.iso.date(),
+  cadence: zPlanCadence,
+  endsOn: z.iso.date().nullish(),
+  goalId: z.string().nullish(),
+});
+
+export const zUpdatePlanEntryRequest = z.object({
+  kind: zPlanEntryKind.optional(),
+  name: z.string().min(1).max(100).optional(),
+  amountKobo: z.int().gte(1).optional(),
+  startsOn: z.iso.date().optional(),
+  dueOn: z.iso.date().optional(),
+  cadence: zPlanCadence.optional(),
+  endsOn: z.iso.date().nullish(),
+  goalId: z.string().nullish(),
+});
+
+export const zDeletePlanEntryResponse = z.object({
+  ok: z.literal(true),
+  id: z.string(),
+});
+
+export const zPlanOccurrence = z.object({
+  entryId: z.string(),
+  kind: zPlanEntryKind,
+  name: z.string(),
+  amountKobo: z.int(),
+  date: z.iso.date(),
+  overdue: z.boolean(),
+});
+
+export const zPlanForecastGap = z.object({
+  date: z.iso.date(),
+  names: z.array(z.string()),
+  amountKobo: z.int(),
+});
+
+export const zPlanForecastDay = z.object({
+  date: z.iso.date(),
+  costsKobo: z.int(),
+  incomeKobo: z.int(),
+  commitments: z.array(z.string()),
+});
+
+export const zPlanForecast = z.object({
+  calculationVersion: z.string(),
+  today: z.iso.date(),
+  horizonEnd: z.iso.date(),
+  openingBalanceKobo: z.int(),
+  remainingObligationKobo: z.int(),
+  goalDueOn: z.iso.date(),
+  occurrences: z.array(zPlanOccurrence),
+  days: z.array(zPlanForecastDay),
+  firstGap: zPlanForecastGap.optional(),
+  lowestKobo: z.int(),
+  purchaseLimitKobo: z.int().gte(0),
+});
+
+export const zPlanResponse = z.object({
+  currency: z.enum(['NGN']),
+  updatedAt: z.iso.datetime().nullable(),
+  entries: z.array(zPlanEntry),
+  occurrences: z.array(zPlanOccurrence),
+  forecastPaused: z.boolean(),
+  balanceIssues: z.array(z.string()),
+  forecast: zPlanForecast.nullable(),
+});
+
+export const zExportPlan = z
+  .object({
+    currency: z.enum(['NGN']),
+    updatedAt: z.iso.datetime(),
+    entries: z.array(zPlanEntry),
+  })
+  .nullable();
+
+export const zAccountDataExport = z.object({
+  plan: zExportPlan.optional(),
+  cashAccounts: z.array(zBalanceInput).optional(),
+  schemaVersion: z.literal(1),
+  exportedAt: z.iso.datetime(),
+  profile: zAccountProfile,
+  consents: zAccountConsents,
+  consentHistory: z.array(zConsentHistoryRecord),
+  goals: z.array(zExportGoal),
+  transactions: z.array(zExportTransaction),
+  alertPreferences: zExportAlertPreferences.nullable(),
+  authHistory: z.array(zExportAuthEvent),
+  notificationHistory: z.array(zExportNotification),
+});
+
 /**
- * Stable UUIDv4 reused for every retry of one logical OTP request.
+ * Optional caller-provided request identifier. The API returns the validated value, or a generated replacement, in the response header.
+ */
+export const zRequestId = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[A-Za-z0-9._:-]+$/);
+
+/**
+ * Stable UUIDv4 reused for every retry of one logical OTP request or verification.
  */
 export const zIdempotencyKey = z
   .uuid()
@@ -378,6 +552,11 @@ export const zVerifyOtpHeaders = z.object({
       /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/,
     )
     .optional(),
+  'Idempotency-Key': z
+    .uuid()
+    .regex(
+      /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/,
+    ),
 });
 
 /**
@@ -473,6 +652,15 @@ export const zCreateTransactionBody = zCreateTransactionRequest;
  */
 export const zCreateTransactionResponse = zTransaction;
 
+export const zExtractStatementPdfBody = z.object({
+  file: z.string(),
+});
+
+/**
+ * Extracted transaction table accepted by the existing preview and confirm endpoints.
+ */
+export const zExtractStatementPdfResponse = zExtractedStatement;
+
 export const zPreviewTransactionImportBody = zPreviewTransactionImportRequest;
 
 /**
@@ -508,9 +696,60 @@ export const zUpdateTransactionPath = z.object({
 export const zUpdateTransactionResponse = zTransaction;
 
 /**
+ * Account balances and outstanding checks through the current UTC day.
+ */
+export const zGetBalancesResponse = zBalanceSheet;
+
+export const zKeepSeparatePaymentsBody = zSeparatePaymentsRequest;
+
+/**
+ * Reviewed transactions marked as separate payments.
+ */
+export const zKeepSeparatePaymentsResponse = zOkResponse;
+
+export const zSaveBalanceBody = zBalanceInput;
+
+/**
+ * Created or corrected an owned account.
+ */
+export const zSaveBalanceResponse = zOkResponse;
+
+/**
  * Current stability metrics or the no-active-goal state.
  */
 export const zGetDashboardStabilityResponse = zDashboardStabilityResponse;
+
+/**
+ * Saved plan entries, expanded occurrences, and the current forecast when balances are reconciled.
+ */
+export const zGetPlanResponse = zPlanResponse;
+
+export const zCreatePlanEntryBody = zCreatePlanEntryRequest;
+
+/**
+ * Plan entry created.
+ */
+export const zCreatePlanEntryResponse = zPlanEntry;
+
+export const zDeletePlanEntryPath = z.object({
+  id: z.string().min(1),
+});
+
+/**
+ * Plan entry deleted.
+ */
+export const zDeletePlanEntryResponse2 = zDeletePlanEntryResponse;
+
+export const zUpdatePlanEntryBody = zUpdatePlanEntryRequest;
+
+export const zUpdatePlanEntryPath = z.object({
+  id: z.string().min(1),
+});
+
+/**
+ * Plan entry updated.
+ */
+export const zUpdatePlanEntryResponse = zPlanEntry;
 
 /**
  * Customer notification preferences. Defaults are returned before first save.

@@ -10,6 +10,13 @@ import {
   endGoal,
   getActiveGoal,
   getDashboardStability,
+  getPlan,
+  createPlanEntry,
+  updatePlanEntry,
+  deletePlanEntry,
+  getBalances,
+  saveBalance,
+  keepSeparatePayments,
   listGoals,
   listTransactions,
   previewTransactionImport,
@@ -56,6 +63,42 @@ describe('api finance client', () => {
       persistSession: async () => undefined,
       onUnauthorized: () => undefined,
     });
+  });
+
+  it('checks account balances and only confirms the selected payments', async () => {
+    const input = {
+      name: 'Wallet',
+      currency: 'NGN' as const,
+      openingOn: '2026-12-20',
+      openingKobo: 0,
+      closingKobo: 0,
+      checkedOn: '2026-12-20',
+      coverage: 'complete' as const,
+    };
+    const sheet = {
+      currency: input.currency,
+      asOf: input.checkedOn,
+      totalKobo: 0,
+      externalIncomeKobo: 0,
+      accounts: [
+        {
+          ...input,
+          id: 'account',
+          updatedAt: '2026-12-20T12:00:00Z',
+          calculatedKobo: 0,
+          differenceKobo: 0,
+        },
+      ],
+      issues: [],
+      possibleDuplicates: [],
+    };
+    const payments = { ids: ['a', 'b'] };
+    mock.onPost('/balances', input).reply(201, { ok: true });
+    mock.onGet('/balances').reply(200, sheet);
+    mock.onPatch('/balances', payments).reply(200, { ok: true });
+    await expect(saveBalance(input)).resolves.toEqual({ ok: true });
+    await expect(getBalances()).resolves.toEqual(sheet);
+    await expect(keepSeparatePayments(payments)).resolves.toEqual({ ok: true });
   });
 
   it('gets the active goal and parses the GoalSchema response', async () => {
@@ -292,6 +335,9 @@ describe('api finance client', () => {
   it('parses dashboard stability responses for active and missing goals', async () => {
     const stabilityOk = {
       ok: true as const,
+      balanceIssues: [],
+      unassignedKobo: 45_000_000,
+      checkedThrough: new Date().toISOString().slice(0, 10),
       goal: {
         id: 'goal_1',
         name: 'Rent',
@@ -305,10 +351,11 @@ describe('api finance client', () => {
         readinessPct: 50,
         paceRequiredMonthlyKobo: 15_000_000,
         safeToSpendKobo: 10_000_000,
+        cashShortfallKobo: 0,
         stabilityScore: 72,
         status: 'stable' as const,
         goalSavedKobo: 60_000_000,
-        estimatedBalanceKobo: 70_000_000,
+        estimatedBalanceKobo: 130_000_000,
       },
     };
 
@@ -322,6 +369,65 @@ describe('api finance client', () => {
     await expect(getDashboardStability()).resolves.toEqual({
       ok: false,
       message: 'No active goal found',
+    });
+  });
+
+  it('reads and writes saved plan entries through the generated contract', async () => {
+    const entry = {
+      id: 'entry_1',
+      userId: 'user_1',
+      kind: 'income' as const,
+      name: 'Salary',
+      amountKobo: 10_000_000,
+      startsOn: '2027-02-15',
+      dueOn: '2027-02-15',
+      cadence: 'monthly' as const,
+      endsOn: null,
+      goalId: null,
+      createdAt: '2027-02-01T12:00:00.000Z',
+      updatedAt: '2027-02-01T12:00:00.000Z',
+    };
+    const plan = {
+      currency: 'NGN' as const,
+      updatedAt: entry.updatedAt,
+      entries: [entry],
+      occurrences: [
+        {
+          entryId: entry.id,
+          kind: entry.kind,
+          name: entry.name,
+          amountKobo: entry.amountKobo,
+          date: entry.dueOn,
+          overdue: false,
+        },
+      ],
+      forecastPaused: true,
+      balanceIssues: ['Check balances'],
+      forecast: null,
+    };
+    mock.onGet('/plan').replyOnce(200, plan);
+    await expect(getPlan()).resolves.toEqual(plan);
+    mock.onPost('/plan/entries').replyOnce(201, entry);
+    await expect(
+      createPlanEntry({
+        kind: 'income',
+        name: 'Salary',
+        amountKobo: 10_000_000,
+        dueOn: '2027-02-15',
+        cadence: 'monthly',
+      }),
+    ).resolves.toEqual(entry);
+    mock.onPatch('/plan/entries/entry_1').replyOnce(200, entry);
+    await expect(
+      updatePlanEntry('entry_1', { name: 'Salary' }),
+    ).resolves.toEqual(entry);
+    mock.onDelete('/plan/entries/entry_1').replyOnce(200, {
+      ok: true,
+      id: 'entry_1',
+    });
+    await expect(deletePlanEntry('entry_1')).resolves.toEqual({
+      ok: true,
+      id: 'entry_1',
     });
   });
 

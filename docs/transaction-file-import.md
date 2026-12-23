@@ -1,15 +1,87 @@
 # Transaction File Import
 
+<details open>
+<summary><strong>Show or hide document contents</strong></summary>
+
 ## Purpose
 
-Transaction file import is the first automatic financial-data ingestion slice.
-It reduces repetitive manual entry without requiring Stead to hold bank
-credentials or depend on a bank-connectivity provider.
+Customers choose a CSV or text-based PDF and review rows before saving them.
+This is a one-time import. Stead does not connect to the bank or fetch later
+activity. See [supported layouts](#supported-bank-layouts) and the
+[CSV formats](#csv-format) for accepted files.
 
-This first release accepts a bounded Stead CSV format. A provisional
-debit/credit statement layout is also accepted when the Stead columns are
-absent (see below). Branded Nigerian bank adapters remain discovery work until
-consented customer samples validate institution-specific exports.
+**A successful import confirms transactions only.** Opening and running
+balances in the file are ignored. Choose the source account before preview
+and [check its balances](readiness-alerts.md#check-the-starting-amount)
+separately. Unassigned rows need an account before the spending estimate
+is available.
+
+## PDF pilot
+
+In Activity, open **Import statement** and choose **Choose PDF file**. Pick an
+unlocked naira statement with selectable text. The authenticated API reads the
+file in memory and returns its transaction table. Review the dates, descriptions,
+directions and amounts before confirming. Stead applies the same row selection,
+goal linking and duplicate checks to both formats.
+
+The pilot supports up to 4 MiB, 20 pages and 500 transactions per PDF. Each
+page must have a transaction table with a date column followed by an optional Value Date column, a description
+or narration, separate debit and credit columns, and an optional balance.
+Every page must print the same kind of table.
+Each transaction must occupy one line, with amounts aligned to their column
+headings. Running balances are excluded from the imported amounts. A page
+with an unsupported layout rejects the entire file. Scans, rotated tables,
+wrapped rows and password-protected statements are outside the pilot layout.
+
+## Supported bank layouts
+
+A bank layout is accepted only when every column it needs is present and its
+dates match the format seen in real statements. Anything else falls through to
+the provisional adapter or is rejected. Dates that do not match the layout
+reject only that row. Confidence: **verified** means seen in real statements or
+exports published by customers; **unverified** means only third-party
+descriptions or synthetic fixtures were found, so no adapter exists.
+
+| Bank        | Accepted file             | Columns                                                                                                                                                                | Dates and amounts                                                                    | Status               | Confidence      |
+| ----------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------- | --------------- |
+| Access Bank | PDF; same table as CSV    | Posted Date, Value Date, Description, Debit (NGN) or Debit, Credit (NGN) or Credit, Balance                                                                            | `DD-MMM-YY`; unused cell is `-` or `----`                                            | Supported            | Verified        |
+| GTBank      | CSV or spreadsheet export | Trans. Date, Value. Date, Reference, Debits, Credits, Balance, Originating Branch, Remarks (older: Trans Date, Reference, Value Date, Debit, Credit, Balance, Remarks) | `DD-Mon-YY` (also `DD-Mon-YYYY`); unused cell empty; remarks may wrap                | Supported (CSV only) | Verified        |
+| Kuda        | Excel export saved as CSV | Date/Time, Money In, Money out, Category, To / From, Description, Balance                                                                                              | `DD/MM/YY HH:MM:SS`; amounts like `₦160,000.00`; table sits below an account summary | Supported (CSV only) | Verified        |
+| Opay        | PDF                       | Trans. Time, Value Date, Description, Debit/Credit(₦), Balance(₦), Channel, Transaction Reference, Counterparty                                                        | `05 Aug 2025`; one signed amount such as `+5,472.00` or `-5,472.00`                  | Not supported yet    | Layout verified |
+| Zenith      | PDF                       | Date Posted, Value Date, Description, Debit, Credit, Balance                                                                                                           | Row format not seen                                                                  | Not supported        | Unverified      |
+| UBA         | PDF                       | Trans Date, Value Date, Narration, Chq. No, Debit, Credit, Balance                                                                                                     | Row format not seen in a real statement                                              | Not supported        | Unverified      |
+| First Bank  | PDF                       | Tran Date, Value Date, Narration, Chq. No, Debit, Credit, Balance                                                                                                      | Not seen                                                                             | Not supported        | Unverified      |
+| Moniepoint  | PDF                       | Date, Narration, Reference, Debit, Credit, Balance                                                                                                                     | `DD/MM/YYYY` only from a snippet                                                     | Not supported        | Unverified      |
+| PalmPay     | PDF                       | No published sample found                                                                                                                                              | -                                                                                    | Not supported        | Unverified      |
+
+Why some verified layouts are CSV only: GTBank prints Remarks after Balance and
+wraps references, Kuda wraps rows and splits dates across lines, and Opay wraps
+almost every description and needs a signed single amount column. The PDF
+reader rejects those files instead of guessing. Access Bank rows that wrap onto
+a second line are rejected the same way. For bank layouts, preview row numbers
+count transaction rows after the header; blank rows and rows with no date and
+no amount (wrapped remarks) are skipped.
+
+Sources (checked December 2026):
+
+- Access Bank: Verified against 3 publicly available Access Bank customer
+  statements (not linked to protect account holders).
+- GTBank: a real 1,396-row CSV statement,
+  [azeezat123/Bank-statement-Analysis](https://github.com/azeezat123/Bank-statement-Analysis),
+  and a 2017 statement header verified against a publicly available customer
+  statement (not linked to protect the account holder). The four-digit year
+  follows [statement-kit](https://github.com/Ahdeyyy/statement-kit) fixtures,
+  which are synthetic copies of real layouts.
+- Kuda: Verified against 3 publicly available Kuda customer statements (not
+  linked to protect account holders), and a script that reads the Excel export,
+  [prettyirrelevant gist](https://gist.github.com/prettyirrelevant/5e554d033e0c34079c8eb0b3f95600ae).
+- Opay: Layout verified against 2 publicly available OPay customer statements
+  (not linked to protect account holders).
+- Zenith, UBA, First Bank, Moniepoint: only third-party converter pages and
+  open-source synthetic fixtures, for example
+  [StatementEasy Zenith](https://statementeasy.com/banks/zenith-bank),
+  [StatementEasy UBA](https://statementeasy.com/banks/uba) and
+  [StatementEasy Moniepoint](https://statementeasy.com/banks/moniepoint).
 
 ## CSV format
 
@@ -60,13 +132,13 @@ request-body surface.
 
 ## Customer flow
 
-1. The customer chooses a `.csv` file on Android, iOS, or web.
-2. Mobile sends the CSV for preview. Nothing is persisted during this step.
+1. The customer chooses a CSV or PDF file on Android, iOS, or web.
+2. Mobile sends the CSV or extracted PDF table for preview. Nothing is persisted during this step.
 3. The preview shows valid rows, row-level corrections, and transactions that
    were already imported. Valid non-duplicates are selected by default.
 4. The customer may remove rows and optionally link all selected transactions
    to their active goal.
-5. Confirmation reparses the original CSV on the API. The client cannot turn an
+5. Confirmation reparses the submitted table on the API. The client cannot turn an
    invalid preview row into a write by modifying normalized fields.
 6. PostgreSQL inserts the selected rows and skips import duplicates atomically.
    The activity list and dashboard are then refreshed.
@@ -75,35 +147,79 @@ request-body surface.
 
 Each valid row receives a deterministic fingerprint derived from its normalized
 date, direction, amount, description, and occurrence number among identical
-rows in the same file. The database enforces uniqueness per customer.
+rows in the same file. The database enforces uniqueness per customer and
+account. Each customer also has a separate group for unassigned records.
 
 This means:
 
 - retrying the same file does not double-count its transactions;
+- matching transactions from a PDF and a CSV share the same fingerprint when
+  their normalized fields and occurrence numbers match;
 - two identical legitimate rows in one file remain distinct;
 - another customer can import the same statement-shaped data independently;
-- manually entered transactions are not guessed to be duplicates;
+- a payment with the same UTC day, direction and amount already in the
+  selected account triggers a possible match even if entered manually.
+  Preview leaves it unchecked. If imported, review the group in **Check
+  balances** before relying on a spending estimate;
 - deleting an imported transaction permits a later re-import.
 
 ## Data and security boundaries
 
-- Authentication and existing goal-ownership rules protect both endpoints.
-- The raw CSV is processed in the request and is not stored.
+- Extraction, preview and confirmation require authentication. Preview and
+  confirmation check ownership of the selected account and goal.
+- The server processes the original PDF or CSV in memory. Only the transaction
+  table is returned from PDF extraction. Raw files are never stored by the API.
 - Only confirmed, normalized transaction fields and the non-reversible
   fingerprint are persisted.
 - Invalid rows are never partially written.
 - The API never accepts a client-supplied amount, direction, date, or
   fingerprint during confirmation; it derives them again from the CSV.
 
+## Pilot walkthrough checklist
+
+After the [pilot checks](project-status.md#before-a-production-pilot), run
+each consented session on the customer's own device with their own export.
+Use invented rows for earlier discovery. Export menus change. Treat the
+steps below as starting points and record what the customer actually clicks.
+
+| Bank        | Export to ask for                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| Access Bank | PDF statement from internet banking or the AccessMore app, emailed or downloaded. Not a scan or photo.        |
+| GTBank      | Spreadsheet or CSV statement from internet banking or the app; save spreadsheets as CSV. Keep the header row. |
+| Kuda        | Excel statement from the app or web, then Save As CSV. The account summary above the table can stay.          |
+| Others      | Ask what they can export, record the format and headings, and do not promise support.                         |
+
+For each session:
+
+1. Open **Import statement** and pick the file. Record the bank, device, export
+   channel and format.
+2. Compare the preview with the original: count of rows, the first and last
+   dates, and three amounts with their directions.
+3. Record any rejection message exactly as shown and whether the customer
+   understood it.
+4. Confirm a selection, check the goal total and repeat the import to see that
+   duplicates are skipped.
+5. Compare the tracked amount with the customer's own records at the same
+   cutoff. Record the type of mismatch without collecting balances or raw
+   files. For layout follow-up, request only headers and invented rows with
+   the original delimiter, quoting, date and debit/credit conventions. Obtain
+   consent and omit names, account numbers and references. Keep customer
+   files out of Git and CI.
+
 ## Remaining discovery
 
 - Validate the canonical CSV template with launch customers.
+- Record Excel-only exports and formats that customers cannot obtain.
 - Validate the provisional debit/credit adapter against consented customer
   samples before labeling any institution-specific export as supported.
-- Collect representative exports from target Nigerian banks with explicit
-  customer consent and build branded adapters only for validated formats.
+- Confirm the supported bank layouts above on customers' own devices, and
+  re-check them when a bank changes its export.
+- Use the [pilot walkthrough](#pilot-walkthrough-checklist) to verify new
+  bank layouts before adding branded adapters.
 - Decide whether direct bank connectivity provides enough additional value to
   justify provider consent, account-linking, synchronization, and reconciliation
   complexity.
 - Add category suggestions only after the imported-description quality is
   understood; this release preserves descriptions but does not infer categories.
+
+</details>

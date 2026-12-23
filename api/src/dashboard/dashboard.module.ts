@@ -1,3 +1,4 @@
+import { BalancesController } from '../balances/balances.controller';
 import { Module } from '@nestjs/common';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
@@ -6,7 +7,7 @@ import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [DashboardController],
+  controllers: [DashboardController, BalancesController],
   providers: [DashboardService],
   exports: [DashboardService],
 })

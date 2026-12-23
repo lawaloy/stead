@@ -1,4 +1,6 @@
 export {
+  zBalanceSheet as BalanceSheetSchema,
+  zExtractedStatement as ExtractedStatementSchema,
   zAccountDataExport as AccountDataExportSchema,
   zAccountResponse as AccountResponseSchema,
   zDeleteAccountResponse as DeleteAccountResponseSchema,
@@ -9,6 +11,9 @@ export {
   zDashboardStabilityEmptyResponse as DashboardStabilityEmptyResponseSchema,
   zDashboardStabilityOkResponse as DashboardStabilityOkResponseSchema,
   zDashboardStabilityResponse as DashboardStabilityResponseSchema,
+  zPlanResponse as PlanResponseSchema,
+  zPlanEntry as PlanEntrySchema,
+  zDeletePlanEntryResponse as DeletePlanEntryResponseSchema,
   zGoal as GoalSchema,
   zOkResponse as OkResponseSchema,
   zRequestOtpResponse as AuthRequestOtpResponseSchema,

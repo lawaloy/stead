@@ -1,8 +1,109 @@
 # Weekly Readiness and Risk Alerts
 
+<details open>
+<summary><strong>Show or hide document contents</strong></summary>
+
 Stead can send opted-in customers weekly goal summaries and material
 risk/recovery alerts by SMS. Both preference switches default to off. Saving
 one preference does not implicitly enable the other.
+
+## Dashboard estimates
+
+### What do the numbers mean?
+
+| On screen                     | Question it answers                                                            | Limit                                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tracked balance               | How much is in the accounts I checked through today (UTC)?                     | Each account starts from the opening amount you supply. Stead does not fetch live balances.                                                                       |
+| Unassigned after goal savings | How much cash have I yet to assign to this goal?                               | Some of this cash may still be needed to reach the goal or pay bills.                                                                                             |
+| You can spend                 | How much of that balance is left after reserving the full active goal now?     | The estimate excludes other unpaid bills and expected pay. It shows zero when the target exceeds the balance and reports the gap separately.                      |
+| Your plan                     | Which income, essentials, repayments and extra goals have I already committed? | Entries persist across sessions. Multiple active `Goal` records are still pending. Leave out the current active goal and anything already in the tracked balance. |
+| Try a change                  | If the dates and amounts I enter hold, which payment could fall short first?   | The preview starts from the saved plan. Scenario edits stay local and never change the saved entries. It cannot anticipate missing expenses by itself.            |
+
+For example, the [delayed payday scenario](overview.md#a-delayed-payday)
+starts with ₦240,000 tracked and a ₦90,000 goal. **You can spend shows
+₦150,000 before other bills.** Include ₦70,000 of essentials, a ₦50,000
+purchase and a ₦50,000 loan payment in the preview. If pay arrives after
+the loan falls due, **the loan is ₦20,000 short**. Changing the payday in
+the preview leaves the ₦240,000 and ₦150,000 figures unchanged.
+
+### Check the starting amount
+
+1. Open **Check balances** from Activity. Give each account a nickname and
+   enter the amount just before its first entry on the opening date (UTC).
+   Record the closing amount from your own records and the date it covers.
+   Keep the activity checkbox clear until all entries are in place.
+2. Select the account when adding or [importing activity](transaction-file-import.md#duplicate-behavior).
+   Edit older unassigned records in Activity to identify their account.
+   Entries before the opening date are already reflected in the opening
+   amount. Earlier goal assignments still count toward the goal.
+3. For a transfer between included accounts, give the debit and credit
+   the same unique reference. Use equal amounts in different accounts
+   and leave goal linking off. Each side changes its own balance. A
+   matched pair adds no income and leaves the combined total unchanged.
+4. Review possible duplicates. Delete an extra entry in Activity or
+   choose **Keep as separate payments** if both happened. Check each
+   difference against your records. A positive difference means Stead
+   calculated more than the closing balance you entered.
+5. Once the activity is complete, check the box and save. Recheck each
+   closing amount through today after changes and on a new UTC day.
+
+For example, ₦40,000 at opening plus ₦30,000 received less ₦10,000 spent
+leaves ₦60,000. Assigning ₦30,000 to a ₦35,000 goal leaves ₦30,000
+unassigned and ₦25,000 above the full target. Neither the opening amount
+nor the closing check is a transaction.
+
+Until the accounts agree, the dashboard shows provisional goal progress,
+pauses the spending figure and preview, and lists what to check. The API
+returns zero for the withheld estimate and no confirmed date. The alert
+evaluator defers new summaries and risk decisions. Matching amounts cannot
+detect every missing or misclassified entry. Refreshing reloads your saved
+records without fetching anything from a bank.
+
+### How the forecast treats time
+
+The preview protects savings already assigned to the goal and covered by
+the tracked balance. It reserves the remaining target on the due date, or
+today if overdue. Enter a proposed purchase and any immediate set-aside
+today. Add each other unpaid bill once, on its due date. Leave out the
+active goal and amounts already included in the tracked balance.
+
+Only income entered in the preview counts as a future deposit. Bills come
+before income on the same date. A later deposit cannot erase an earlier
+gap. A suggested smaller purchase must cover every listed commitment.
+When a gap appears, try removing the purchase to see whether the plan was
+already short.
+
+Saved plan entries stay on the server and reopen after refresh. Try-a-plan
+scenario edits stay on the device and never change the saved plan. Neither
+creates transactions, changes the score or schedules SMS alerts. Forecast
+and shortfall output pause when balances need attention; saved entries
+remain visible and editable. A failed refresh hides the spending estimate
+and preview until a successful refresh.
+
+### What the score and alerts use
+
+The dashboard and alert evaluator use the recorded transactions and one
+active goal. Each goal-linked transaction contributes to the balance once.
+
+- **Readiness** measures the share of the target assigned to the goal and
+  still covered by tracked cash. Spending outside the goal can reduce this
+  percentage. The original linked transaction history stays intact.
+- **Required monthly pace** spreads the amount still to assign over the time
+  left, using UTC dates and 30-day months. Once due, the dashboard shows
+  the remaining amount directly.
+- **Cash coverage** includes unassigned cash. It can cover the full target
+  even while readiness is below 100%.
+
+The score gives up to 40 points for readiness, 30 for balance coverage of
+the full target, 20 for monthly income relative to the required pace, and
+10 for surplus relative to the target. A fully funded goal needs no further
+income to earn the 20 points. A due or overdue goal with an outstanding
+amount gets no credit for future income. The goal’s monthly income estimate
+can affect the score without adding money to the tracked balance or forecast.
+The rounded score is stable from 70, warning from 40, and critical
+below 40. A cash shortfall on or after the due date caps the score at 69
+to prevent a false recovery from rounding. A stable score alone does not
+mean a purchase fits.
 
 ## Customer preferences
 
@@ -59,3 +160,5 @@ validation, encrypted/deduplicated queueing, consumer delivery, generated API
 contracts, and mobile controls. Real Twilio or Termii delivery on target Android
 and iOS devices remains a production-validation step; automated provider mocks
 do not establish that external sender configuration or carrier delivery works.
+
+</details>

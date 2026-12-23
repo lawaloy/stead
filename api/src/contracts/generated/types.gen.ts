@@ -62,6 +62,8 @@ export type ExportGoal = {
 };
 
 export type ExportTransaction = {
+  cashAccountId?: string | null;
+  transferRef?: string | null;
   id: string;
   goalId: string | null;
   amountKobo: number;
@@ -98,6 +100,8 @@ export type ExportNotification = {
 };
 
 export type AccountDataExport = {
+  plan?: ExportPlan;
+  cashAccounts?: Array<BalanceInput>;
   schemaVersion: 1;
   exportedAt: string;
   profile: AccountProfile;
@@ -235,6 +239,8 @@ export type Goal = {
 };
 
 export type CreateTransactionRequest = {
+  cashAccountId?: string | null;
+  transferRef?: string | null;
   direction: TransactionDirection;
   amountKobo: number;
   occurredAt: string;
@@ -242,18 +248,25 @@ export type CreateTransactionRequest = {
   note?: string;
 };
 
+export type ExtractedStatement = {
+  csv: string;
+};
+
 export type PreviewTransactionImportRequest = {
+  cashAccountId?: string;
   csv: string;
   goalId?: string;
 };
 
 export type ConfirmTransactionImportRequest = {
+  cashAccountId?: string;
   csv: string;
   rowNumbers: Array<number>;
   goalId?: string;
 };
 
 export type TransactionImportRow = {
+  possibleDuplicate?: boolean;
   rowNumber: number;
   occurredAt: string | null;
   direction: TransactionDirection | null;
@@ -277,6 +290,8 @@ export type TransactionImportResult = {
 };
 
 export type UpdateTransactionRequest = {
+  cashAccountId?: string | null;
+  transferRef?: string | null;
   direction?: TransactionDirection;
   amountKobo?: number;
   occurredAt?: string;
@@ -287,6 +302,8 @@ export type UpdateTransactionRequest = {
 export type TransactionDirection = 'in' | 'out';
 
 export type Transaction = {
+  cashAccountId?: string | null;
+  transferRef?: string | null;
   id: string;
   userId: string;
   goalId: string | null;
@@ -297,15 +314,76 @@ export type Transaction = {
   createdAt: string;
 };
 
+export type BalanceInput = {
+  id?: string;
+  name: string;
+  currency: 'NGN';
+  openingOn: string;
+  openingKobo: number;
+  checkedOn: string;
+  closingKobo: number;
+  coverage: 'complete' | 'incomplete';
+};
+
+export type BalanceAccount = {
+  id: string;
+  name: string;
+  currency: 'NGN';
+  openingOn: string;
+  openingKobo: number;
+  checkedOn: string;
+  closingKobo: number;
+  coverage: 'complete' | 'incomplete';
+  calculatedKobo: number;
+  /**
+   * Calculated minus supplied funds on the check date.
+   */
+  differenceKobo: number;
+  updatedAt: string;
+};
+
+export type SeparatePaymentsRequest = {
+  ids: Array<string>;
+};
+
+export type BalanceSheet = {
+  asOf: string;
+  currency: 'NGN';
+  accounts: Array<BalanceAccount>;
+  totalKobo: number;
+  externalIncomeKobo: number;
+  issues: Array<string>;
+  possibleDuplicates: Array<Array<Transaction>>;
+};
+
 export type DashboardMetrics = {
   daysRemaining: number;
+  /**
+   * Target still unassigned after limiting linked savings to available tracked cash.
+   */
   remainingObligationKobo: number;
+  /**
+   * Percentage of the goal covered by linked savings backed by tracked cash.
+   */
   readinessPct: number;
   paceRequiredMonthlyKobo: number;
+  /**
+   * Surplus over the active goal before other bills or future income. Withheld as zero when balanceIssues is nonempty.
+   */
   safeToSpendKobo: number;
+  /**
+   * Cash needed to bring the tracked balance up to the full goal target, including any negative balance.
+   */
+  cashShortfallKobo: number;
   stabilityScore: number;
   status: 'stable' | 'warning' | 'critical';
+  /**
+   * Raw net of goal-linked transactions. May be negative or exceed the balance or target.
+   */
   goalSavedKobo: number;
+  /**
+   * Account openings plus subsequent recorded activity through today (UTC). Review balanceIssues before using this amount.
+   */
   estimatedBalanceKobo: number;
 };
 
@@ -318,6 +396,12 @@ export type DashboardGoal = {
 };
 
 export type DashboardStabilityOkResponse = {
+  balanceIssues: Array<string>;
+  unassignedKobo: number;
+  /**
+   * UTC date confirmed across all accounts. Null until balance issues are resolved.
+   */
+  checkedThrough: string | null;
   ok: true;
   goal: DashboardGoal;
   metrics: DashboardMetrics;
@@ -341,8 +425,111 @@ export type ErrorResponse = {
   error?: string;
 };
 
+export type PlanEntryKind = 'income' | 'essential' | 'repayment' | 'goal';
+
+export type PlanCadence = 'one_off' | 'biweekly' | 'monthly';
+
+export type PlanEntry = {
+  id: string;
+  userId: string;
+  kind: PlanEntryKind;
+  name: string;
+  amountKobo: number;
+  startsOn: string;
+  dueOn: string;
+  cadence: PlanCadence;
+  endsOn: string | null;
+  goalId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreatePlanEntryRequest = {
+  kind: PlanEntryKind;
+  name: string;
+  amountKobo: number;
+  startsOn?: string;
+  dueOn: string;
+  cadence: PlanCadence;
+  endsOn?: string | null;
+  goalId?: string | null;
+};
+
+export type UpdatePlanEntryRequest = {
+  kind?: PlanEntryKind;
+  name?: string;
+  amountKobo?: number;
+  startsOn?: string;
+  dueOn?: string;
+  cadence?: PlanCadence;
+  endsOn?: string | null;
+  goalId?: string | null;
+};
+
+export type DeletePlanEntryResponse = {
+  ok: true;
+  id: string;
+};
+
+export type PlanOccurrence = {
+  entryId: string;
+  kind: PlanEntryKind;
+  name: string;
+  amountKobo: number;
+  date: string;
+  overdue: boolean;
+};
+
+export type PlanForecastGap = {
+  date: string;
+  names: Array<string>;
+  amountKobo: number;
+};
+
+export type PlanForecastDay = {
+  date: string;
+  costsKobo: number;
+  incomeKobo: number;
+  commitments: Array<string>;
+};
+
+export type PlanForecast = {
+  calculationVersion: string;
+  today: string;
+  horizonEnd: string;
+  openingBalanceKobo: number;
+  remainingObligationKobo: number;
+  goalDueOn: string;
+  occurrences: Array<PlanOccurrence>;
+  days: Array<PlanForecastDay>;
+  firstGap?: PlanForecastGap;
+  lowestKobo: number;
+  purchaseLimitKobo: number;
+};
+
+export type PlanResponse = {
+  currency: 'NGN';
+  updatedAt: string | null;
+  entries: Array<PlanEntry>;
+  occurrences: Array<PlanOccurrence>;
+  forecastPaused: boolean;
+  balanceIssues: Array<string>;
+  forecast: PlanForecast | null;
+};
+
+export type ExportPlan = {
+  currency: 'NGN';
+  updatedAt: string;
+  entries: Array<PlanEntry>;
+} | null;
+
 /**
- * Stable UUIDv4 reused for every retry of one logical OTP request.
+ * Optional caller-provided request identifier. The API returns the validated value, or a generated replacement, in the response header.
+ */
+export type RequestId = string;
+
+/**
+ * Stable UUIDv4 reused for every retry of one logical OTP request or verification.
  */
 export type IdempotencyKey = string;
 
@@ -378,7 +565,7 @@ export type RequestOtpData = {
      */
     'X-Stead-Device-Id'?: string;
     /**
-     * Stable UUIDv4 reused for every retry of one logical OTP request.
+     * Stable UUIDv4 reused for every retry of one logical OTP request or verification.
      */
     'Idempotency-Key': string;
   };
@@ -420,11 +607,15 @@ export type RequestOtpResponse2 =
 
 export type VerifyOtpData = {
   body: VerifyOtpRequest;
-  headers?: {
+  headers: {
     /**
      * Optional mobile installation UUID used as an additive abuse-control signal. The API persists only a keyed hash.
      */
     'X-Stead-Device-Id'?: string;
+    /**
+     * Stable UUIDv4 reused for every retry of one logical OTP request or verification.
+     */
+    'Idempotency-Key': string;
   };
   path?: never;
   query?: never;
@@ -436,6 +627,10 @@ export type VerifyOtpErrors = {
    * Request validation or domain validation failed.
    */
   400: ErrorResponse;
+  /**
+   * The idempotency key was already used for a different request.
+   */
+  409: ErrorResponse;
   /**
    * OTP abuse-control limit reached.
    */
@@ -741,6 +936,50 @@ export type CreateTransactionResponses = {
 export type CreateTransactionResponse =
   CreateTransactionResponses[keyof CreateTransactionResponses];
 
+export type ExtractStatementPdfData = {
+  body: {
+    /**
+     * Unencrypted PDF, up to 4 MiB and 20 pages.
+     */
+    file: Blob | File;
+  };
+  path?: never;
+  query?: never;
+  url: '/transactions/import/pdf';
+};
+
+export type ExtractStatementPdfErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * PDF exceeds the upload limit.
+   */
+  413: unknown;
+  /**
+   * Every PDF reader is busy and the short wait queue is full or timed out. Retry after the Retry-After delay.
+   */
+  503: unknown;
+};
+
+export type ExtractStatementPdfError =
+  ExtractStatementPdfErrors[keyof ExtractStatementPdfErrors];
+
+export type ExtractStatementPdfResponses = {
+  /**
+   * Extracted transaction table accepted by the existing preview and confirm endpoints.
+   */
+  201: ExtractedStatement;
+};
+
+export type ExtractStatementPdfResponse =
+  ExtractStatementPdfResponses[keyof ExtractStatementPdfResponses];
+
 export type PreviewTransactionImportData = {
   body: PreviewTransactionImportRequest;
   path?: never;
@@ -881,6 +1120,57 @@ export type UpdateTransactionResponses = {
 export type UpdateTransactionResponse =
   UpdateTransactionResponses[keyof UpdateTransactionResponses];
 
+export type GetBalancesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/balances';
+};
+
+export type GetBalancesResponses = {
+  /**
+   * Account balances and outstanding checks through the current UTC day.
+   */
+  200: BalanceSheet;
+};
+
+export type GetBalancesResponse =
+  GetBalancesResponses[keyof GetBalancesResponses];
+
+export type KeepSeparatePaymentsData = {
+  body: SeparatePaymentsRequest;
+  path?: never;
+  query?: never;
+  url: '/balances';
+};
+
+export type KeepSeparatePaymentsResponses = {
+  /**
+   * Reviewed transactions marked as separate payments.
+   */
+  200: OkResponse;
+};
+
+export type KeepSeparatePaymentsResponse =
+  KeepSeparatePaymentsResponses[keyof KeepSeparatePaymentsResponses];
+
+export type SaveBalanceData = {
+  body: BalanceInput;
+  path?: never;
+  query?: never;
+  url: '/balances';
+};
+
+export type SaveBalanceResponses = {
+  /**
+   * Created or corrected an owned account.
+   */
+  201: OkResponse;
+};
+
+export type SaveBalanceResponse =
+  SaveBalanceResponses[keyof SaveBalanceResponses];
+
 export type GetDashboardStabilityData = {
   body?: never;
   path?: never;
@@ -907,6 +1197,136 @@ export type GetDashboardStabilityResponses = {
 
 export type GetDashboardStabilityResponse =
   GetDashboardStabilityResponses[keyof GetDashboardStabilityResponses];
+
+export type GetPlanData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/plan';
+};
+
+export type GetPlanErrors = {
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+};
+
+export type GetPlanError = GetPlanErrors[keyof GetPlanErrors];
+
+export type GetPlanResponses = {
+  /**
+   * Saved plan entries, expanded occurrences, and the current forecast when balances are reconciled.
+   */
+  200: PlanResponse;
+};
+
+export type GetPlanResponse = GetPlanResponses[keyof GetPlanResponses];
+
+export type CreatePlanEntryData = {
+  body: CreatePlanEntryRequest;
+  path?: never;
+  query?: never;
+  url: '/plan/entries';
+};
+
+export type CreatePlanEntryErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type CreatePlanEntryError =
+  CreatePlanEntryErrors[keyof CreatePlanEntryErrors];
+
+export type CreatePlanEntryResponses = {
+  /**
+   * Plan entry created.
+   */
+  201: PlanEntry;
+};
+
+export type CreatePlanEntryResponse =
+  CreatePlanEntryResponses[keyof CreatePlanEntryResponses];
+
+export type DeletePlanEntryData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/plan/entries/{id}';
+};
+
+export type DeletePlanEntryErrors = {
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type DeletePlanEntryError =
+  DeletePlanEntryErrors[keyof DeletePlanEntryErrors];
+
+export type DeletePlanEntryResponses = {
+  /**
+   * Plan entry deleted.
+   */
+  200: DeletePlanEntryResponse;
+};
+
+export type DeletePlanEntryResponse2 =
+  DeletePlanEntryResponses[keyof DeletePlanEntryResponses];
+
+export type UpdatePlanEntryData = {
+  body: UpdatePlanEntryRequest;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/plan/entries/{id}';
+};
+
+export type UpdatePlanEntryErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type UpdatePlanEntryError =
+  UpdatePlanEntryErrors[keyof UpdatePlanEntryErrors];
+
+export type UpdatePlanEntryResponses = {
+  /**
+   * Plan entry updated.
+   */
+  200: PlanEntry;
+};
+
+export type UpdatePlanEntryResponse =
+  UpdatePlanEntryResponses[keyof UpdatePlanEntryResponses];
 
 export type GetAlertPreferencesData = {
   body?: never;

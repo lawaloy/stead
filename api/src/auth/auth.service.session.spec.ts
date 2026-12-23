@@ -22,6 +22,8 @@ const hashDevice = (deviceId: string) =>
 describe('AuthService session refresh', () => {
   let service: AuthService;
   let prisma: {
+    $executeRaw: jest.Mock;
+    $transaction: jest.Mock;
     refreshToken: {
       create: jest.Mock;
       findUnique: jest.Mock;
@@ -36,6 +38,8 @@ describe('AuthService session refresh', () => {
 
   beforeEach(async () => {
     prisma = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      $transaction: jest.fn(),
       refreshToken: {
         create: jest.fn().mockResolvedValue({ id: 'rt_new' }),
         findUnique: jest.fn(),
@@ -62,6 +66,11 @@ describe('AuthService session refresh', () => {
         return values[key];
       }),
     };
+
+    prisma.$transaction.mockImplementation(
+      (operation: (transaction: typeof prisma) => Promise<unknown>) =>
+        operation(prisma),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -139,13 +148,21 @@ describe('AuthService session refresh', () => {
       [
         {
           where: { id: string };
-          data: { revokedAt: Date; replacedById: string };
+          data: { replacedById: string };
         },
       ],
     ];
     expect(updateArg.where.id).toBe('rt_old');
     expect(updateArg.data.replacedById).toBe('rt_new');
-    expect(updateArg.data.revokedAt).toBeInstanceOf(Date);
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'rt_old',
+        revokedAt: null,
+        expiresAt: { gt: expect.any(Date) as unknown },
+        familyCreatedAt: { gt: expect.any(Date) as unknown },
+      },
+      data: { revokedAt: expect.any(Date) as unknown },
+    });
   });
 
   it('rejects refresh when the family exceeds its absolute max age', async () => {
@@ -254,6 +271,23 @@ describe('AuthService session refresh', () => {
     ];
     expect(expiredUpdate.where.id).toBe('rt_old');
     expect(expiredUpdate.data.revokedAt).toBeInstanceOf(Date);
+  });
+
+  it('does not create a successor when the predecessor is revoked mid-rotation', async () => {
+    const raw = 'raced-refresh';
+    prisma.refreshToken.findUnique.mockResolvedValueOnce(liveToken(raw));
+    prisma.refreshToken.findUnique.mockResolvedValue({ revokedAt: new Date() });
+    prisma.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.refreshSession(raw)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.updateMany).toHaveBeenLastCalledWith({
+      where: { familyId: 'family_1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) as unknown },
+    });
   });
 
   it('revokes a family by refresh token on logout', async () => {
@@ -415,6 +449,80 @@ describe('AuthService session refresh', () => {
       ];
       expect(evict.where.familyId).toBe('fam-oldest');
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(1);
+      expect(prisma.refreshToken.create).toHaveBeenCalled();
+    });
+
+    it('evicts multiple oldest families when live count overflows the cap by more than one', async () => {
+      prisma.refreshToken.findMany.mockResolvedValue([]);
+      prisma.refreshToken.groupBy.mockResolvedValue([
+        {
+          familyId: 'fam-oldest',
+          _min: { familyCreatedAt: new Date('2024-01-01T00:00:00.000Z') },
+        },
+        {
+          familyId: 'fam-2',
+          _min: { familyCreatedAt: new Date('2024-02-01T00:00:00.000Z') },
+        },
+        {
+          familyId: 'fam-3',
+          _min: { familyCreatedAt: new Date('2024-03-01T00:00:00.000Z') },
+        },
+        {
+          familyId: 'fam-4',
+          _min: { familyCreatedAt: new Date('2024-04-01T00:00:00.000Z') },
+        },
+        {
+          familyId: 'fam-5',
+          _min: { familyCreatedAt: new Date('2024-05-01T00:00:00.000Z') },
+        },
+        {
+          familyId: 'fam-6',
+          _min: { familyCreatedAt: new Date('2024-06-01T00:00:00.000Z') },
+        },
+      ]);
+
+      await expect(
+        issueSession()(
+          { id: 'user_1', phone: '+2348012345678' },
+          hashDevice(DEVICE_B),
+        ),
+      ).resolves.toMatchObject({ token: 'access_token' });
+
+      const evictions = prisma.refreshToken.updateMany.mock
+        .calls as unknown as [
+        [{ where: { familyId: string; revokedAt: null } }],
+        [{ where: { familyId: string; revokedAt: null } }],
+      ];
+      expect(evictions.map(([arg]) => arg.where.familyId)).toEqual([
+        'fam-oldest',
+        'fam-2',
+      ]);
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(2);
+      expect(prisma.refreshToken.create).toHaveBeenCalled();
+    });
+
+    it('revokes every live family bound to the same device before issuing a replacement', async () => {
+      prisma.refreshToken.findMany.mockResolvedValue([
+        { familyId: 'fam-device-old' },
+        { familyId: 'fam-device-newer' },
+      ]);
+      prisma.refreshToken.groupBy.mockResolvedValue([]);
+
+      await expect(
+        issueSession()(
+          { id: 'user_1', phone: '+2348012345678' },
+          hashDevice(DEVICE_A),
+        ),
+      ).resolves.toMatchObject({ token: 'access_token' });
+
+      const revokes = prisma.refreshToken.updateMany.mock.calls as unknown as [
+        [{ where: { familyId: string; revokedAt: null } }],
+        [{ where: { familyId: string; revokedAt: null } }],
+      ];
+      expect(revokes.map(([arg]) => arg.where.familyId)).toEqual([
+        'fam-device-old',
+        'fam-device-newer',
+      ]);
       expect(prisma.refreshToken.create).toHaveBeenCalled();
     });
 

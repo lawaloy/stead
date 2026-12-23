@@ -11,13 +11,18 @@ import { AuthModule } from './auth/auth.module';
 import { GoalsModule } from './goals/goals.module';
 import { TransactionsModule } from './transactions/transactions.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { PlansModule } from './plans/plans.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { AccountModule } from './account/account.module';
+import { ObservabilityModule } from './observability/observability.module';
+import { RetentionModule } from './retention/retention.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   controllers: [AppController],
   providers: [AppService],
   imports: [
+    ObservabilityModule,
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: envSchema,
@@ -38,8 +43,11 @@ import { AccountModule } from './account/account.module';
     GoalsModule,
     TransactionsModule,
     DashboardModule,
+    PlansModule,
     AlertsModule,
     AccountModule,
+    RetentionModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, posix } from 'node:path';
 
 const mobileRoot = join(__dirname, '..', '..');
+const satisfies = createRequire(join(mobileRoot, 'package.json'))(
+  'semver/functions/satisfies',
+) as (version: string, range: string) => boolean;
 
 type LockfilePackage = {
   dependencies?: Record<string, string>;
@@ -67,19 +71,109 @@ const lockfileDependencyCandidates = (
 };
 
 describe('dependency overrides', () => {
-  it('pins URL decoding to the patched version in package metadata and lockfile', () => {
+  it('keeps vulnerable glob and minimatch versions out of every nested dependency path', () => {
+    const packageJson = readJson<{ overrides: Record<string, string> }>(
+      'package.json',
+    );
+    const packages = readJson<PackageLock>('package-lock.json').packages;
+    for (const [name, range, patched] of [
+      ['glob', '>=9 <14.0.6', '14.0.7'],
+      ['minimatch', '>=7 <11.0.8', '11.0.10'],
+    ]) {
+      expect(packageJson.overrides[`${name}@${range}`]).toBe(patched);
+      const copies = Object.entries(packages).filter(([path]) =>
+        path.endsWith(`node_modules/${name}`),
+      );
+      expect(copies.length).toBeGreaterThan(0);
+      for (const [path, metadata] of copies) {
+        expect({
+          path,
+          vulnerable: satisfies(metadata.version!, range),
+        }).toEqual({ path, vulnerable: false });
+      }
+    }
+  });
+
+  it('keeps audit overrides on every installed copy after deduplication', () => {
+    const packageJson = readJson<{
+      overrides: Record<string, string | Record<string, string>>;
+    }>('package.json');
+    const packageLock = readJson<PackageLock>('package-lock.json');
+    const pins = {
+      'decode-uri-component': '0.5.1',
+      domutils: '4.1.2',
+      plist: '5.2.2',
+      'shell-quote': '1.12.0',
+      'source-map-js': '1.2.2',
+      uuid: '14.0.1',
+    } as const;
+
+    for (const [packageName, version] of Object.entries(pins)) {
+      expect(packageJson.overrides[packageName]).toBe(version);
+      // npm may nest a package or remove it when its last consumer upgrades.
+      // Hoisting is not a security contract; every remaining copy must be patched.
+      const copies = Object.entries(packageLock.packages).filter(
+        ([path]) =>
+          path === `node_modules/${packageName}` ||
+          path.endsWith(`/node_modules/${packageName}`),
+      );
+      for (const [, metadata] of copies) {
+        expect(metadata.version).toBe(version);
+      }
+    }
+  });
+
+  it('resolves js-yaml 4 for @istanbuljs/load-nyc-config so sprintf-js stays out of the tree', () => {
+    // load-nyc-config 1.1.0 (via babel-plugin-istanbul) declares js-yaml ^3,
+    // which pulls argparse 1 and sprintf-js (GHSA-hp3w-g68c-fv3c, no patched
+    // release). It only calls js-yaml's load(), which js-yaml 4 keeps.
     const packageJson = readJson('package.json');
     const packageLock = readJson<PackageLock>('package-lock.json');
+    const packages = packageLock.packages;
+    const loadNycConfigPath = 'node_modules/@istanbuljs/load-nyc-config';
 
     expect(packageJson).toMatchObject({
       overrides: {
-        'decode-uri-component': '0.5.0',
+        '@istanbuljs/load-nyc-config': {
+          'js-yaml': '4.3.2',
+        },
       },
     });
+    expect(packages[loadNycConfigPath]).toBeDefined();
+
+    const resolvedJsYamlPath = lockfileDependencyCandidates(
+      loadNycConfigPath,
+      'js-yaml',
+    ).find((candidate) => packages[candidate]);
+
+    expect(resolvedJsYamlPath).toBeDefined();
+    expect(packages[resolvedJsYamlPath as string]).toMatchObject({
+      version: '4.3.2',
+    });
     expect(
-      packageLock.packages['node_modules/decode-uri-component'],
-    ).toMatchObject({
-      version: '0.5.0',
+      Object.keys(packages).filter((path) =>
+        path.endsWith('node_modules/sprintf-js'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps Expo CLI on the patched Zod release', () => {
+    const packageJson = readJson('package.json');
+    const packageLock = readJson<PackageLock>('package-lock.json');
+    const expoCliPath = 'node_modules/@expo/cli';
+
+    expect(packageJson).toMatchObject({
+      overrides: {
+        zod: '$zod',
+      },
+    });
+    const resolvedZodPath = lockfileDependencyCandidates(
+      expoCliPath,
+      'zod',
+    ).find((candidate) => packageLock.packages[candidate]);
+    expect(resolvedZodPath).toBeDefined();
+    expect(packageLock.packages[resolvedZodPath as string]).toMatchObject({
+      version: '4.6.7',
     });
   });
 
@@ -104,11 +198,7 @@ describe('dependency overrides', () => {
     expect(missingDependencies).toEqual([]);
   });
 
-  it('retains Expo optional native peer metadata without forcing peer installs', () => {
-    const packageJson = readJson<{
-      dependencies?: Record<string, string>;
-      devDependencies?: Record<string, string>;
-    }>('package.json');
+  it('retains Expo optional native peer metadata', () => {
     const packageLock = readJson<PackageLock>('package-lock.json');
     const packages = packageLock.packages;
 
@@ -144,16 +234,65 @@ describe('dependency overrides', () => {
         },
       },
     });
+  });
 
+  it('keeps the Android mounting listener fix through Expo maintenance', () => {
+    // software-mansion/react-native-screens#4413 first shipped in 4.28.0.
+    // Expo matches versioned exclusions against its suggested range.
+    const name = 'react-native-screens';
+    const manifest = readJson<{
+      dependencies: Record<string, string>;
+      expo: { install: { exclude: string[] } };
+    }>('package.json');
+    const lock = readJson<PackageLock>('package-lock.json');
+    const version = lock.packages[`node_modules/${name}`].version!;
+    const bundled = readJson<Record<string, string>>(
+      'node_modules/expo/bundledNativeModules.json',
+    )[name];
+    expect(satisfies(version, '>=4.28.0')).toBe(true);
+    expect(satisfies(version, manifest.dependencies[name])).toBe(true);
     expect(
-      packageJson.dependencies?.['react-native-reanimated'],
-    ).toBeUndefined();
-    expect(packageJson.dependencies?.['react-native-worklets']).toBeUndefined();
-    expect(
-      packageJson.devDependencies?.['react-native-reanimated'],
-    ).toBeUndefined();
-    expect(
-      packageJson.devDependencies?.['react-native-worklets'],
-    ).toBeUndefined();
+      manifest.expo.install.exclude.filter((item) => item.startsWith(name)),
+    ).toEqual(satisfies(version, bundled) ? [] : [`${name}@${bundled}`]);
+  });
+
+  it('pins Reanimated and worklets as Expo SDK-aligned direct dependencies', () => {
+    // The app never imports these, but react-native-drawer-layout (via
+    // expo-router) pulls Reanimated in and expo-modules-core peers on
+    // worklets. Left transitive, npm was free to float them: #537 broke
+    // native builds when the lockfile drifted to Reanimated 4.2.2, which
+    // rejects React Native 0.86. Pinning them as direct deps with
+    // `npx expo install` keeps them on the SDK's tested pair, which supports
+    // RN 0.86 and satisfies expo-modules-core's worklets range.
+    // deps-maintenance keeps them aligned with `expo install --fix`
+    // (ncu rejects react-native-*).
+    const packageJson = readJson<{
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    }>('package.json');
+    const packageLock = readJson<PackageLock>('package-lock.json');
+    const bundledNativeModules = JSON.parse(
+      readFileSync(
+        join(mobileRoot, 'node_modules', 'expo', 'bundledNativeModules.json'),
+        'utf8',
+      ),
+    ) as Record<string, string>;
+
+    for (const packageName of [
+      'react-native-reanimated',
+      'react-native-worklets',
+    ]) {
+      const expoVersion = bundledNativeModules[packageName];
+      const lockedPackage = packageLock.packages[`node_modules/${packageName}`];
+
+      expect(expoVersion).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(packageJson.dependencies?.[packageName]).toBe(expoVersion);
+      expect(packageJson.devDependencies?.[packageName]).toBeUndefined();
+      expect(packageLock.packages[''].dependencies?.[packageName]).toBe(
+        expoVersion,
+      );
+      expect(lockedPackage?.version).toBe(expoVersion);
+      expect(lockedPackage?.peer).toBeUndefined();
+    }
   });
 });

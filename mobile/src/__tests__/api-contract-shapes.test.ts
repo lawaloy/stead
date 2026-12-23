@@ -102,6 +102,9 @@ describe('api response contract shapes', () => {
     expect(
       DashboardStabilityResponseSchema.parse({
         ok: true,
+        balanceIssues: [],
+        unassignedKobo: 45_000_000,
+        checkedThrough: new Date().toISOString().slice(0, 10),
         goal: {
           id: 'goal_1',
           name: 'Rent',
@@ -115,10 +118,11 @@ describe('api response contract shapes', () => {
           readinessPct: 50,
           paceRequiredMonthlyKobo: 15000000,
           safeToSpendKobo: 10000000,
+          cashShortfallKobo: 0,
           stabilityScore: 72,
           status: 'stable',
           goalSavedKobo: 60000000,
-          estimatedBalanceKobo: 70000000,
+          estimatedBalanceKobo: 130000000,
         },
       }),
     ).toMatchObject({
@@ -168,6 +172,9 @@ describe('api response contract shapes', () => {
     expect(() =>
       DashboardStabilityResponseSchema.parse({
         ok: true,
+        balanceIssues: [],
+        unassignedKobo: 45_000_000,
+        checkedThrough: new Date().toISOString().slice(0, 10),
         goal: {
           id: 'goal_1',
           name: 'Rent',
@@ -181,10 +188,11 @@ describe('api response contract shapes', () => {
           readinessPct: 50,
           paceRequiredMonthlyKobo: 15000000,
           safeToSpendKobo: 10000000,
+          cashShortfallKobo: 0,
           stabilityScore: 72,
           status: 'ok',
           goalSavedKobo: 60000000,
-          estimatedBalanceKobo: 70000000,
+          estimatedBalanceKobo: 130000000,
         },
       }),
     ).toThrow();

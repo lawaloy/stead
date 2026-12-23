@@ -19,8 +19,9 @@ describe('computeStability', () => {
       remainingObligationKobo: 75_000,
       readinessPct: 25,
       paceRequiredMonthlyKobo: 75_000,
-      safeToSpendKobo: 45_000,
-      stabilityScore: 59,
+      safeToSpendKobo: 20_000,
+      cashShortfallKobo: 0,
+      stabilityScore: 55,
       status: 'warning',
     });
   });
@@ -33,7 +34,7 @@ describe('computeStability', () => {
         goalSavedKobo: 2_500,
         dueDate: dueInThirtyDays,
         today,
-        estimatedBalanceKobo: 7_250,
+        estimatedBalanceKobo: 9_500,
       },
       expectedScore: 39,
       expectedStatus: 'critical',
@@ -45,7 +46,7 @@ describe('computeStability', () => {
         goalSavedKobo: 2_500,
         dueDate: dueInThirtyDays,
         today,
-        estimatedBalanceKobo: 7_500,
+        estimatedBalanceKobo: 10_000,
       },
       expectedScore: 40,
       expectedStatus: 'warning',
@@ -57,7 +58,7 @@ describe('computeStability', () => {
         goalSavedKobo: 7_500,
         dueDate: dueInThirtyDays,
         today,
-        estimatedBalanceKobo: 2_500,
+        estimatedBalanceKobo: 10_000,
         monthlyIncomeKobo: 1_250,
       },
       expectedScore: 70,
@@ -76,7 +77,7 @@ describe('computeStability', () => {
       goalSavedKobo: 125_000,
       dueDate: new Date('2026-02-01T00:00:00.000Z'),
       today,
-      estimatedBalanceKobo: 20_000,
+      estimatedBalanceKobo: 120_000,
       monthlyIncomeKobo: null,
     });
 
@@ -84,7 +85,7 @@ describe('computeStability', () => {
     expect(result.readinessPct).toBe(100);
     expect(result.paceRequiredMonthlyKobo).toBe(0);
     expect(result.safeToSpendKobo).toBe(20_000);
-    expect(result.stabilityScore).toBe(80);
+    expect(result.stabilityScore).toBe(92);
     expect(result.status).toBe('stable');
   });
 
@@ -94,25 +95,43 @@ describe('computeStability', () => {
       goalSavedKobo: 40_000,
       dueDate: today,
       today,
-      estimatedBalanceKobo: 10_000,
-      monthlyIncomeKobo: 0,
+      estimatedBalanceKobo: 40_000,
+      monthlyIncomeKobo: 500_000,
     });
 
     expect(result.daysRemaining).toBe(0);
     expect(result.remainingObligationKobo).toBe(60_000);
     expect(result.paceRequiredMonthlyKobo).toBe(60_000);
     expect(result.safeToSpendKobo).toBe(0);
-    expect(result.stabilityScore).toBe(21);
+    expect(result.stabilityScore).toBe(28);
     expect(result.status).toBe('critical');
   });
 
-  it('annualizes pace with the 1/30 floor when only one day remains', () => {
+  it('does not round a shortfall into a recovery on the morning rent is due', () => {
+    const result = computeStability({
+      goalTotalKobo: 100_000,
+      goalSavedKobo: 100_000,
+      estimatedBalanceKobo: 99_999,
+      dueDate: new Date('2026-01-01T12:00:00.000Z'),
+      today,
+      monthlyIncomeKobo: 100_000,
+    });
+    expect(result).toMatchObject({
+      daysRemaining: 0,
+      readinessPct: 99.9,
+      cashShortfallKobo: 1,
+      stabilityScore: 69,
+      status: 'warning',
+    });
+  });
+
+  it('uses a 30-day pace when only one day remains', () => {
     const result = computeStability({
       goalTotalKobo: 100_000,
       goalSavedKobo: 40_000,
       dueDate: new Date('2026-01-02T00:00:00.000Z'),
       today,
-      estimatedBalanceKobo: 10_000,
+      estimatedBalanceKobo: 40_000,
       monthlyIncomeKobo: 50_000,
     });
 
@@ -138,8 +157,9 @@ describe('computeStability', () => {
       remainingObligationKobo: 0,
       readinessPct: 100,
       paceRequiredMonthlyKobo: 0,
-      safeToSpendKobo: 15_000,
-      stabilityScore: 80,
+      safeToSpendKobo: 5_000,
+      cashShortfallKobo: 0,
+      stabilityScore: 95,
       status: 'stable',
     });
   });
@@ -189,10 +209,84 @@ describe('computeStability', () => {
       monthlyIncomeKobo: null,
     });
 
-    expect(result.remainingObligationKobo).toBe(80_000);
-    expect(result.readinessPct).toBe(20);
+    expect(result.remainingObligationKobo).toBe(100_000);
+    expect(result.readinessPct).toBe(0);
     expect(result.safeToSpendKobo).toBe(0);
-    expect(result.stabilityScore).toBe(8);
+    expect(result.cashShortfallKobo).toBe(115_000);
+    expect(result.stabilityScore).toBe(0);
     expect(result.status).toBe('critical');
+  });
+
+  it.each([
+    // balance, spendable, cash shortfall
+    [99_999, 0, 1],
+    [100_000, 0, 0],
+    [100_001, 1, 0],
+    [150_000, 50_000, 0],
+  ])(
+    'protects the target once at balance %i regardless of tagging or salary',
+    (balance, spendable, shortfall) => {
+      for (const goalSavedKobo of [-100, 0, 50_000, 100_000, 120_000]) {
+        for (const monthlyIncomeKobo of [null, 1_000_000]) {
+          expect(
+            computeStability({
+              goalTotalKobo: 100_000,
+              goalSavedKobo,
+              estimatedBalanceKobo: balance,
+              monthlyIncomeKobo,
+              dueDate: dueInThirtyDays,
+              today,
+            }),
+          ).toMatchObject({
+            safeToSpendKobo: spendable,
+            cashShortfallKobo: shortfall,
+          });
+        }
+      }
+    },
+  );
+
+  it('limits savings to cash still present after an unlinked withdrawal', () => {
+    const input = {
+      goalTotalKobo: 100_000,
+      goalSavedKobo: 125_000,
+      dueDate: dueInThirtyDays,
+      today,
+    };
+    expect(
+      computeStability({ ...input, estimatedBalanceKobo: 20_000 }),
+    ).toMatchObject({
+      remainingObligationKobo: 80_000,
+      readinessPct: 20,
+      paceRequiredMonthlyKobo: 80_000,
+      cashShortfallKobo: 80_000,
+      safeToSpendKobo: 0,
+      status: 'critical',
+    });
+    expect(
+      computeStability({ ...input, estimatedBalanceKobo: 99_999 }).readinessPct,
+    ).toBe(99.9);
+  });
+
+  it('does not penalize making the last contribution or losing a salary once funded', () => {
+    const input = {
+      goalTotalKobo: 100_000,
+      estimatedBalanceKobo: 100_000,
+      monthlyIncomeKobo: 100_000,
+      dueDate: dueInThirtyDays,
+      today,
+    };
+    const before = computeStability({ ...input, goalSavedKobo: 99_999 });
+    const funded = computeStability({
+      ...input,
+      goalSavedKobo: 100_000,
+      monthlyIncomeKobo: null,
+    });
+    expect(funded.stabilityScore).toBeGreaterThanOrEqual(before.stabilityScore);
+    expect(funded).toMatchObject({
+      readinessPct: 100,
+      status: 'stable',
+      safeToSpendKobo: 0,
+    });
   });
 });

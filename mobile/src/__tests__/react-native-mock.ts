@@ -11,6 +11,7 @@ const host = (name: string) => {
   return HostComponent;
 };
 
+export const Platform = { OS: 'ios' };
 export const View = host('View');
 export const Text = host('Text');
 export const TextInput = host('TextInput');

@@ -121,6 +121,128 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
     ).resolves.toBe(1);
   });
 
+  it('requires an idempotency key for every OTP verification', async () => {
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .send({ phone: '08012345678', countryIso: 'NG', otp: '123456' })
+      .expect(400)
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          message: 'Idempotency-Key header is required.',
+        });
+      });
+  });
+
+  it('replays the exact successful OTP verification without issuing another session', async () => {
+    const phone = '08099887766';
+    const { otp } = await requestOtp(phone);
+    const idempotencyKey = randomUUID();
+
+    const first = await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ phone, countryIso: 'NG', otp })
+      .expect(201);
+    const replay = await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ phone, countryIso: 'NG', otp })
+      .expect(201);
+
+    expect(replay.body).toEqual(first.body);
+    await expect(prisma.refreshToken.count()).resolves.toBe(1);
+    await expect(
+      prisma.authEvent.count({ where: { type: 'otp_verify_succeeded' } }),
+    ).resolves.toBe(1);
+    const stored = await prisma.otpCode.findFirstOrThrow();
+    const firstBody = first.body as { refreshToken: string };
+    expect(stored.verificationResponseJson).not.toContain(
+      firstBody.refreshToken,
+    );
+  });
+
+  it('returns one session to concurrent retries using the same verification key', async () => {
+    const phone = '08088776655';
+    const { otp } = await requestOtp(phone);
+    const idempotencyKey = randomUUID();
+    const verify = () =>
+      request(app.getHttpServer())
+        .post('/auth/verify-otp')
+        .set('Idempotency-Key', idempotencyKey)
+        .send({ phone, countryIso: 'NG', otp });
+
+    const [first, second] = await Promise.all([verify(), verify()]);
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body).toEqual(first.body);
+    await expect(prisma.refreshToken.count()).resolves.toBe(1);
+  });
+
+  it('rejects reuse of a verification key with different input', async () => {
+    const phone = '08077665544';
+    const { otp } = await requestOtp(phone);
+    const idempotencyKey = randomUUID();
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ phone, countryIso: 'NG', otp })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({
+        phone,
+        countryIso: 'NG',
+        otp: otp === '000000' ? '111111' : '000000',
+      })
+      .expect(409);
+
+    await expect(prisma.refreshToken.count()).resolves.toBe(1);
+  });
+
+  it('rejects reuse of a verification key for another phone', async () => {
+    const phone = '08076554433';
+    const { otp } = await requestOtp(phone);
+    const idempotencyKey = randomUUID();
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ phone, countryIso: 'NG', otp })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ phone: '08070001111', countryIso: 'NG', otp })
+      .expect(409);
+
+    await expect(prisma.refreshToken.count()).resolves.toBe(1);
+  });
+
+  it('rejects replay after the verification window expires', async () => {
+    const phone = '08066554433';
+    const { otp } = await requestOtp(phone);
+    const idempotencyKey = randomUUID();
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ phone, countryIso: 'NG', otp })
+      .expect(201);
+    await prisma.otpCode.updateMany({
+      data: { verifiedAt: new Date(Date.now() - 11 * 60 * 1000) },
+    });
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ phone, countryIso: 'NG', otp })
+      .expect(409);
+    await expect(prisma.refreshToken.count()).resolves.toBe(1);
+  });
+
   it('rejects OTP requests when the phone does not match the selected country', async () => {
     await request(app.getHttpServer())
       .post('/auth/request-otp')
@@ -157,6 +279,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
   it('rejects verification for an unknown phone without creating a user', async () => {
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone: '08099887766', countryIso: 'NG', otp: '123456' })
       .expect(400)
       .expect((response) => {
@@ -181,6 +304,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone: '08055667788', countryIso: 'NG', otp })
       .expect(400)
       .expect((response) => {
@@ -204,6 +328,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone: '08066778899', countryIso: 'NG', otp: wrongOtp })
       .expect(429)
       .expect((response) => {
@@ -232,6 +357,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone: '08077889900', countryIso: 'NG', otp })
       .expect(429)
       .expect((response) => {
@@ -300,9 +426,11 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
     const [first, second] = await Promise.all([
       request(app.getHttpServer())
         .post('/auth/verify-otp')
+        .set('Idempotency-Key', randomUUID())
         .send({ phone, countryIso: 'NG', otp }),
       request(app.getHttpServer())
         .post('/auth/verify-otp')
+        .set('Idempotency-Key', randomUUID())
         .send({ phone, countryIso: 'NG', otp }),
     ]);
 
@@ -331,12 +459,14 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     const first = await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp })
       .expect(201);
     expect((first.body as { token: string }).token).toEqual(expect.any(String));
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp })
       .expect(400)
       .expect((response) => {
@@ -352,30 +482,74 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
     expect(record.consumedAt).toEqual(expect.any(Date));
   });
 
-  it('rejects a superseded OTP after a newer code is issued', async () => {
-    const phone = '08010101010';
-    const first = await requestOtp(phone);
-
-    await prisma.otpCode.updateMany({
-      data: { createdAt: new Date(Date.now() - 2 * 60 * 1000) },
-    });
-
-    const second = await requestOtp(phone);
-    let latestOtp = second.otp;
-    if (latestOtp === first.otp) {
-      latestOtp = first.otp === '000000' ? '111111' : '000000';
-      const newest = await prisma.otpCode.findFirstOrThrow({
-        orderBy: { createdAt: 'desc' },
-      });
+  // Shift every code two minutes back, past the resend cooldown, while
+  // keeping their relative order so "newest" and "predecessor" stay distinct.
+  async function backdateCodes() {
+    for (const code of await prisma.otpCode.findMany()) {
       await prisma.otpCode.update({
-        where: { id: newest.id },
-        data: { codeHash: await bcrypt.hash(latestOtp, 4) },
+        where: { id: code.id },
+        data: { createdAt: new Date(code.createdAt.getTime() - 2 * 60 * 1000) },
       });
     }
+  }
+
+  async function distinctLatestOtp(previousOtps: string[], issued: string) {
+    if (!previousOtps.includes(issued)) return issued;
+    const replacement = ['000000', '111111', '222222', '333333'].find(
+      (candidate) => !previousOtps.includes(candidate),
+    ) as string;
+    const newest = await prisma.otpCode.findFirstOrThrow({
+      orderBy: { createdAt: 'desc' },
+    });
+    await prisma.otpCode.update({
+      where: { id: newest.id },
+      data: { codeHash: await bcrypt.hash(replacement, 4) },
+    });
+    return replacement;
+  }
+
+  it('accepts the code a resend replaced until its own expiry', async () => {
+    const phone = '08010101010';
+    const first = await requestOtp(phone);
+    await backdateCodes();
+    const second = await requestOtp(phone);
+    await distinctLatestOtp([first.otp], second.otp);
+
+    const verified = await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: first.otp })
+      .expect(201);
+    expect((verified.body as { token: string }).token).toEqual(
+      expect.any(String),
+    );
+
+    const records = await prisma.otpCode.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(records).toHaveLength(2);
+    expect(records.every((record) => record.consumedAt instanceof Date)).toBe(
+      true,
+    );
+    await expect(
+      prisma.authEvent.count({ where: { type: 'otp_verify_succeeded' } }),
+    ).resolves.toBe(1);
+  });
+
+  it('counts a wrong code once, against the newest code only', async () => {
+    const phone = '08011111112';
+    const first = await requestOtp(phone);
+    await backdateCodes();
+    const second = await requestOtp(phone);
+    const latestOtp = await distinctLatestOtp([first.otp], second.otp);
+    const wrongOtp = ['000000', '111111', '222222'].find(
+      (candidate) => candidate !== first.otp && candidate !== latestOtp,
+    ) as string;
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
-      .send({ phone, countryIso: 'NG', otp: first.otp })
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: wrongOtp })
       .expect(400)
       .expect((response) => {
         expect(response.body).toMatchObject({
@@ -383,35 +557,74 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
         });
       });
 
+    const records = await prisma.otpCode.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(records.map((record) => record.verifyAttempts)).toEqual([0, 1]);
+    expect(records.every((record) => record.consumedAt === null)).toBe(true);
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: latestOtp })
+      .expect(201);
+  });
+
+  it('accepts only the newest code and its immediate predecessor', async () => {
+    const phone = '08012222223';
+    const first = await requestOtp(phone);
+    await backdateCodes();
+    const second = await requestOtp(phone);
+    const middleOtp = await distinctLatestOtp([first.otp], second.otp);
+    await backdateCodes();
+    const third = await requestOtp(phone);
+    await distinctLatestOtp([first.otp, middleOtp], third.otp);
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: first.otp })
+      .expect(400)
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          message: 'Invalid phone or code',
+        });
+      });
     await expect(
       prisma.authEvent.count({ where: { type: 'otp_verify_succeeded' } }),
     ).resolves.toBe(0);
 
-    const afterStale = await prisma.otpCode.findMany({
-      orderBy: { createdAt: 'asc' },
-    });
-    expect(afterStale).toHaveLength(2);
-    expect(afterStale[0]?.consumedAt).toBeNull();
-    expect(afterStale[0]?.verifyAttempts).toBe(0);
-    expect(afterStale[1]?.consumedAt).toBeNull();
-    expect(afterStale[1]?.verifyAttempts).toBe(1);
-
-    const latest = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/auth/verify-otp')
-      .send({ phone, countryIso: 'NG', otp: latestOtp })
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: middleOtp })
       .expect(201);
-    expect((latest.body as { token: string }).token).toEqual(
-      expect.any(String),
-    );
+  });
 
-    const records = await prisma.otpCode.findMany({
+  it('rejects the replaced code once its own expiry has passed', async () => {
+    const phone = '08013333334';
+    const first = await requestOtp(phone);
+    await backdateCodes();
+    const second = await requestOtp(phone);
+    await distinctLatestOtp([first.otp], second.otp);
+    const oldest = await prisma.otpCode.findFirstOrThrow({
       orderBy: { createdAt: 'asc' },
     });
-    expect(records[0]?.consumedAt).toEqual(expect.any(Date));
-    expect(records[1]?.consumedAt).toEqual(expect.any(Date));
-    await expect(
-      prisma.authEvent.count({ where: { type: 'otp_verify_succeeded' } }),
-    ).resolves.toBe(1);
+    await prisma.otpCode.update({
+      where: { id: oldest.id },
+      data: { expiresAt: new Date(Date.now() - 1_000) },
+    });
+
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone, countryIso: 'NG', otp: first.otp })
+      .expect(400)
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          message: 'Invalid phone or code',
+        });
+      });
   });
 
   it('rejects a superseded OTP after the newer code has already been consumed', async () => {
@@ -437,6 +650,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     const latest = await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp: latestOtp })
       .expect(201);
     expect((latest.body as { token: string }).token).toEqual(
@@ -445,6 +659,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp: first.otp })
       .expect(400)
       .expect((response) => {
@@ -501,6 +716,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp: wrongOtp })
       .expect(429)
       .expect((response) => {
@@ -511,6 +727,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp: first.otp })
       .expect(400)
       .expect((response) => {
@@ -556,6 +773,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone: phoneA, countryIso: 'NG', otp: latestA })
       .expect(201);
 
@@ -574,6 +792,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     const bobVerify = await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone: phoneB, countryIso: 'NG', otp: other.otp })
       .expect(201);
     expect((bobVerify.body as { token: string }).token).toEqual(
@@ -595,6 +814,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp })
       .expect(201);
 
@@ -625,6 +845,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp: wrongOtp })
       .expect(400)
       .expect((response) => {
@@ -639,6 +860,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
 
     const second = await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp })
       .expect(201);
     expect((second.body as { token: string }).token).toEqual(
@@ -657,6 +879,7 @@ describe('Auth OTP lifecycle edges (e2e)', () => {
     const { otp } = await requestOtp(phone);
     const verified = await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .send({ phone, countryIso: 'NG', otp })
       .expect(201);
 

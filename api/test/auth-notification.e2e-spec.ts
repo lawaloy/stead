@@ -155,6 +155,7 @@ describe('Auth notification pipeline (e2e)', () => {
 
     const verifyResponse = await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .set('User-Agent', OTP_REQUEST_USER_AGENT)
       .set('X-Stead-Device-Id', DEVICE_ID)
       .send({
@@ -301,6 +302,85 @@ describe('Auth notification pipeline (e2e)', () => {
     });
   }, 20_000);
 
+  it('records a 2xx without a message ID as unconfirmed and never retries it', async () => {
+    const sendOtpSpy = jest.spyOn(sms, 'sendOtp').mockResolvedValue({
+      ok: true,
+      provider: 'twilio',
+      response: '<html>Accepted</html>',
+    });
+
+    const otpResponse = await request(app.getHttpServer())
+      .post('/auth/request-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone: FAILURE_PATH_PHONE, countryIso: 'NG' })
+      .expect(201);
+    const { otp } = otpResponse.body as unknown as { otp: string };
+
+    const unconfirmedJob = await waitFor(
+      () =>
+        prisma.notificationJob.findFirst({
+          where: { type: 'otp.requested', status: 'unconfirmed' },
+        }),
+      'the notification job to be recorded as unconfirmed',
+    );
+    // Give the 300 ms poller time to show it does not pick the job up again.
+    await delay(1_000);
+
+    expect(sendOtpSpy).toHaveBeenCalledTimes(1);
+    const settled = await prisma.notificationJob.findUniqueOrThrow({
+      where: { id: unconfirmedJob.id },
+    });
+    expect(settled).toMatchObject({
+      status: 'unconfirmed',
+      attempts: 0,
+      provider: 'twilio',
+      providerMessageId: null,
+      failedAt: null,
+      lastError: null,
+    });
+    expect(settled.sentAt).toBeInstanceOf(Date);
+    expect(JSON.parse(settled.payloadJson)).toEqual({ redacted: true });
+    await expect(
+      prisma.notificationFailureAttempt.count({
+        where: { notificationJobId: settled.id },
+      }),
+    ).resolves.toBe(0);
+
+    const operator = await prisma.user.create({
+      data: { id: 'operator-e2e', phone: '+2348099999999' },
+    });
+    const operatorToken = jwt.sign(
+      { sub: operator.id, phone: operator.phone },
+      process.env.JWT_SECRET as string,
+    );
+    const inspection = await request(app.getHttpServer())
+      .get('/notifications/inspection')
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200);
+    const body = inspection.body as {
+      jobs: {
+        summary: { sent: number; unconfirmed: number };
+        health: {
+          unconfirmedLast24Hours: number;
+          deadLettersLast24Hours: number;
+        };
+      };
+    };
+    expect(body.jobs.summary).toMatchObject({ sent: 0, unconfirmed: 1 });
+    expect(body.jobs.health).toMatchObject({
+      unconfirmedLast24Hours: 1,
+      deadLettersLast24Hours: 0,
+    });
+    expect(JSON.stringify(body)).not.toContain(otp);
+
+    // The code is still verifiable in case the SMS did arrive.
+    await request(app.getHttpServer())
+      .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
+      .send({ phone: FAILURE_PATH_PHONE, countryIso: 'NG', otp })
+      .expect(201);
+  });
+
   it('rate limits OTP requests and verification failures by device', async () => {
     await request(app.getHttpServer())
       .post('/auth/request-otp')
@@ -338,6 +418,7 @@ describe('Auth notification pipeline (e2e)', () => {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await request(app.getHttpServer())
         .post('/auth/verify-otp')
+        .set('Idempotency-Key', randomUUID())
         .set('X-Stead-Device-Id', SECOND_DEVICE_ID)
         .send({ phone: '08071234567', countryIso: 'NG', otp: wrongOtp })
         .expect(400);
@@ -345,6 +426,7 @@ describe('Auth notification pipeline (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/auth/verify-otp')
+      .set('Idempotency-Key', randomUUID())
       .set('X-Stead-Device-Id', SECOND_DEVICE_ID)
       .send({ phone: '08071234567', countryIso: 'NG', otp })
       .expect(429)

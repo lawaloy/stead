@@ -12,6 +12,10 @@ const severityOrder = {
 };
 
 const args = new Set(process.argv.slice(2));
+<<<<<<< HEAD
+=======
+const reportOnly = args.has('--report-only');
+>>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
 const auditLevelArgument = process.argv.find((argument) =>
   argument.startsWith('--audit-level='),
 );
@@ -133,13 +137,25 @@ if (accepted.length > 0) {
 }
 
 if (blocked.length > 0) {
+<<<<<<< HEAD
   console.error('Blocking npm audit findings:');
+=======
+  console.error(
+    reportOnly
+      ? 'Reported npm audit findings:'
+      : 'Blocking npm audit findings:',
+  );
+>>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
   for (const finding of blocked) {
     console.error(
       `- ${finding.packageName} (${finding.severity}); advisories: ${finding.advisoryIds.join(', ') || 'unresolved dependency cycle'}`,
     );
   }
+<<<<<<< HEAD
   process.exitCode = 1;
+=======
+  if (!reportOnly) process.exitCode = 1;
+>>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
 } else {
   console.log(
     `No unexcepted ${auditLevel}-or-higher vulnerabilities found in ${workspace}.`,

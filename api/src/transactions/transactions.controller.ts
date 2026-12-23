@@ -8,9 +8,18 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  MAX_STATEMENT_PDF_BYTES,
+  StatementPdfBusyException,
+  StatementPdfPool,
+} from './statement-pdf';
+import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { JwtUser } from '../auth/jwt-user.interface';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
@@ -25,7 +34,10 @@ import { TransactionsService } from './transactions.service';
 @UseGuards(JwtAuthGuard)
 @Controller('transactions')
 export class TransactionsController {
-  constructor(private readonly transactions: TransactionsService) {}
+  constructor(
+    private readonly transactions: TransactionsService,
+    private readonly statementPdf: StatementPdfPool,
+  ) {}
 
   @Post()
   create(
@@ -33,6 +45,30 @@ export class TransactionsController {
     @Body() dto: CreateTransactionDto,
   ) {
     return this.transactions.create(req.user.userId, dto);
+  }
+
+  @Post('import/pdf')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: MAX_STATEMENT_PDF_BYTES,
+        files: 1,
+        fields: 0,
+        parts: 2,
+      },
+    }),
+  )
+  async extractPdf(
+    @Res({ passthrough: true }) res: Response,
+    @UploadedFile() file?: { buffer: Buffer },
+  ) {
+    try {
+      return await this.statementPdf.extract(file?.buffer);
+    } catch (error) {
+      if (error instanceof StatementPdfBusyException)
+        res.setHeader('Retry-After', String(error.retryAfterSeconds));
+      throw error;
+    }
   }
 
   @Post('import/preview')

@@ -5,8 +5,10 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
+  randomUUID,
 } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { getCorrelationId } from '../observability/request-context';
 import {
   NotificationJob,
   OtpRequestedPayload,
@@ -35,7 +37,13 @@ type StoredNotificationJob = {
   id: string;
   type: string;
   payloadJson: string;
-  status: 'pending' | 'processing' | 'sent' | 'failed' | 'dead_letter';
+  status:
+    | 'pending'
+    | 'processing'
+    | 'sent'
+    | 'unconfirmed'
+    | 'failed'
+    | 'dead_letter';
   attempts: number;
   maxAttempts: number;
   nextRunAt: Date;
@@ -45,6 +53,7 @@ type StoredNotificationJob = {
   lastError: string | null;
   provider: string | null;
   providerMessageId: string | null;
+  correlationId: string;
   userId?: string | null;
   goalId?: string | null;
   dedupeKey?: string | null;
@@ -82,6 +91,7 @@ export class NotificationQueueService {
           userId,
           otpCodeId,
           dedupeKey,
+          correlationId: this.correlationId(),
           status: 'pending',
           attempts: 0,
           maxAttempts: 3,
@@ -154,6 +164,7 @@ export class NotificationQueueService {
         data: {
           otpCodeId: input.otpCodeId,
           dedupeKey: input.dedupeKey,
+          correlationId: this.correlationId(),
         },
       });
       if (adopted.count === 1) return true;
@@ -304,9 +315,9 @@ export class NotificationQueueService {
     try {
       return this.mapJob(locked);
     } catch (error: unknown) {
-      this.logger.warn(
-        `Notification job payload unreadable id=${locked.id}; marking failed`,
-      );
+      this.logger.warn('Notification job payload unreadable; marking failed', {
+        jobId: locked.id,
+      });
       await this.markFailed(this.mapUndecryptableJob(locked), error);
       return null;
     }
@@ -325,6 +336,34 @@ export class NotificationQueueService {
           sentAt: new Date(),
           provider: input?.provider || undefined,
           providerMessageId: input?.providerMessageId || undefined,
+          lastError: null,
+          failedAt: null,
+          lockedAt: null,
+        },
+      });
+    } catch (error: unknown) {
+      if (!this.isMissingRecord(error)) throw error;
+    }
+  }
+
+  /**
+   * The provider answered 2xx without a usable message ID: the SMS may or may
+   * not have gone out. Terminal and never retried, because a retry could send
+   * a duplicate OTP; recorded separately from `sent` so it stays visible.
+   */
+  async markUnconfirmed(
+    job: NotificationJob,
+    input: { provider: string },
+  ): Promise<void> {
+    try {
+      await this.prisma.notificationJob.update({
+        where: { id: job.id },
+        data: {
+          payloadJson: REDACTED_PAYLOAD_JSON,
+          status: 'unconfirmed',
+          sentAt: new Date(),
+          provider: input.provider,
+          providerMessageId: null,
           lastError: null,
           failedAt: null,
           lockedAt: null,
@@ -378,7 +417,7 @@ export class NotificationQueueService {
   async redactTerminalPayloads(): Promise<void> {
     await this.prisma.notificationJob.updateMany({
       where: {
-        status: { in: ['sent', 'dead_letter'] },
+        status: { in: ['sent', 'unconfirmed', 'dead_letter'] },
         NOT: { payloadJson: REDACTED_PAYLOAD_JSON },
       },
       data: { payloadJson: REDACTED_PAYLOAD_JSON },
@@ -413,6 +452,7 @@ export class NotificationQueueService {
       deadLettersLast24Hours,
       oldestPending,
       lastFailureAttempt,
+      unconfirmedLast24Hours,
     ] = await Promise.all([
       this.prisma.notificationJob.count({
         where: { status: 'pending', attempts: { gt: 0 } },
@@ -445,6 +485,9 @@ export class NotificationQueueService {
           notificationJob: { select: { status: true, lastError: true } },
         },
       }),
+      this.prisma.notificationJob.count({
+        where: { status: 'unconfirmed', sentAt: { gte: last24Hours } },
+      }),
     ]);
 
     return {
@@ -453,6 +496,7 @@ export class NotificationQueueService {
       staleProcessing,
       attemptFailuresLast24Hours,
       deadLettersLast24Hours,
+      unconfirmedLast24Hours,
       oldestPending: oldestPending ?? null,
       lastFailure: lastFailureAttempt
         ? {
@@ -494,6 +538,7 @@ export class NotificationQueueService {
       lastError: job.lastError,
       provider: job.provider,
       providerMessageId: job.providerMessageId,
+      correlationId: job.correlationId,
       userId: job.userId ?? null,
       goalId: job.goalId ?? null,
       dedupeKey: job.dedupeKey ?? null,
@@ -518,6 +563,10 @@ export class NotificationQueueService {
 
   private backoffMs(attempt: number): number {
     return Math.min(30_000, 1_000 * 2 ** attempt);
+  }
+
+  private correlationId(): string {
+    return getCorrelationId() ?? randomUUID();
   }
 
   private isMissingRecord(error: unknown): boolean {

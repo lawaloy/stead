@@ -15,6 +15,8 @@ describe('AccountService deleteAccount owned-row cascade', () => {
     alertPreference: { deleteMany: jest.fn() },
     consentPreference: { deleteMany: jest.fn() },
     consentRecord: { deleteMany: jest.fn() },
+    planEntry: { deleteMany: jest.fn() },
+    plan: { deleteMany: jest.fn() },
     goal: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };
@@ -30,6 +32,7 @@ describe('AccountService deleteAccount owned-row cascade', () => {
     service = new AccountService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationQueueService,
+      { append: jest.fn().mockResolvedValue(undefined) } as never,
     );
     prisma.user.findUnique.mockResolvedValue({ phone });
     notifications.beginAccountDeletion.mockResolvedValue([]);

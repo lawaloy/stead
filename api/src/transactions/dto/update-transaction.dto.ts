@@ -1,5 +1,7 @@
 import {
   IsDateString,
+  Max,
+  MinLength,
   IsIn,
   IsInt,
   IsOptional,
@@ -17,6 +19,7 @@ export class UpdateTransactionDto implements UpdateTransactionRequest {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
   amountKobo?: number;
 
   @IsOptional()
@@ -31,4 +34,6 @@ export class UpdateTransactionDto implements UpdateTransactionRequest {
   @IsString()
   @MaxLength(280)
   note?: string | null;
+  @IsOptional() @IsString() @MinLength(1) cashAccountId?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) transferRef?: string | null;
 }

@@ -19,7 +19,7 @@ concurrency:
 jobs:
   api:
     name: api
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Generate GitHub App token
         id: app-token
@@ -71,13 +71,12 @@ jobs:
 
       - name: Block high-severity production vulnerabilities
         working-directory: api
-        run: npm audit --omit=dev --audit-level=high
+        run: node ../.github/scripts/audit-npm.mjs --omit-dev --audit-level=high
 
       - name: API full-tree audit report
         if: always()
-        continue-on-error: true
         working-directory: api
-        run: npm audit --audit-level=moderate
+        run: node ../.github/scripts/audit-npm.mjs --audit-level=moderate --report-only
 
       - name: Lint API
         working-directory: api
@@ -134,7 +133,7 @@ jobs:
 
   mobile:
     name: mobile
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Generate GitHub App token
         id: app-token
@@ -203,7 +202,11 @@ jobs:
       - name: Mobile full-tree audit report
         if: always()
         working-directory: mobile
+<<<<<<< HEAD
         run: node ../.github/scripts/audit-npm.mjs --audit-level=moderate
+=======
+        run: node ../.github/scripts/audit-npm.mjs --audit-level=moderate --report-only
+>>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
 
       - name: Verify Expo dependency compatibility
         working-directory: mobile

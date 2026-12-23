@@ -1,8 +1,131 @@
 # Project Status
 
-Last reviewed against the repository: 2026-09-19.
+<details open>
+<summary><strong>Show or hide document contents</strong></summary>
 
-This document separates four states that should not be treated as equivalent:
+Product priorities reviewed 21 December 2026. The [product overview](overview.md)
+explains the longer-term goal.
+
+[Active milestone](#active-product-milestone) · [Pilot blockers](#before-a-production-pilot) · [Capability matrix](#capability-matrix) · [Test coverage](#test-coverage-boundaries)
+
+## Current product status
+
+**Ready for discovery with fictional data. The production pilot is still
+blocked.** Customers can check balances across accounts, import
+supported statements, track one active goal, save a plan of income,
+essentials, repayments and extra goal entries, preview a decision and opt
+into goal alerts. [Spending estimates](readiness-alerts.md#dashboard-estimates)
+pause when balances need attention. Saved plan entries survive refresh.
+Trying another scenario leaves the saved plan unchanged. Multiple active
+`Goal` records remain pending for PR 2. Stead cannot yet match a payment
+to a planned entry or send alerts about a projected shortfall.
+
+## Milestone Tracking
+
+Choose the next customer feature from the product priorities below. Track
+[release work](#before-a-production-pilot) separately. A release blocker can
+prevent a pilot even when a feature has automated coverage.
+
+### Active product milestone
+
+**P0 — Plan through the next payday while protecting longer-term goals.**
+The next step is **Save a plan across pay cycles**. Build on checked
+balances so a customer can reopen a plan with income, bills, repayments
+and more than one goal. Continue to validate the
+[starting balance](#starting-balance-acceptance-criteria) with customers.
+
+#### Product priorities in delivery order
+
+| Priority  | Customer outcome                             | Evidence needed to close the work                                                                                                                                                                                            |
+| --------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0 · Now  | Know what is already committed               | Saved plans persist income, essentials, repayments and extra goal entries across sessions. One active `Goal` remains; multiple active goals are PR 2. Allocate each amount once. Goal history and alert preferences survive. |
+| P0 · Next | Keep the forecast accurate                   | Match an actual payment to its planned entry once. Show why the first gap changed. Trying another scenario leaves the saved plan intact.                                                                                     |
+| P1        | Recover when plans change                    | Compare a smaller purchase, delay or different savings pace. Show when cash runs out after lost income and warn when a projected gap appears or clears.                                                                      |
+| P1        | Keep several accounts current with less work | Add verified statement layouts based on observed gaps. For any future sync, demonstrate consent, revocation, transfer matching and visible failures or stale data.                                                           |
+| P2        | Ask questions about a plan                   | Evaluate whether an assistant can explain the inputs and calculation behind each answer. Assess account and payment services separately, with explicit customer control.                                                     |
+
+The [delayed payday example](overview.md#a-delayed-payday) is replayed
+across sessions in the
+[saved-plan test](../mobile/src/__tests__/saved-plan-session.test.tsx).
+Match actual payments to planned entries in the next milestone.
+
+### Customer discovery
+
+Start the [two-week comparison](product-research.md#discovery-plan) before
+the live pilot. It uses invented figures and needs no live SMS or customer
+bank records. Establish whether customers can find a discrepancy, identify
+the first payment at risk and explain a useful change more easily than with
+their current method. Record results and contrary evidence in Product Research.
+
+### Starting balance acceptance criteria
+
+Use these tasks for the unassisted customer walkthrough. The checkboxes
+track observed customer outcomes separately from the automated tests.
+
+- [ ] A customer can confirm each included account's opening amount and
+      cutoff date. An opening ₦40,000 plus ₦30,000 in and ₦10,000 out
+      gives ₦60,000. Reopening the app preserves the amount and its source.
+- [ ] Importing overlapping activity or recording an expense manually and
+      then importing it does not silently count it twice. The customer can
+      resolve an uncertain match and keep two genuinely separate payments.
+- [ ] Moving ₦10,000 between two included accounts changes each account
+      while leaving the combined total and external income unchanged.
+      A missing side of the transfer is visible for review.
+- [ ] Money assigned to a goal stays within the recorded total and is
+      protected once. The customer can tell what remains unassigned.
+- [ ] For incomplete activity, an outdated balance or a discrepancy with a
+      supplied closing balance, show what needs checking. Let the customer
+      correct it, recalculate the plan and verify the result after refresh.
+      Withhold a confident spending figure while the discrepancy is unresolved.
+
+The [capability matrix](#capability-matrix) links automated coverage.
+Record where participants need help in [Product Research](product-research.md#discovery-plan).
+
+### Enabling and release work
+
+#### Before a production pilot
+
+1. Validate OTP delivery and verification with the chosen live SMS provider on
+   real Android and iOS devices.
+2. Run physical-device acceptance for the simulator-covered authentication,
+   goal, transaction, statement import, dashboard, session-restore, and logout
+   journey, including TalkBack and VoiceOver. Also check plan entry, keyboard
+   visibility, shortfall messages and refresh recovery on both platforms.
+3. Validate session expiry/revocation behavior on physical devices and keep the
+   rotation/revocation incident response runbooks current.
+4. Complete the canonical
+   [production observability gaps](observability.md#remaining-production-gaps).
+   Establish deployment. Choose backup storage with 30-day expiry and run the
+   [restore drill](backup-restore.md#restore-drill) there (it has passed only
+   locally, including the deletion-ledger replay). Assign owners in [Production Alerts](production-alerts.md) and
+   run its incident drill. Configure production support and enforce the
+   documented privacy and deletion procedures. Set the API and mobile Sentry
+   DSNs.
+5. Choose the distribution channel, add Android and iOS signing credentials,
+   and produce the pilot builds with the
+   [release-build workflow](release-builds.md).
+6. Run TalkBack and VoiceOver checks for the simulator-covered account/privacy
+   and notification-preference flows on physical devices.
+
+#### Controlled pilot
+
+Start only after the release checks above pass. Compare recorded amounts
+with the customer's own records after manual entry or
+[statement import](transaction-file-import.md#pilot-walkthrough-checklist).
+Ask the customer to explain the goal pace, available cash, omitted costs and
+a decision they face this week. Check the result after an income change or
+expense. Use the [pilot measures](product-research.md#pilot-measures) to
+separate voluntary returns from prompted sessions.
+
+### Later platform expansion
+
+- Internal support tooling.
+- Marketing website, web product, internal admin tools, and the service
+  extractions described in the [Architecture Roadmap](architecture-roadmap.md).
+
+## Capability Matrix
+
+Read the evidence for each capability at four levels.
 
 - **Implemented**: production code exists in this repository.
 - **Exposed in mobile**: a user can reach the capability in the Expo app.
@@ -11,28 +134,26 @@ This document separates four states that should not be treated as equivalent:
 - **Production-validated**: the capability has been exercised with its real
   external dependencies and target device/runtime.
 
-An implemented endpoint is not automatically a finished product feature, and
-unit coverage is not the same as a full mobile-to-database acceptance test.
-
-## Capability Matrix
-
-| Capability                         | API                                                                                                                                                                                         | Mobile                                                                                                                            | Current verification                                                                                                                                                                       | Remaining work                                                                                                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication countries           | Implemented                                                                                                                                                                                 | Country selector with offline NG/US/GB fallback                                                                                   | API and mobile unit tests; generated response schema                                                                                                                                       | Validate country configuration and copy for each launch market                                                                                                                            |
-| OTP request and verification       | Implemented with normalized phones, hashed OTPs, resend cooldown, attempt limits, and JWT issuance                                                                                          | Implemented                                                                                                                       | API unit tests; PostgreSQL e2e for the dev provider; auth screen tests; live mobile API-client journey; manual Expo web flow                                                               | Complete a real-provider pass on native Android and iOS                                                                                                                                   |
-| Session persistence and logout     | Short-lived access JWTs, opaque rotating refresh tokens with family max age, device bind, and max 5 concurrent families; `/auth/refresh` and `/auth/logout` (family revoke or `allDevices`) | Dual-token SecureStore persistence, silent refresh+retry on 401, best-effort logout revoke, and account “sign out of all devices” | API unit/e2e session specs; mobile token-store, API interceptor, AuthProvider dual-token and all-devices logout tests; live mobile API-client bearer restore/logout behavior               | Keep rotation/revocation incident response runbooks current; tune `AUTH_REFRESH_MAX_FAMILIES_PER_USER` if product needs change                                                            |
-| OTP abuse controls                 | Per-phone, IP, and pseudonymous device limits implemented                                                                                                                                   | Stable installation UUID is sent                                                                                                  | API unit and PostgreSQL e2e coverage                                                                                                                                                       | Decide whether native attestation or an edge risk service is required                                                                                                                     |
-| Auth and queue inspection          | Allowlisted API endpoints implemented                                                                                                                                                       | No operator UI                                                                                                                    | API unit and PostgreSQL e2e coverage                                                                                                                                                       | Build an operations surface and production alerting/runbooks                                                                                                                              |
-| Goals                              | Create, read active/history, update, complete, and cancel implemented; replacement preserves prior state and the database enforces one active goal per user                                 | Create, read, edit, intentionally replace, complete, cancel, and review history                                                   | API service/controller/DTO and schema-invariant tests; PostgreSQL lifecycle e2e; mobile form, API-client, contract-shape, and screen-journey tests                                         | Run native TalkBack/VoiceOver and mobile-to-API acceptance passes                                                                                                                         |
-| Transactions                       | Create, list, update, and delete implemented                                                                                                                                                | Create, list, filter, edit, relink/unlink, and delete                                                                             | API service/controller unit tests; PostgreSQL finance e2e; mobile API-client, presentation-helper, and screen-journey tests covering cached-read failure/retry and accessibility semantics | Run a native TalkBack/VoiceOver pass; decide separately whether durable cold-start history or queued offline writes justify persistence and conflict-resolution complexity                |
-| Stability dashboard                | Implemented for an active goal                                                                                                                                                              | Implemented                                                                                                                       | Scoring/service/controller unit tests; populated PostgreSQL finance e2e; mobile response and screen tests; live client-to-API recalculation journey                                        | Validate the scoring model with users and run native-device acceptance                                                                                                                    |
-| OTP notification queue             | Encrypted persisted jobs, leases, retry, and dead-letter behavior implemented                                                                                                               | Not directly user-facing                                                                                                          | Extensive unit tests and PostgreSQL e2e coverage                                                                                                                                           | Move the serial in-process worker only when an independent deployment is justified                                                                                                        |
-| SMS providers                      | Dev, Twilio, and Termii adapters implemented                                                                                                                                                | OTP UI is provider-agnostic                                                                                                       | Mocked provider unit tests; dev-provider e2e                                                                                                                                               | Live Twilio or Termii delivery has not been production-validated                                                                                                                          |
-| Weekly readiness and risk alerts   | Opt-in preferences, timezone-aware weekly generation, material risk/recovery detection, cooldown, encrypted queueing, and SMS delivery implemented                                          | Preference and schedule controls implemented                                                                                      | API rule/service/queue/consumer tests; generated request/response contracts; mobile API-client and screen tests                                                                            | Validate templates and timing with customers; complete live-provider/native-device delivery validation                                                                                    |
-| API/mobile contracts               | OpenAPI generation for mobile-consumed routes implemented                                                                                                                                   | Generated types and Zod response validation used                                                                                  | CI regeneration/drift check and schema tests                                                                                                                                               | Add every newly consumed route before mobile integration; inspection routes remain intentionally internal                                                                                 |
-| User profile and account lifecycle | Profile, append-only optional consent history, sanitized JSON export, and transactional deletion implemented                                                                                | Account/privacy screen with profile, consent, export/share, configured support, and guarded permanent deletion                    | API unit and PostgreSQL e2e; generated contracts; mobile API-client and screen journeys                                                                                                    | Configure and staff production support; validate native share/email behavior and enforce backup expiry                                                                                    |
-| Automatic financial data           | Canonical CSV preview and idempotent confirmed import implemented                                                                                                                           | Native/web file picker, row review/selection, optional active-goal linking, and result feedback                                   | Parser/DTO/service/controller tests; PostgreSQL ownership and deduplication e2e; generated contracts; mobile file, API-client, and screen-journey tests                                    | Validate the format with customers; add adapters for agreed Nigerian bank exports; decide separately whether direct bank connectivity justifies its consent and reconciliation complexity |
-| Multiple simultaneous goals        | Intentionally unsupported; only one active goal is allowed                                                                                                                                  | Not supported                                                                                                                     | Unit tests plus a schema/migration invariant test                                                                                                                                          | Revisit the product rule before implementing multi-goal planning                                                                                                                          |
+| Capability                         | API                                                                                                                                                                                                                                                                                                                                                        | Mobile                                                                                                                                             | Current verification                                                                                                                                                                                                                         | Remaining work                                                                                                                                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication countries           | Implemented                                                                                                                                                                                                                                                                                                                                                | Country selector with offline NG/US/GB fallback                                                                                                    | API and mobile unit tests; generated response schema                                                                                                                                                                                         | Validate country configuration and copy for each launch market                                                                                                                                  |
+| OTP request and verification       | Implemented with normalized phones, hashed OTPs, resend cooldown (a resend keeps the replaced code valid until its own expiry), attempt limits, idempotent request recovery, and access/refresh token issuance                                                                                                                                             | Implemented                                                                                                                                        | API unit tests; PostgreSQL e2e for the dev provider; auth screen tests; live mobile API-client journey; manual Expo web flow; Android/iOS Maestro simulator journey                                                                          | Complete a live-provider pass on physical Android and iOS devices                                                                                                                               |
+| Session persistence and logout     | Short-lived access JWTs, opaque rotating refresh tokens with family max age, device bind, and max 5 concurrent families; `/auth/refresh` and `/auth/logout` (family revoke or `allDevices`)                                                                                                                                                                | Dual-token SecureStore persistence, silent refresh+retry on 401, expiry feedback, best-effort logout revoke, and account “sign out of all devices” | API unit/e2e session specs; mobile token-store, API interceptor, AuthProvider dual-token and all-devices logout tests; live API-client and Android/iOS simulator restore/logout journeys                                                     | Validate expiry/revocation on physical devices, keep incident runbooks current, and tune `AUTH_REFRESH_MAX_FAMILIES_PER_USER` if product needs change                                           |
+| OTP abuse controls                 | Per-phone, IP, and pseudonymous device limits implemented                                                                                                                                                                                                                                                                                                  | Stable installation UUID is sent                                                                                                                   | API unit and PostgreSQL e2e coverage                                                                                                                                                                                                         | Decide whether native attestation or an edge risk service is required                                                                                                                           |
+| Auth and queue inspection          | Allowlisted API endpoints implemented                                                                                                                                                                                                                                                                                                                      | No operator UI                                                                                                                                     | API unit and PostgreSQL e2e coverage                                                                                                                                                                                                         | Build an operations surface; assign owners and wire the documented [production alerts](production-alerts.md) into a monitor                                                                     |
+| Goals                              | Create, read active/history, update, complete, and cancel implemented; replacement preserves prior state and the database enforces one active goal per user                                                                                                                                                                                                | Create, read, edit, intentionally replace, complete, cancel, and review history                                                                    | API service/controller/DTO and schema-invariant tests; PostgreSQL lifecycle e2e; mobile form, API-client, contract-shape, screen journeys, and Android/iOS simulator journey                                                                 | Run physical-device TalkBack/VoiceOver acceptance                                                                                                                                               |
+| Transactions                       | Create, list, update, and delete implemented                                                                                                                                                                                                                                                                                                               | Create, list, filter, edit, relink/unlink, and delete                                                                                              | API service/controller unit tests; PostgreSQL finance e2e; mobile API-client/presentation/screen tests; Android/iOS simulator correction and deletion journey                                                                                | Run physical-device TalkBack/VoiceOver; decide whether durable cold-start history or queued offline writes justify persistence and conflict-resolution complexity                               |
+| Stability dashboard                | Protects the full active goal and reports the cash shortfall and readiness from account balances and recorded activity                                                                                                                                                                                                                                     | Shows the tracked balance and previews purchases, dated bills and expected pay. Pauses estimates on refresh failures or unresolved balance checks. | Scoring, service and controller tests, PostgreSQL finance e2e, live API recalculation, cash flow and screen tests. Existing simulator journeys cover dashboard refresh.                                                                      | Validate the model and alert wording with customers. Exercise plan entry on Android and iOS devices.                                                                                            |
+| OTP notification queue             | Encrypted persisted jobs, leases, retry, and dead-letter behavior implemented                                                                                                                                                                                                                                                                              | Not directly user-facing                                                                                                                           | Extensive unit tests and PostgreSQL e2e coverage                                                                                                                                                                                             | Move the serial in-process worker only when an independent deployment is justified                                                                                                              |
+| SMS providers                      | Dev, Twilio, and Termii adapters implemented; provider requests share a bounded deadline (`SMS_PROVIDER_TIMEOUT_MS`); a 2xx answer without a message ID is recorded as unconfirmed, never retried, and counted in `/health/ready`                                                                                                                          | OTP UI is provider-agnostic                                                                                                                        | Mocked provider and request-deadline unit tests; HTTP contract tests against a local stub of the documented Twilio and Termii formats, errors, timeouts, and malformed responses; unconfirmed-send unit and PostgreSQL e2e; dev-provider e2e | Live Twilio or Termii delivery has not been production-validated                                                                                                                                |
+| Weekly readiness and risk alerts   | Opt-in preferences, timezone-aware weekly generation, material risk/recovery detection, cooldown, encrypted queueing, and SMS delivery implemented                                                                                                                                                                                                         | Preference and schedule controls implemented with accessible retry and cached-choice fallback                                                      | API rule/service/queue/consumer tests; generated request/response contracts; mobile API-client and resilience screen tests; Android/iOS simulator preference-save journey                                                                    | Validate templates and timing with customers; complete live-provider/native-device delivery validation                                                                                          |
+| API/mobile contracts               | OpenAPI generation for mobile-consumed routes and shared HTTP headers implemented                                                                                                                                                                                                                                                                          | Generated types, Zod response validation, route builders, and header constants used                                                                | CI regeneration/drift check and schema/runtime contract tests                                                                                                                                                                                | Add every newly consumed route before mobile integration; inspection routes remain intentionally internal                                                                                       |
+| Application observability          | Structured stdout logs (JSON required in production), validated levels, sensitive-key redaction, safe request logs, request-to-notification correlation, optional Sentry reporting of unhandled server errors and background task failures, and `/health` liveness and `/health/ready` readiness (database, queue, background-task heartbeats) implemented | Optional Sentry reporting with request IDs, allowlisted context, and PII scrubbing of manual and automatic events                                  | Logger, error-reporter, background-reporting, health, and mobile unit tests; readiness PostgreSQL e2e; a real built-process log contract in the existing live API journey                                                                    | Complete the prioritized [production observability gaps](observability.md#remaining-production-gaps)                                                                                            |
+| User profile and account lifecycle | Profile, append-only optional consent history, sanitized JSON export, transactional deletion recorded in an off-database deletion ledger that a restore replays, and a purge of abandoned sign-ups and unlinked auth events after `DATA_RETENTION_DAYS` implemented                                                                                        | Account/privacy screen with profile, consent, export/share, configured support, guarded permanent deletion, and cached-data fallback               | API unit and PostgreSQL e2e; generated contracts; mobile API-client and resilience screen journeys; Android/iOS simulator profile, consent, and deletion journey                                                                             | Configure and staff production support; validate native share/email behavior and configure 30-day backup expiry and durable deletion-ledger storage per [Backup and Restore](backup-restore.md) |
+| Transaction statement import       | CSV preview, text-based PDF extraction in a bounded worker pool and idempotent import. Busy workers return `503` with `Retry-After`.                                                                                                                                                                                                                       | Native/web file picker, row selection, optional goal linking, retry handling and import results                                                    | Parser, bank layout, contract, service and mobile tests, PostgreSQL ownership and deduplication e2e, Android/iOS simulator CSV and PDF journeys                                                                                              | Validate [supported layouts](transaction-file-import.md#supported-bank-layouts) on customers' devices. Direct bank connectivity remains open.                                                   |
+| Starting balance reconciliation    | Saves opening and closing balances per account. Reconciles activity, transfer pairs, duplicates and goal allocations.                                                                                                                                                                                                                                      | Check balances, assign activity, correct discrepancies and review possible duplicates.                                                             | [Arithmetic](../api/src/balances/ledger.spec.ts), [PostgreSQL and ownership](../api/test/finance.e2e-spec.ts), [mobile review and correction](../mobile/src/__tests__/balances-screen.test.tsx)                                              | Observe the [five tasks](#starting-balance-acceptance-criteria) on customer devices.                                                                                                            |
+| Saved plans                        | Persist one NGN plan per customer with recurring income, essentials, repayments and extra goal entries. Server forecast matches the mobile preview and pauses when balances need attention.                                                                                                                                                                | Reopen, add, edit and delete saved entries. Try-a-plan scenario edits stay local.                                                                  | Recurrence, forecast-parity, ownership, export/deletion unit tests; PostgreSQL plan e2e; mobile session replay of the delayed-payday example                                                                                                 | Lift `Goal_one_active_per_user_idx` in PR 2 so several goals can be active together                                                                                                             |
+| Multiple simultaneous goals        | One active goal per customer                                                                                                                                                                                                                                                                                                                               | Extra goal amounts can be saved as plan entries; the active Goal record is unchanged                                                               | Unit tests and a schema invariant test enforce the current rule                                                                                                                                                                              | Persist concurrent active Goal records in PR 2                                                                                                                                                  |
 
 ## Test Coverage Boundaries
 
@@ -47,6 +168,11 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
   lifecycle rules, transaction create/list/filter/update/delete and ownership,
   and populated dashboard recalculation against the real Prisma/PostgreSQL
   boundary.
+- Refresh rotation commits the predecessor claim, replacement, link, and access
+  token signing in one transaction. Unit and PostgreSQL e2e scenarios cover
+  concurrent use, family revocation on reuse, overlapping device/all-devices
+  logout, and rollback after replacement insertion or signing fails. Rotation
+  and revocation share a transaction-scoped user lock.
 - Mobile unit tests cover phone/OTP helpers, auth feedback, environment and base
   URL selection, session and installation-ID storage, AuthProvider
   login/restore/logout and cache clearing, API-client behavior, session-scoped
@@ -61,13 +187,41 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
   history, customer-friendly edit values, and confirmation gates for replacing
   or completing an active goal.
 - React Native auth-screen tests cover phone validation, OTP request/verify,
-  session handoff, and the missing-phone recovery path. Dashboard-screen tests
-  cover loading, empty, populated, refresh, and failed-read/retry states.
+  session handoff, accessible error announcements, and the missing-phone
+  recovery path. Dashboard-screen tests cover accessible loading, empty,
+  populated, refresh, explicit failed-read retry, and visible cached-data
+  fallback after a failed refresh. Cash flow preview tests cover existing
+  shortfalls, competing bills, delayed income, exact coverage, invalid input
+  and failed refreshes.
+- Account and notification-preference screen tests cover initial-load retry,
+  mutation failure, and preserving usable cached information with an explicit
+  stale-data warning and retry action when a background refresh fails.
 - A separate CI job runs the actual mobile API client against a running NestJS
   API and PostgreSQL in a dedicated `e2e_mobile` schema. It covers dev OTP,
   goal setup, transaction create/edit/delete, dashboard recalculation, bearer
   restore, and unauthenticated access after local logout. See
   [Critical Mobile Journey](critical-mobile-journey.md).
+- Android and iOS Maestro jobs install cached native builds and drive the app
+  through dev-provider OTP, goal setup, transaction creation, amount/note
+  correction, dashboard recalculation, and deletion against the running API
+  and PostgreSQL. Both platforms also passed a [statement import journey](https://github.com/lawaloy/stead/actions/runs/47077447201)
+  that selects a CSV in the system picker, confirms selected rows, reopens the
+  file to check duplicates, then imports a PDF of the same statement plus one
+  new debit, and verifies the goal balance after each import. PostgreSQL
+  end-to-end tests cover overlapping CSV and PDF statements.
+  Both platforms must reload the corrected data after a signed-in cold start
+  and remain signed out after a logout and second cold
+  start. Earlier native passes omitted editing and signed-in iOS restoration;
+  the expanded flow's CI results provide evidence for those cases. The workflow
+  reports on every PR and `main` push, runs native jobs for relevant paths, and
+  supports explicit on-demand iOS validation from non-macOS development hosts.
+- A second Maestro flow then signs the same account back in, saves notification
+  preferences, profile, and optional consent, permanently deletes the account,
+  and confirms the phone signs up again as a new account. The system share
+  sheet for data export is not driven natively.
+- A manual release-build workflow produces an Android APK/AAB and an unsigned
+  iOS archive with JavaScript source maps. Android signing uses repository
+  secrets when present. See [Release Builds](release-builds.md).
 - Readiness-alert tests cover preference defaults and validation, timezone-aware
   weekly buckets, risk/recovery thresholds, cooldown, deduplicated encrypted
   queueing, generic SMS delivery, mobile response parsing, and accessible
@@ -75,110 +229,39 @@ unit coverage is not the same as a full mobile-to-database acceptance test.
 - CI checks API/mobile lint and builds, API unit/e2e tests, mobile typecheck/unit
   tests, the live mobile API-client journey, contract drift, dependency review,
   dependency audit, and CodeQL.
+- Statement import tests cover the PDF worker limits (4 MiB, 20 pages, 500
+  transactions, 15-second extraction), reader reuse, queueing, recycling, and
+  busy `503` responses with `Retry-After`, and the Access Bank, GTBank, and Kuda layouts. See
+  [Transaction File Import](transaction-file-import.md).
+- PR labeling and first-contributor greetings run only for allowed
+  pull-request events, and dependency preparation runs from `workflow_run`
+  after verifying the bot-authored PR head. Workflow contract tests cover those
+  rules. The iOS simulator build fails fast and retries stalled CocoaPods
+  downloads instead of waiting for the job timeout.
 
 ### Remaining validation
 
-- A Maestro OTP-to-logout native UI journey is configured for Android and iOS
-  simulators in `native-ci` (path-filtered PRs plus post-merge / daily 16:00
-  UTC schedule / on demand). Until both jobs pass on the latest main head, it
-  is not validated coverage. Physical-device acceptance remains separate.
-- Once native-ci is stable on daily and PR runs: require it on `main` via an
-  always-on gate that runs Maestro when relevant paths change and passes when
-  they do not (so path-filtered skips do not leave required checks pending).
-  See [Branch Protection Checklist](branch-protection-checklist.md#urgent-follow-up).
-- There is no live Twilio or Termii integration test.
-- There are no load, soak, failover, broad accessibility-audit, or
-  security-penetration suites, and no enforced code-coverage threshold. The
+- Physical-device acceptance remains separate from the passing Android/iOS
+  simulator journeys, including carrier SMS, secure storage, background/restart
+  behavior, TalkBack, and VoiceOver.
+- There is no live Twilio or Termii integration test; the contract tests run
+  against a local stub of the documented HTTP formats.
+- There are no failover, broad accessibility-audit, or security-penetration
+  suites. A manual [load and soak script](load-testing.md) has a local
+  baseline but is not a CI gate and has not run against a deployed
+  environment. CI enforces unit coverage thresholds (statements, branches,
+  functions, lines): API 91/90/93/92% against 92.4/91.4/95.3/93.2% measured,
+  and mobile 96/92/94/97% against 97.3/94.0/95.7/98.5% measured. The
   transaction tests verify accessibility semantics but are not a native
   TalkBack or VoiceOver acceptance pass.
 
 The recorded manual acceptance pass covers Expo web only. See
 [Auth Hardening](auth-hardening.md#validation-record) for its exact scope.
 
-## Milestone Tracking
-
-Stead uses two planning tracks so engineering safeguards are not mistaken for
-customer outcomes:
-
-- **Product milestones** deliver a capability or outcome a customer can use.
-  This is the default track for deciding what product work comes next.
-- **Enabling and release work** reduces delivery, security, operational, or
-  quality risk. It can block a release, but it is not presented as customer
-  value by itself.
-
-Priority labels apply within a track. A release-blocking engineering item may
-need to happen before a product milestone ships, but that does not turn it into
-the product milestone.
-
-### Product milestones
-
-| Order       | Milestone                          | Customer outcome                                                                                                                                        | Status                           | Remaining scope                                                                                                                                                                                                                                                                                                            |
-| ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Completed   | Transaction history and management | Customers can review and filter activity, see the visible net, correct transaction details or goal links, and delete mistakes                           | Implemented in mobile            | Automated transaction-screen journeys now cover validation, warm-session cached/offline behavior, retry, and accessibility semantics; durable cold-start offline support and native assistive-technology validation remain separate decisions/checks                                                                       |
-| Completed   | Goal lifecycle and history         | Customers can correct an active goal, intentionally complete, cancel, or replace it, and understand prior goal state without losing linked transactions | Implemented in API and mobile    | Lifecycle state, authenticated history/end contracts, migration backfill, mobile workflows, and automated API/PostgreSQL/mobile coverage are complete; native and mobile-to-API acceptance remain release checks                                                                                                           |
-| Completed   | Weekly readiness and risk alerts   | Customers receive timely progress and risk updates instead of needing to open the dashboard                                                             | Implemented in API and mobile    | SMS-only opt-in preferences, local weekly scheduling, material deterioration/recovery rules, cooldown/deduplication, templates, and automated API/mobile coverage are complete; live-provider/native validation remains release work                                                                                       |
-| Completed   | Account and data self-service      | Customers can manage profile/consent, export data, contact configured support, and delete their account                                                 | Implemented in API and mobile    | Profile and optional-consent controls, versioned sanitized JSON export, configured email support, guarded deletion, session cleanup, policy documentation, and automated API/PostgreSQL/mobile coverage are complete; production support and backup expiry remain operational checks                                       |
-| In progress | Automatic financial-data ingestion | Customers can reduce manual entry through an agreed bank, import, or other ingestion source                                                             | Canonical CSV import implemented | Preview, correction feedback, selection, optional goal linking, confirmation, and retry-safe deduplication are implemented across API/mobile/PostgreSQL. Validate the template with customers, add adapters for agreed bank exports, and decide whether direct connectivity warrants its consent and reconciliation scope. |
-
-The active product milestone is therefore **Automatic financial-data
-ingestion**. Its first bounded slice is the canonical CSV import documented in
-[Transaction File Import](transaction-file-import.md). Next, validate that
-format with customers and select the first Nigerian bank-export adapter. Direct
-bank connectivity remains a separate decision because its consent,
-reconciliation, and failure-handling requirements are materially different.
-Stability-model and alert-copy user validation should run alongside discovery
-before the score or alerts are treated as financial guidance.
-
-### Enabling and release work
-
-#### Completed safeguards
-
-- PostgreSQL-backed finance e2e coverage for goal rules, transaction CRUD and
-  ownership, and populated dashboard recalculation.
-- Safe-integer-aware naira-to-kobo conversion and stable date-only transaction
-  handling in the mobile transaction workflow.
-- Session-scoped finance query caches that are cleared across login changes.
-- Transaction-screen journeys covering create/filter/edit/delete, validation,
-  warm-session cached activity and retry during refresh failure, disconnected
-  writes, and accessibility semantics.
-- Goal lifecycle coverage across unit, contract, screen, and PostgreSQL e2e
-  boundaries, including replacement history and preservation of transaction
-  links to ended goals.
-- Auth/dashboard screen coverage and a live mobile API-client journey against
-  PostgreSQL, including goal setup, transaction management, dashboard refresh,
-  bearer restore, and unauthenticated access after local logout.
-
-#### Before a production pilot
-
-1. Validate OTP delivery and verification with the chosen live SMS provider on
-   real Android and iOS devices.
-2. Stabilize and pass the Android/iOS simulator UI jobs covering authentication,
-   goal setup, transaction management, dashboard recalculation, session
-   restore, and logout; then run physical-device acceptance. The client/API and
-   screen boundaries are already covered separately.
-3. Soften production session expiry UX on native; keep rotation/revocation
-   incident response runbooks current (family max age, device-bound refresh,
-   concurrent family cap, and customer “sign out of all devices” are
-   implemented).
-4. Establish deployment, monitoring, alerting, and backup/restore; configure
-   production support and enforce the documented privacy, deletion, and 30-day
-   backup-expiry procedures.
-5. Extend screen-level offline, retry, validation, and accessibility
-   verification beyond transactions and goals to the other critical mobile flows, then
-   run native TalkBack and VoiceOver acceptance checks.
-
-### Later platform expansion
-
-- Bank-specific export adapters and a separate direct-connectivity decision
-  after customer validation of the implemented canonical CSV import.
-- Multiple concurrent obligations and richer planning scenarios.
-- Internal support tooling; customer profile, preferences, consent, export,
-  and configured support access are already implemented.
-- Marketing website, web product, internal admin tools, and the service
-  extractions described in the [Architecture Roadmap](architecture-roadmap.md).
-
 ## Keeping This Current
 
 Update this file whenever a capability crosses one of the boundaries above.
 When closing a gap, link the implementation and test in the pull request and
 change only the claims that the new evidence supports.
+
+</details>

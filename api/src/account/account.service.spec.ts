@@ -33,6 +33,8 @@ describe('AccountService', () => {
     transaction: { deleteMany: jest.fn() },
     alertState: { deleteMany: jest.fn() },
     alertPreference: { deleteMany: jest.fn() },
+    planEntry: { deleteMany: jest.fn() },
+    plan: { deleteMany: jest.fn() },
     goal: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };
@@ -48,6 +50,7 @@ describe('AccountService', () => {
     service = new AccountService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationQueueService,
+      { append: jest.fn().mockResolvedValue(undefined) } as never,
     );
     prisma.user.findUnique.mockResolvedValue(user);
     prisma.user.updateMany.mockResolvedValue({ count: 1 });
@@ -178,6 +181,8 @@ describe('AccountService', () => {
           createdAt: date,
         },
       ],
+      cashAccounts: [],
+      plan: null,
       transactions: [
         {
           id: 'txn_1',

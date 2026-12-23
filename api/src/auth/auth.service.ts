@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import type { Prisma } from '@prisma/client';
 import {
   NOTIFICATION_PUBLISHER,
   type NotificationPublisher,
@@ -23,6 +24,7 @@ import type {
   RequestOtpResponse,
   VerifyOtpResponse,
 } from '../contracts/generated/types.gen';
+import { HTTP_HEADERS } from '../contracts/generated/runtime.gen';
 import { hashDeviceIdentifier } from './device-identity.util';
 import {
   generateRefreshFamilyId,
@@ -31,7 +33,14 @@ import {
   parseDurationToMs,
   parseDurationToSeconds,
 } from './refresh-token.util';
-import { createHash, randomInt } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
+import {
+  decryptOtpVerificationResponse,
+  encryptOtpVerificationResponse,
+  hashOtpVerificationKey,
+  hashOtpVerificationRequest,
+  otpVerificationRequestMatches,
+} from './otp-verification-idempotency';
 
 const DEFAULT_OTP_REQUEST_LIMIT_PER_HOUR = 5;
 const DEFAULT_OTP_RESEND_COOLDOWN_MS = 60_000;
@@ -42,6 +51,7 @@ const DEFAULT_OTP_VERIFY_FAILURE_LIMIT_PER_IP_WINDOW = 10;
 const DEFAULT_OTP_VERIFY_FAILURE_LIMIT_PER_DEVICE_WINDOW = 8;
 const DEFAULT_OTP_VERIFY_FAILURE_WINDOW_MS = 15 * 60 * 1000;
 const OTP_REQUEST_PROCESSING_TIMEOUT_MS = 30_000;
+const OTP_VERIFICATION_REPLAY_WINDOW_MS = 10 * 60 * 1000;
 const DEFAULT_JWT_EXPIRES_IN = '15m';
 const DEFAULT_REFRESH_TOKEN_EXPIRES_IN = '30d';
 const DEFAULT_REFRESH_FAMILY_MAX_AGE = '90d';
@@ -59,6 +69,10 @@ type AuthRequestContext = {
 
 type OtpRequestContext = AuthRequestContext & {
   idempotencyKey: string;
+};
+
+type OtpVerificationContext = AuthRequestContext & {
+  idempotencyKey?: string;
 };
 
 type SessionUser = {
@@ -132,7 +146,7 @@ export class AuthService {
 
     if (existing.user.phone !== normalizedPhone) {
       throw new ConflictException(
-        'Idempotency-Key was already used for another OTP request.',
+        `${HTTP_HEADERS.idempotencyKey} was already used for another OTP request.`,
       );
     }
 
@@ -249,7 +263,9 @@ export class AuthService {
     );
     const idempotencyKey = context.idempotencyKey.trim().toLowerCase();
     if (!IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
-      throw new BadRequestException('Idempotency-Key must be a UUIDv4 value.');
+      throw new BadRequestException(
+        `${HTTP_HEADERS.idempotencyKey} must be a UUIDv4 value.`,
+      );
     }
     const requestKeyHash = createHash('sha256')
       .update(idempotencyKey)
@@ -451,7 +467,7 @@ export class AuthService {
     phone: string,
     countryIso: string,
     otp: string,
-    context: AuthRequestContext = {},
+    context: OtpVerificationContext = {},
   ): Promise<VerifyOtpResponse> {
     const country = await this.countries.requireAuthCountry(countryIso);
     const normalizedPhone = normalizePhoneNumber(
@@ -462,6 +478,30 @@ export class AuthService {
       context.deviceId,
       this.config.get<string>('AUTH_DEVICE_IDENTIFIER_SECRET'),
     );
+    const idempotencyKey = (context.idempotencyKey ?? randomUUID())
+      .trim()
+      .toLowerCase();
+    if (!IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
+      throw new BadRequestException(
+        `${HTTP_HEADERS.idempotencyKey} must be a UUIDv4 value.`,
+      );
+    }
+    const verificationSecret = this.otpVerificationEncryptionKey;
+    const verificationKeyHash = hashOtpVerificationKey(idempotencyKey);
+    const verificationRequestHash = hashOtpVerificationRequest(
+      verificationSecret,
+      {
+        deviceHash,
+      },
+    );
+    const replay = await this.replayOtpVerification(
+      verificationSecret,
+      verificationKeyHash,
+      verificationRequestHash,
+      normalizedPhone,
+      otp,
+    );
+    if (replay) return replay;
     const eventContext = {
       ip: context.ip,
       userAgent: context.userAgent,
@@ -538,7 +578,20 @@ export class AuthService {
       },
       orderBy: { createdAt: 'desc' },
     });
-    if (!record) throw new BadRequestException('OTP expired or not found');
+    if (!record) {
+      // The winning verification can commit after our initial replay lookup
+      // but before this live-code query. Recheck the key before reporting an
+      // expired OTP so a concurrent retry still receives the stored result.
+      const concurrentReplay = await this.replayOtpVerification(
+        verificationSecret,
+        verificationKeyHash,
+        verificationRequestHash,
+        normalizedPhone,
+        otp,
+      );
+      if (concurrentReplay) return concurrentReplay;
+      throw new BadRequestException('OTP expired or not found');
+    }
 
     if (record.verifyAttempts >= this.otpMaxVerifyAttempts) {
       await this.telemetry.recordEvent({
@@ -557,8 +610,10 @@ export class AuthService {
       );
     }
 
-    const ok = await bcrypt.compare(otp, record.codeHash);
-    if (!ok) {
+    const matched = (await bcrypt.compare(otp, record.codeHash))
+      ? record
+      : await this.matchPreviousLiveOtp(user.id, record, otp);
+    if (!matched) {
       const verifyAttempts = record.verifyAttempts + 1;
       const locked = verifyAttempts >= this.otpMaxVerifyAttempts;
       const lockConsumedAt = locked ? new Date() : undefined;
@@ -602,35 +657,18 @@ export class AuthService {
       throw new BadRequestException('Invalid phone or code');
     }
 
-    const consumedAt = new Date();
-    const consumed = await this.prisma.otpCode.updateMany({
-      where: {
-        id: record.id,
-        consumedAt: null,
-        expiresAt: { gt: consumedAt },
-      },
-      data: { consumedAt },
-    });
-    if (consumed.count === 0) {
-      throw new BadRequestException('OTP expired or not found');
-    }
-
-    // A newer successful verify must retire every other live code for this
-    // user. Otherwise the previous SMS still matches findFirst after this
-    // row is consumed and issues a second session.
-    await this.retireLiveOtpsForUser(user.id, consumedAt);
-
-    await this.telemetry.recordEvent({
-      type: 'otp_verify_succeeded',
-      phone: normalizedPhone,
+    return this.issueVerifiedSession({
+      user,
+      record: matched,
+      normalizedPhone,
       countryIso: country.iso,
-      ...eventContext,
-      userId: user.id,
-      otpCodeId: record.id,
-      attemptNumber: record.verifyAttempts,
+      eventContext,
+      deviceHash,
+      verificationSecret,
+      verificationKeyHash,
+      verificationRequestHash,
+      otp,
     });
-
-    return this.issueSession(user, deviceHash);
   }
 
   async refreshSession(
@@ -648,7 +686,7 @@ export class AuthService {
     }
 
     if (existing.revokedAt) {
-      await this.revokeRefreshFamily(existing.familyId);
+      await this.revokeRefreshFamily(existing.familyId, existing.userId);
       throw new UnauthorizedException('Invalid refresh token');
     }
 
@@ -662,7 +700,7 @@ export class AuthService {
 
     const familyMaxAgeMs = parseDurationToMs(this.refreshFamilyMaxAge);
     if (existing.familyCreatedAt.getTime() + familyMaxAgeMs <= Date.now()) {
-      await this.revokeRefreshFamily(existing.familyId);
+      await this.revokeRefreshFamily(existing.familyId, existing.userId);
       throw new UnauthorizedException('Invalid refresh token');
     }
 
@@ -677,27 +715,57 @@ export class AuthService {
       }
     }
 
-    const created = await this.createRefreshTokenRow(
-      existing.user.id,
-      existing.familyId,
-      deviceHash ?? existing.deviceHash,
-      existing.familyCreatedAt,
-    );
+    const session = await this.prisma.$transaction(async (transaction) => {
+      await this.lockRefreshUser(transaction, existing.userId);
+      const now = new Date();
+      // The conditional write also locks the predecessor until commit. A
+      // concurrent refresh waits, then observes that it has already been used.
+      const claimed = await transaction.refreshToken.updateMany({
+        where: {
+          id: existing.id,
+          revokedAt: null,
+          expiresAt: { gt: now },
+          familyCreatedAt: {
+            gt: new Date(now.getTime() - familyMaxAgeMs),
+          },
+        },
+        data: { revokedAt: now },
+      });
+      if (claimed.count !== 1) return null;
 
-    await this.prisma.refreshToken.update({
-      where: { id: existing.id },
-      data: {
-        revokedAt: new Date(),
-        replacedById: created.id,
-      },
+      const created = await this.createRefreshTokenRow(
+        existing.user.id,
+        existing.familyId,
+        deviceHash ?? existing.deviceHash,
+        existing.familyCreatedAt,
+        transaction,
+      );
+      await transaction.refreshToken.update({
+        where: { id: existing.id },
+        data: { replacedById: created.id },
+      });
+
+      // Signing failures must roll back rotation too, so the caller can retry
+      // its original credential rather than losing access to the new token.
+      const token = await this.signAccessToken(existing.user);
+      return {
+        token,
+        refreshToken: created.rawToken,
+        expiresIn: parseDurationToSeconds(this.accessTokenExpiresIn),
+      };
     });
 
-    const token = await this.signAccessToken(existing.user);
-    return {
-      token,
-      refreshToken: created.rawToken,
-      expiresIn: parseDurationToSeconds(this.accessTokenExpiresIn),
-    };
+    if (!session) {
+      const current = await this.prisma.refreshToken.findUnique({
+        where: { tokenHash },
+      });
+      if (current?.revokedAt) {
+        // Persist reuse revocation outside the failed rotation transaction.
+        await this.revokeRefreshFamily(existing.familyId, existing.userId);
+      }
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    return session;
   }
 
   async revokeSession(input: {
@@ -708,10 +776,7 @@ export class AuthService {
     if (input.allDevices) {
       const userId = await this.resolveUserIdForLogout(input);
       if (userId) {
-        await this.prisma.refreshToken.updateMany({
-          where: { userId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
+        await this.revokeRefreshTokens(userId, { userId });
       }
       return { ok: true };
     }
@@ -721,7 +786,7 @@ export class AuthService {
         where: { tokenHash: hashRefreshToken(input.refreshToken) },
       });
       if (existing) {
-        await this.revokeRefreshFamily(existing.familyId);
+        await this.revokeRefreshFamily(existing.familyId, existing.userId);
       }
       return { ok: true };
     }
@@ -801,21 +866,200 @@ export class AuthService {
       : DEFAULT_REFRESH_MAX_FAMILIES_PER_USER;
   }
 
+  private get otpVerificationEncryptionKey() {
+    const secret =
+      this.config.get<string>('AUTH_OTP_VERIFICATION_ENCRYPTION_KEY') ??
+      process.env.AUTH_OTP_VERIFICATION_ENCRYPTION_KEY;
+    if (!secret) {
+      throw new Error('OTP verification encryption key is not configured');
+    }
+    return secret;
+  }
+
+  private async replayOtpVerification(
+    secret: string,
+    verificationKeyHash: string,
+    verificationRequestHash: string,
+    normalizedPhone: string,
+    otp: string,
+  ): Promise<VerifyOtpResponse | null> {
+    const existing = await this.prisma.otpCode.findUnique({
+      where: { verificationKeyHash },
+      select: {
+        codeHash: true,
+        verificationRequestHash: true,
+        verificationResponseJson: true,
+        verifiedAt: true,
+        user: { select: { phone: true } },
+      },
+    });
+    if (!existing) return null;
+    if (existing.user.phone !== normalizedPhone) {
+      throw new ConflictException(
+        `${HTTP_HEADERS.idempotencyKey} was already used for another OTP verification.`,
+      );
+    }
+    if (
+      !existing.verificationRequestHash ||
+      !otpVerificationRequestMatches(
+        existing.verificationRequestHash,
+        verificationRequestHash,
+      )
+    ) {
+      throw new ConflictException(
+        `${HTTP_HEADERS.idempotencyKey} was already used for another OTP verification.`,
+      );
+    }
+    if (!(await bcrypt.compare(otp, existing.codeHash))) {
+      throw new ConflictException(
+        `${HTTP_HEADERS.idempotencyKey} was already used for another OTP verification.`,
+      );
+    }
+    if (
+      !existing.verifiedAt ||
+      !existing.verificationResponseJson ||
+      Date.now() - existing.verifiedAt.getTime() >
+        OTP_VERIFICATION_REPLAY_WINDOW_MS
+    ) {
+      throw new ConflictException(
+        'The OTP verification replay window has expired.',
+      );
+    }
+    return decryptOtpVerificationResponse(
+      secret,
+      verificationKeyHash,
+      verificationRequestHash,
+      existing.verificationResponseJson,
+    );
+  }
+
+  private async issueVerifiedSession(input: {
+    user: SessionUser;
+    record: { id: string; verifyAttempts: number };
+    normalizedPhone: string;
+    countryIso: string;
+    eventContext: {
+      ip?: string;
+      userAgent?: string;
+      deviceHash?: string | null;
+    };
+    deviceHash?: string | null;
+    verificationSecret: string;
+    verificationKeyHash: string;
+    verificationRequestHash: string;
+    otp: string;
+  }): Promise<VerifyOtpResponse> {
+    const familyId = generateRefreshFamilyId();
+    const familyCreatedAt = new Date();
+    const rawRefreshToken = generateRefreshToken();
+    const consumedAt = new Date();
+    let response: VerifyOtpResponse | undefined;
+
+    try {
+      await this.prisma.$transaction(async (transaction) => {
+        const consumed = await transaction.otpCode.updateMany({
+          where: {
+            id: input.record.id,
+            consumedAt: null,
+            expiresAt: { gt: consumedAt },
+          },
+          data: { consumedAt },
+        });
+        if (consumed.count === 0) {
+          throw new BadRequestException('OTP expired or not found');
+        }
+
+        await transaction.otpCode.updateMany({
+          where: { userId: input.user.id, consumedAt: null },
+          data: { consumedAt },
+        });
+        await this.telemetry.recordEvent(
+          {
+            type: 'otp_verify_succeeded',
+            phone: input.normalizedPhone,
+            countryIso: input.countryIso,
+            ip: input.eventContext.ip,
+            deviceHash: input.eventContext.deviceHash ?? undefined,
+            userAgent: input.eventContext.userAgent,
+            userId: input.user.id,
+            otpCodeId: input.record.id,
+            attemptNumber: input.record.verifyAttempts,
+          },
+          transaction,
+        );
+
+        await this.lockRefreshUser(transaction, input.user.id);
+        await this.prepareRefreshFamilySlot(
+          transaction,
+          input.user.id,
+          input.deviceHash,
+        );
+        await this.createRefreshTokenRow(
+          input.user.id,
+          familyId,
+          input.deviceHash,
+          familyCreatedAt,
+          transaction,
+          rawRefreshToken,
+        );
+        response = {
+          token: await this.signAccessToken(input.user),
+          refreshToken: rawRefreshToken,
+          expiresIn: parseDurationToSeconds(this.accessTokenExpiresIn),
+        };
+        await transaction.otpCode.update({
+          where: { id: input.record.id },
+          data: {
+            verificationKeyHash: input.verificationKeyHash,
+            verificationRequestHash: input.verificationRequestHash,
+            verificationResponseJson: encryptOtpVerificationResponse(
+              input.verificationSecret,
+              input.verificationKeyHash,
+              input.verificationRequestHash,
+              response,
+            ),
+            verifiedAt: consumedAt,
+          },
+        });
+      });
+      if (!response) {
+        throw new Error('OTP verification transaction returned no response');
+      }
+      return response;
+    } catch (error: unknown) {
+      const replay = await this.replayOtpVerification(
+        input.verificationSecret,
+        input.verificationKeyHash,
+        input.verificationRequestHash,
+        input.normalizedPhone,
+        input.otp,
+      );
+      if (replay) return replay;
+      throw error;
+    }
+  }
+
   private async issueSession(
     user: SessionUser,
     deviceHash?: string | null,
     familyId = generateRefreshFamilyId(),
   ): Promise<VerifyOtpResponse> {
-    await this.prepareRefreshFamilySlot(user.id, deviceHash);
-    const created = await this.createRefreshTokenRow(
-      user.id,
-      familyId,
-      deviceHash,
-    );
-    const token = await this.signAccessToken(user);
+    const rawRefreshToken = generateRefreshToken();
+    await this.prisma.$transaction(async (transaction) => {
+      await this.lockRefreshUser(transaction, user.id);
+      await this.prepareRefreshFamilySlot(transaction, user.id, deviceHash);
+      await this.createRefreshTokenRow(
+        user.id,
+        familyId,
+        deviceHash,
+        new Date(),
+        transaction,
+        rawRefreshToken,
+      );
+    });
     return {
-      token,
-      refreshToken: created.rawToken,
+      token: await this.signAccessToken(user),
+      refreshToken: rawRefreshToken,
       expiresIn: parseDurationToSeconds(this.accessTokenExpiresIn),
     };
   }
@@ -826,21 +1070,25 @@ export class AuthService {
    * cap evicts the oldest family so sign-in still succeeds.
    */
   private async prepareRefreshFamilySlot(
+    transaction: Prisma.TransactionClient,
     userId: string,
     deviceHash?: string | null,
   ) {
     if (deviceHash) {
-      const sameDeviceFamilies = await this.prisma.refreshToken.findMany({
+      const sameDeviceFamilies = await transaction.refreshToken.findMany({
         where: { userId, deviceHash, revokedAt: null },
         distinct: ['familyId'],
         select: { familyId: true },
       });
       for (const row of sameDeviceFamilies) {
-        await this.revokeRefreshFamily(row.familyId);
+        await transaction.refreshToken.updateMany({
+          where: { familyId: row.familyId, userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
       }
     }
 
-    const liveFamilies = await this.prisma.refreshToken.groupBy({
+    const liveFamilies = await transaction.refreshToken.groupBy({
       by: ['familyId'],
       where: { userId, revokedAt: null },
       _min: { familyCreatedAt: true },
@@ -858,7 +1106,14 @@ export class AuthService {
         (b._min.familyCreatedAt?.getTime() ?? 0),
     );
     for (let i = 0; i < overflow; i++) {
-      await this.revokeRefreshFamily(oldestFirst[i].familyId);
+      await transaction.refreshToken.updateMany({
+        where: {
+          familyId: oldestFirst[i].familyId,
+          userId,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
     }
   }
 
@@ -867,9 +1122,10 @@ export class AuthService {
     familyId: string,
     deviceHash?: string | null,
     familyCreatedAt: Date = new Date(),
+    client: Pick<Prisma.TransactionClient, 'refreshToken'> = this.prisma,
+    rawToken = generateRefreshToken(),
   ) {
-    const rawToken = generateRefreshToken();
-    const row = await this.prisma.refreshToken.create({
+    const row = await client.refreshToken.create({
       data: {
         userId,
         tokenHash: hashRefreshToken(rawToken),
@@ -891,11 +1147,71 @@ export class AuthService {
     );
   }
 
-  private revokeRefreshFamily(familyId: string) {
-    return this.prisma.refreshToken.updateMany({
-      where: { familyId, revokedAt: null },
-      data: { revokedAt: new Date() },
+  private async lockRefreshUser(
+    transaction: Prisma.TransactionClient,
+    userId: string,
+  ) {
+    // Every rotation and revocation takes this stable lock before touching
+    // refresh rows. Revocation's subsequent statement can then see a successor
+    // committed by a rotation that held the lock first.
+    const lockKey = createHash('sha256')
+      .update(`stead:refresh-user:${userId}`)
+      .digest()
+      .readBigInt64BE();
+    await transaction.$executeRaw`
+      SELECT pg_advisory_xact_lock(${lockKey}::bigint)
+    `;
+  }
+
+  private revokeRefreshTokens(
+    userId: string,
+    where: Prisma.RefreshTokenWhereInput,
+  ) {
+    return this.prisma.$transaction(async (transaction) => {
+      await this.lockRefreshUser(transaction, userId);
+      return transaction.refreshToken.updateMany({
+        where: { ...where, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
     });
+  }
+
+  private revokeRefreshFamily(familyId: string, userId: string) {
+    return this.revokeRefreshTokens(userId, { familyId });
+  }
+
+  /**
+   * A resend cannot repeat the active code: codes are stored only as bcrypt
+   * hashes, and the plaintext exists only in the encrypted notification
+   * payload until delivery. So the code a resend replaces stays valid until
+   * its own, earlier expiry, in case its SMS was delivered late or its send
+   * was unconfirmed. Only the newest code and its immediate predecessor are
+   * ever accepted. Failed attempts count against the newest code, whose lock
+   * retires both, and success consumes every live code.
+   */
+  private async matchPreviousLiveOtp(
+    userId: string,
+    latest: { id: string; createdAt: Date },
+    otp: string,
+  ) {
+    const previous = await this.prisma.otpCode.findFirst({
+      where: {
+        userId,
+        id: { not: latest.id },
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+        createdAt: { lt: latest.createdAt },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (
+      !previous ||
+      previous.id === latest.id ||
+      previous.verifyAttempts >= this.otpMaxVerifyAttempts
+    ) {
+      return null;
+    }
+    return (await bcrypt.compare(otp, previous.codeHash)) ? previous : null;
   }
 
   private retireLiveOtpsForUser(userId: string, consumedAt: Date) {

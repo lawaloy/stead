@@ -81,10 +81,17 @@ describe('transaction presentation helpers', () => {
     expect(formatKoboAsNaira(0)).toBe('₦0.00');
     expect(formatKoboAsNaira(250_050)).toBe('₦2,500.50');
     expect(formatKoboAsNaira(-50_000)).toBe('-₦500.00');
+    expect(formatKoboAsNaira(Number.MAX_SAFE_INTEGER)).toBe(
+      '₦90,071,992,547,409.91',
+    );
   });
 
   it('converts naira input to safe integer kobo without floating-point rounding', () => {
     expect(nairaInputToKobo('2,500.50')).toBe(250_050);
+    expect(nairaInputToKobo('1,200,000.01')).toBe(120_000_001);
+    expect(nairaInputToKobo('2,50')).toBeNull();
+    expect(nairaInputToKobo('1,,200')).toBeNull();
+    expect(nairaInputToKobo('1.0,1')).toBeNull();
     expect(nairaInputToKobo(' 1,000.5 ')).toBe(100_050);
     expect(nairaInputToKobo('10')).toBe(1_000);
     expect(nairaInputToKobo('10.5')).toBe(1_050);
@@ -102,6 +109,7 @@ describe('transaction presentation helpers', () => {
   });
 
   it('converts stored kobo back to an editable naira value', () => {
+    expect(koboToNairaInput(-40)).toBe('-0.40');
     expect(koboToNairaInput(1)).toBe('0.01');
     expect(koboToNairaInput(99)).toBe('0.99');
     expect(koboToNairaInput(250_050)).toBe('2500.50');

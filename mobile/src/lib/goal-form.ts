@@ -7,6 +7,7 @@ import {
   dateInputToIso,
   koboToNairaInput,
   nairaInputToKobo,
+  optionalNairaInputToKobo,
 } from './transactions';
 
 export type GoalFormFields = {
@@ -14,17 +15,6 @@ export type GoalFormFields = {
   amountNaira: string;
   dueOn: string;
   monthlyIncomeNaira: string;
-};
-
-const optionalNairaInputToKobo = (value: string) => {
-  const normalized = value.trim().replace(/,/g, '');
-  if (!normalized) return undefined;
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
-
-  const [whole, fraction = ''] = normalized.split('.');
-  const amount = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-  if (amount > BigInt(Number.MAX_SAFE_INTEGER)) return null;
-  return Number(amount);
 };
 
 export const goalFormValidationError = (fields: GoalFormFields): string => {

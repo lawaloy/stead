@@ -1,63 +1,9 @@
 appId: com.lawaloy.stead
+env:
+  TEST_PHONE_DISPLAY: '0803 000 0001'
 ---
-# Run only against an isolated API schema with SMS_PROVIDER=dev,
-# DEV_EXPOSE_OTP=true, and EXPO_PUBLIC_E2E_PHONE set to a unique disposable
-# NG number (Maestro cannot reliably type into the RN phone field on iOS).
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: Stead Login
-    timeout: 240000
-- extendedWaitUntil:
-    visible: '0803 000 0001'
-    timeout: 30000
-- waitForAnimationToEnd
-- tapOn:
-    id: auth-request-otp
-# The app owns bounded retries with one idempotency key. Never tap twice after
-# an ambiguous timeout because the original request may have succeeded.
-- extendedWaitUntil:
-    visible: Verify OTP
-    timeout: 60000
-- assertVisible: 'Dev OTP:.*'
-- tapOn:
-    id: auth-verify-otp
-- extendedWaitUntil:
-    visible: Stability Dashboard
-    timeout: 90000
-- extendedWaitUntil:
-    visible: 'No active goal found.*'
-    timeout: 60000
-
-- tapOn:
-    id: nav-goal
-- assertVisible: Create a goal
-- tapOn:
-    id: goal-name
-- inputText: Native journey goal
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: goal-target
-    timeout: 40000
-    visibilityPercentage: 50
-- tapOn:
-    id: goal-target
-- inputText: '1200000'
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn: Create a goal
+- runFlow: sign-in.yaml
+- runFlow: fill-goal.yaml
 - scrollUntilVisible:
     element:
       id: goal-save
@@ -65,14 +11,21 @@ appId: com.lawaloy.stead
     visibilityPercentage: 50
 - tapOn:
     id: goal-save
-- assertVisible: Goal created
+# The API write can finish before a loaded iOS simulator commits React's
+# success render. Require the real completed state without retrying the write.
+- extendedWaitUntil:
+    visible: Goal created
+    timeout: 60000
 - tapOn:
     id: nav-dashboard
-- assertVisible: Native journey goal
-- assertVisible: '0%'
+- extendedWaitUntil:
+    visible: Native journey goal
+    timeout: 60000
+- scrollUntilVisible:
+    element: Nothing set aside yet · ₦1,200,000.00 goal
+- assertVisible: Nothing set aside yet · ₦1,200,000.00 goal
 
-# One income of 20% of the goal. Avoid editing pre-filled amounts and avoid a
-# second create (Maestro/RN controlled fields + list refresh are flaky there).
+# Create an income worth 20% of the goal, then correct its amount and note.
 - tapOn:
     id: nav-activity
 - tapOn:
@@ -80,22 +33,11 @@ appId: com.lawaloy.stead
 - assertVisible: Add Transaction
 - tapOn:
     id: transaction-amount
-- eraseText: 100
-- inputText: '240000'
+- eraseText
 - runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
-- tapOn:
-    id: transaction-note
-- eraseText: 100
-- inputText: Native journey income
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
+    file: input-text.yaml
+    env:
+      TEXT: '240000'
 - runFlow:
     when:
       platform: iOS
@@ -103,12 +45,59 @@ appId: com.lawaloy.stead
       - tapOn: Add Transaction
 - scrollUntilVisible:
     element:
+      id: transaction-amount
+    direction: UP
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible:
+    id: transaction-amount
+    text: '240000'
+- scrollUntilVisible:
+    element:
+      id: transaction-note
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- tapOn:
+    id: transaction-note
+    point: '95%,50%'
+    retryTapIfNoChange: false
+# Switching from the numeric pad to the text keyboard can leave XCTest
+# dispatching backspaces while iOS is still animating the new keyboard.
+- waitForAnimationToEnd
+- eraseText
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: Native journey income
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Add Transaction
+# Verify the actual note before saving so a driver input failure is reported
+# at the field instead of later as a missing transaction in Activity.
+- scrollUntilVisible:
+    element:
+      id: transaction-note
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
+- assertVisible:
+    id: transaction-note
+    text: Native journey income
+- scrollUntilVisible:
+    element:
       id: transaction-create
     timeout: 40000
     visibilityPercentage: 50
 - tapOn:
     id: transaction-create
-- assertVisible: Transaction added
+- extendedWaitUntil:
+    visible: Transaction added
+    timeout: 60000
 - tapOn:
     id: nav-activity
 - scrollUntilVisible:
@@ -127,9 +116,9 @@ appId: com.lawaloy.stead
 - extendedWaitUntil:
     visible: Native journey goal
     timeout: 30000
-# iOS Maestro swipe-down is flaky (misses the view / hits system UI). Transaction
-# create already invalidates the dashboard query, so waiting for readiness is
-# enough there; Android still exercises pull-to-refresh.
+# iOS Maestro swipe-down is flaky (misses the view / hits system UI). The
+# dashboard refetches when the screen gains focus, so waiting for readiness is
+# enough there. Android still exercises pull-to-refresh.
 - runFlow:
     when:
       platform: Android
@@ -138,17 +127,163 @@ appId: com.lawaloy.stead
           from:
             id: dashboard-refresh
           direction: DOWN
+- scrollUntilVisible:
+    element: '₦240,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
-    visible: '20%'
+    visible: '₦240,000.00 set aside · ₦1,200,000.00 goal'
     timeout: 90000
 
 - tapOn:
     id: nav-activity
 - scrollUntilVisible:
-    element: Delete Native journey income transaction
+    element: Edit Native journey income transaction
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- tapOn: Edit Native journey income transaction
+# iOS simulator touches can be dropped the same way as Request OTP: the tap
+# completes, but onPress never runs and the editor stays closed. Tap once more
+# only while the edit button is still visible and the editor title is not.
+- runFlow:
+    label: Re-tap Edit after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Edit Native journey income transaction
+      notVisible: Edit transaction
+    commands:
+      - tapOn: Edit Native journey income transaction
+- extendedWaitUntil:
+    visible: Edit transaction
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: transaction-edit-amount
+    direction: UP
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
+# Tap the right padding so backspace starts at the end of the prefilled value.
+# Do not repeat taps after the keyboard opens: iOS can move the field while
+# retaining its previous accessibility bounds, making another tap hit a key.
+# Verify each replacement after dismissing the keyboard.
+- tapOn:
+    id: transaction-edit-amount
+    point: '95%,50%'
+    retryTapIfNoChange: false
+- eraseText
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: '360000'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # The numeric keyboard has no return key. Tap the visible ScrollView
+      # title, not the Activity navigation tab or a label under the keyboard.
+      - tapOn:
+          text: Activity
+          below:
+            id: nav-activity
+# Android's IME can obscure the editor in the accessibility tree. Check the
+# entered value only after dismissing the keyboard and exposing the field.
+- scrollUntilVisible:
+    element:
+      id: transaction-edit-amount
+    direction: UP
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible:
+    id: transaction-edit-amount
+    text: '360000'
+- scrollUntilVisible:
+    element:
+      id: transaction-edit-note
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
+- tapOn:
+    id: transaction-edit-note
+    point: '95%,50%'
+    retryTapIfNoChange: false
+- eraseText
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: Native journey corrected income
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # The note was centered before typing, so its label is above the keyboard.
+      - tapOn: Note
+- scrollUntilVisible:
+    element:
+      id: transaction-edit-note
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
+- assertVisible:
+    id: transaction-edit-note
+    text: Native journey corrected income
+- scrollUntilVisible:
+    element:
+      id: transaction-save
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
+- assertVisible:
+    id: transaction-save
+    enabled: true
+- tapOn:
+    id: transaction-save
+- extendedWaitUntil:
+    notVisible: Edit transaction
+    timeout: 60000
+- scrollUntilVisible:
+    element: Native journey corrected income
     timeout: 40000
     visibilityPercentage: 50
-- tapOn: Delete Native journey income transaction
+- assertNotVisible: Native journey income
+- tapOn:
+    id: nav-dashboard
+- scrollUntilVisible:
+    element: '₦360,000.00 set aside · ₦1,200,000.00 goal'
+- extendedWaitUntil:
+    visible: '₦360,000.00 set aside · ₦1,200,000.00 goal'
+    timeout: 90000
+
+# A real process restart on both platforms must restore the saved credential
+# and reload protected goal/transaction data. Returning to login is a failure.
+- stopApp
+- launchApp:
+    clearState: false
+    clearKeychain: false
+- extendedWaitUntil:
+    visible: You can spend today
+    timeout: 240000
+- extendedWaitUntil:
+    visible: Native journey goal
+    timeout: 90000
+- scrollUntilVisible:
+    element: '₦360,000.00 set aside · ₦1,200,000.00 goal'
+- extendedWaitUntil:
+    visible: '₦360,000.00 set aside · ₦1,200,000.00 goal'
+    timeout: 90000
+- assertNotVisible: Stead Login
+- tapOn:
+    id: nav-activity
+- scrollUntilVisible:
+    element: Delete Native journey corrected income transaction
+    timeout: 40000
+    visibilityPercentage: 50
+- assertVisible: Native journey corrected income
+- tapOn: Delete Native journey corrected income transaction
 - tapOn: Delete
 - assertVisible: No transactions yet
 
@@ -167,49 +302,26 @@ appId: com.lawaloy.stead
           from:
             id: dashboard-refresh
           direction: DOWN
+- scrollUntilVisible:
+    element: Nothing set aside yet · ₦1,200,000.00 goal
 - extendedWaitUntil:
-    visible: '0%'
+    visible: Nothing set aside yet · ₦1,200,000.00 goal
     timeout: 60000
-- assertVisible: Safe To Spend
+- assertVisible: You can spend today
 
-# Session restore / logout.
-# Android: cold stop+launch keeps SecureStore and should restore the session.
-# iOS+Maestro CI often returns to Stead Login after stopApp (no API calls; token
-# missing at bootstrap). Still cover logout from the live session and a logged-out
-# cold start there.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - stopApp
-      - launchApp:
-          clearState: false
-      - extendedWaitUntil:
-          visible: Native journey goal
-          timeout: 90000
-      - tapOn:
-          id: app-logout
-      - extendedWaitUntil:
-          visible: Stead Login
-          timeout: 60000
-      - stopApp
-      - launchApp:
-          clearState: false
-      - extendedWaitUntil:
-          visible: Stead Login
-          timeout: 90000
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: app-logout
-      - extendedWaitUntil:
-          visible: Stead Login
-          timeout: 60000
-      - stopApp
-      - launchApp:
-          clearState: false
-      - extendedWaitUntil:
-          visible: Stead Login
-          timeout: 90000
+- runFlow: import-statement.yaml
+
+# Logout must also survive a process restart on both platforms.
+- tapOn:
+    id: app-logout
+- extendedWaitUntil:
+    visible: Stead Login
+    timeout: 60000
+- stopApp
+- launchApp:
+    clearState: false
+    clearKeychain: false
+- extendedWaitUntil:
+    visible: Stead Login
+    timeout: 240000
+- assertNotVisible: You can spend today

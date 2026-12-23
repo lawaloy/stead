@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import * as https from 'https';
+import type * as https from 'https';
 import * as querystring from 'querystring';
+import { postToSmsProvider } from './provider-request';
 
 type TwilioMessagePayload = {
   to: string;
@@ -38,39 +39,6 @@ export class TwilioClient {
       },
     };
 
-    return this.postForm(options, postData);
-  }
-
-  private postForm(options: https.RequestOptions, data: string) {
-    return new Promise<unknown>((resolve, reject) => {
-      const req = https.request(options, (res) => {
-        let raw = '';
-        res.on('data', (chunk) => (raw += chunk));
-        res.on('end', () => {
-          let parsed: unknown = raw;
-          try {
-            parsed = raw ? JSON.parse(raw) : {};
-          } catch {
-            // keep raw string
-          }
-
-          if (res.statusCode && res.statusCode >= 400) {
-            const err = new Error(
-              `Twilio API error ${res.statusCode}`,
-            ) as Error & {
-              response?: unknown;
-            };
-            err.response = parsed;
-            return reject(err);
-          }
-
-          resolve(parsed);
-        });
-      });
-
-      req.on('error', reject);
-      req.write(data);
-      req.end();
-    });
+    return postToSmsProvider('Twilio', options, postData);
   }
 }

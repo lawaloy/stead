@@ -11,6 +11,8 @@ describe('Goal one-active-per-user invariant', () => {
     expect(schema).toContain(
       '@@unique([userId], map: "Goal_one_active_per_user_idx", where: { isActive: true })',
     );
+    expect(schema).toContain('model Plan {');
+    expect(schema).toContain('model PlanEntry {');
   });
 
   it('ships a migration that dedupes active goals then creates the partial unique index', () => {

@@ -11,7 +11,10 @@ export const filterTransactions = (
 ) =>
   filter === 'all'
     ? transactions
-    : transactions.filter((transaction) => transaction.direction === filter);
+    : transactions.filter(
+        (transaction) =>
+          !transaction.transferRef && transaction.direction === filter,
+      );
 
 export const calculateNetKobo = (transactions: Transaction[]) =>
   transactions.reduce(
@@ -38,12 +41,11 @@ export const replaceTransactionInList = (
 };
 
 export const formatKoboAsNaira = (amountKobo: number) => {
-  const absolute = Math.abs(amountKobo) / 100;
+  const absolute = Math.abs(amountKobo);
+  const whole = Math.trunc(absolute / 100).toLocaleString('en-NG');
+  const fraction = String(absolute % 100).padStart(2, '0');
   const sign = amountKobo < 0 ? '-' : '';
-  return `${sign}\u20a6${absolute.toLocaleString('en-NG', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return `${sign}\u20a6${whole}.${fraction}`;
 };
 
 export const formatTransactionDate = (occurredAt: string) =>
@@ -86,23 +88,30 @@ export const resolveTransactionGoalId = (
 ) => (tagGoal ? (activeGoalId ?? currentGoalId) : null);
 
 export const koboToNairaInput = (amountKobo: number) => {
-  const whole = Math.trunc(amountKobo / 100);
+  const whole =
+    (amountKobo < 0 ? '-' : '') + Math.trunc(Math.abs(amountKobo) / 100);
   const fraction = Math.abs(amountKobo % 100);
   return fraction === 0
     ? String(whole)
     : `${whole}.${String(fraction).padStart(2, '0')}`;
 };
 
-export const nairaInputToKobo = (value: string) => {
-  const normalized = value.trim().replace(/,/g, '');
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
+// Optional inputs distinguish a blank field from an explicit zero.
+export const optionalNairaInputToKobo = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(trimmed)) return null;
+  const normalized = trimmed.replace(/,/g, '');
 
   const [whole, fraction = ''] = normalized.split('.');
   const amount = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-  if (amount <= 0n || amount > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  if (amount > BigInt(Number.MAX_SAFE_INTEGER)) return null;
 
   return Number(amount);
 };
+
+export const nairaInputToKobo = (value: string) =>
+  optionalNairaInputToKobo(value) || null;
 
 export type TransactionUpdateForm = {
   direction: Transaction['direction'];

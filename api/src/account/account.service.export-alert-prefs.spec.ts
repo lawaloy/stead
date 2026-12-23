@@ -12,6 +12,8 @@ const user = {
   consentPreference: null,
   consentRecords: [],
   goals: [],
+  cashAccounts: [],
+  plan: null,
   transactions: [],
   alertPreference: {
     weeklySummaryEnabled: true,
@@ -41,6 +43,7 @@ describe('AccountService data export with alert preferences', () => {
     service = new AccountService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationQueueService,
+      { append: jest.fn().mockResolvedValue(undefined) } as never,
     );
     prisma.user.findUnique.mockResolvedValue(user);
     prisma.notificationJob.findMany.mockResolvedValue([]);

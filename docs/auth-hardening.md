@@ -1,5 +1,8 @@
 # Auth Hardening
 
+<details open>
+<summary><strong>Show or hide document contents</strong></summary>
+
 ## Goal
 
 Move OTP authentication from "implemented in code" to "operationally usable"
@@ -8,12 +11,14 @@ for early environments.
 ## Current Validation Status
 
 The API path is automated: PostgreSQL-backed e2e tests cover OTP persistence,
-dev-provider delivery, verification, retry, and dead-letter behavior. Mobile
-schemas and token storage have unit coverage. The integrated Expo web path has
-also passed against a running local API. A native Android/iOS device pass
-remains part of real-provider validation.
+idempotent request and verification recovery, dev-provider delivery, retry,
+and dead-letter behavior. Mobile schemas, rotating session storage, and expiry
+feedback have unit coverage. The integrated Expo web path has passed against a
+running local API, and native-impacting pull requests run the OTP-to-logout
+journey on Android and iOS simulators. Live-provider delivery and
+physical-device acceptance remain.
 
-## P0: Local Mobile Auth Acceptance Pass
+## P0: Local Expo Web Auth Acceptance Pass
 
 This acceptance pass is complete for Expo web and did not require a paid SMS
 provider.
@@ -52,8 +57,9 @@ NestJS API and PostgreSQL 16 container. No manual database edits were used.
   the app cleared the token and returned to the login flow.
 - The browser reported no uncaught page errors during the pass.
 
-The workstation has no Android SDK/emulator (`adb` and `emulator` are not
-installed), so this record does not claim a native Android/iOS lifecycle pass.
+This historical record covers Expo web only. Native simulator coverage is now
+provided separately by `native-ci`; it does not turn this record into a
+physical-device or live-provider validation.
 
 ## P1: Abuse Controls and Operator Diagnostics
 
@@ -96,6 +102,90 @@ If self-declared installation IDs become insufficient against a stronger abuse
 threat, platform attestation or a dedicated edge risk service is the next
 control; expanding the authority of this header is not.
 
+## Live SMS Provider Wiring
+
+Provider wiring is complete; only the real-phone pass below remains.
+`SMS_PROVIDER` selects `dev`, `twilio`, or `termii`. The local `.env.example`
+and the test setups keep `dev`, and production rejects it. Twilio and Termii
+use plain HTTPS requests through one shared transport, so no provider SDK is
+installed. Credentials come only from the environment: `TWILIO_ACCOUNT_SID`,
+`TWILIO_AUTH_TOKEN`, and `TWILIO_FROM` or `TWILIO_MESSAGING_SERVICE_SID`, or
+`TERMII_API_KEY` and `TERMII_SENDER_ID` (optional `TERMII_CHANNEL`). Startup
+fails with a named error when the selected live provider is missing any of
+them.
+
+Each provider request has an overall deadline, `SMS_PROVIDER_TIMEOUT_MS`
+(default `10000`, 1–60 seconds). A provider that accepts the connection but
+never answers fails that attempt, and the notification queue retries it with
+backoff instead of blocking the serial worker. Mocked HTTPS tests cover
+success, provider errors, and timeouts for both providers.
+
+`api/src/sms/sms-provider.contract.spec.ts` runs both adapters over a real
+socket against a local stub that speaks each provider's documented format:
+Twilio's form-encoded Messages request with Basic auth and its
+`{ code, message, more_info, status }` errors, and Termii's JSON
+`/api/sms/send` body with `api_key` and its `message_id` response. It covers
+success, provider errors, gateway error pages, a dropped connection, a provider
+that never answers or stalls mid-response (`SMS_PROVIDER_TIMEOUT`), and a
+malformed success body. A malformed 2xx body resolves unparsed rather than
+failing, because the provider accepted the message and a retry could send a
+duplicate OTP; the provider message ID is then unknown.
+
+### Accepted but unconfirmed sends
+
+When Twilio or Termii answers 2xx but the body is malformed or has no string
+message ID (`sid` for Twilio, `message_id` for Termii), the notification job is
+recorded with status `unconfirmed`, separate from `sent` and from the failure
+states. It is terminal and never retried automatically, because the provider
+may already have sent the SMS and a retry could deliver a duplicate OTP. Its
+payload is redacted like any other terminal job, and `sentAt` records when the
+provider accepted it. The dev provider never returns an ID and stays on `sent`.
+
+Each unconfirmed send:
+
+- increments `stead.sms.provider.unconfirmed.count` (attributes
+  `sms.provider` and `notification.type`) and records the job metric with
+  outcome `unconfirmed`;
+- appears as `unconfirmedLast24Hours` on `/health/ready` and in notification
+  inspection, and as `unconfirmed` in the inspection status summary, without
+  degrading readiness;
+- logs `Notification job accepted but unconfirmed` with the job ID, type,
+  provider, and attempt only; and
+- when `SENTRY_DSN` is set, reports a warning with the fixed message
+  `SMS provider accepted without a message ID`, plus the operation, job type,
+  and provider. The phone number, code, message body, and provider response are
+  never included.
+
+### Resend
+
+A resend keeps the existing cooldown (`AUTH_OTP_RESEND_COOLDOWN_MS`, default
+60 seconds), the hourly per-phone, per-IP, and per-device request limits, and
+the verify-attempt limit. Codes are stored only as bcrypt hashes, and the
+plaintext exists only in the encrypted notification payload until the job is
+terminal, so a resend cannot repeat the active code without keeping plaintext
+codes longer. Rather than weaken that storage, a resend issues a new code and
+the code it replaces stays valid until its own original expiry:
+
+- Verification accepts the newest live code and its immediate predecessor,
+  never more than two. A code two resends old is rejected.
+- A mismatch counts once, against the newest code. Reaching the attempt limit
+  retires every live code, as before.
+- A successful verification consumes every live code for the account.
+- Once the replaced code expires, only the newest code is accepted. Once a
+  code is consumed, a new request issues a fresh one.
+
+So if the first SMS arrives late, or its send was unconfirmed and did go
+through, the customer can still use it. Accepting two codes doubles the chance
+of guessing within one attempt budget (at most 10 in 1,000,000 per request at
+the default limit of 5 attempts), which the hourly request limits still bound.
+
+### Deferred: delivery-status webhooks
+
+Twilio status callbacks and Termii delivery reports can confirm or fail an
+`unconfirmed` send. They are deferred until the first live provider is chosen,
+because each needs a public callback URL and that provider's signature
+verification.
+
 ## Deferred: Real-provider Validation
 
 Real-provider validation remains blocked until a paid or verified sender setup
@@ -106,40 +196,28 @@ is available. Once available:
 - Run request OTP -> notification job -> provider delivery -> verify OTP with a
   real phone number.
 - Confirm notification jobs move from `pending` to `sent` and retain provider
-  metadata.
+  metadata, and that the provider never leaves jobs `unconfirmed`.
 - Verify invalid-code, expired-code, resend-cooldown, and attempt-lockout states
   against the provider-backed flow on a real device.
 - Capture the operator playbook for diagnosing send failures and dead-letter
   jobs.
 
-## Acceptance Criteria
-
-Completed:
-
-- [x] Phone numbers are stored and used in a canonical format.
-- [x] OTP requests enforce a short resend cooldown.
-- [x] OTP request records include client metadata when available.
-- [x] Auth tests cover the critical request and verify paths.
-- [x] OTP jobs survive process restarts and persist retry/dead-letter state.
-- [x] Active SMS provider configuration fails fast when required environment
-      variables are missing.
-- [x] Auth events persist resend and verify outcomes for later inspection.
-- [x] Local/dev SMS mode exercises queue-backed OTP delivery without third-party
-      SMS spend.
-- [x] Notification inspection exposes recent masked jobs, status, provider
-      metadata, and failures.
-- [x] PostgreSQL-backed CI coverage verifies OTP persistence, dev-provider
-      delivery, verification, retries, and dead-lettering.
-- [x] Complete the P0 local mobile auth acceptance pass on Expo web.
-- [x] Add stronger device-aware abuse controls.
-- [x] Expand operator diagnostics for abuse and delivery failures.
-
-Remaining:
+## Remaining Acceptance Criterion
 
 - [ ] Complete a real-provider, real-device OTP pass when sender access is
       available.
 
 ## Session tokens and rotation
+
+`POST /auth/verify-otp` requires a UUIDv4 `Idempotency-Key`. Mobile keeps one
+key for a logical verification and uses it for bounded retries of network,
+timeout, and server failures. The API consumes the OTP, records success,
+creates the refresh session, and stores the encrypted response in one database
+transaction. A retry with the same key and request receives the exact original
+token response without creating a second session. Reusing a key with different
+input, or after the ten-minute replay window, returns 409. The response is
+encrypted at rest with `AUTH_OTP_VERIFICATION_ENCRYPTION_KEY`; this key must be
+at least 32 characters and distinct from every other application secret.
 
 Access JWTs are short-lived (default `JWT_EXPIRES_IN=15m`). Successful OTP
 verify and `POST /auth/refresh` also return an opaque `refreshToken` (default
@@ -147,8 +225,24 @@ lifetime `AUTH_REFRESH_TOKEN_EXPIRES_IN=30d`). Only a SHA-256 hash of the refres
 token is stored.
 
 Each refresh **rotates**: the presented token is revoked and replaced in the same
-family. Presenting an already-revoked refresh token is treated as reuse and
-revokes the entire family.
+family. A single database transaction conditionally claims the still-live,
+unexpired predecessor, inserts its replacement, links the predecessor to the
+replacement, and signs the access JWT. Database or signing failures roll back
+the rotation, leaving the original refresh token usable for retry.
+
+Only one concurrent request can claim a refresh token. Presenting an
+already-revoked refresh token, including losing a concurrent claim to another
+rotation, is treated as reuse and revokes the entire family. That revocation is
+committed separately so rejection cannot roll it back. Mobile shares one refresh
+request across simultaneous protected-request failures to avoid accidental
+reuse. PostgreSQL-backed tests cover concurrent rotation and rollback after
+replacement-insertion and JWT-signing failures.
+
+Rotation and refresh revocation acquire the same transaction-scoped PostgreSQL
+advisory lock for the user. Device logout, all-devices logout, and family
+revocation therefore wait for an in-flight rotation and revoke its committed
+replacement before returning. Database regressions observe the actual lock wait
+to cover both logout modes during rotation.
 
 Refresh families also have an absolute max age (`AUTH_REFRESH_FAMILY_MAX_AGE`,
 default `90d`) measured from `familyCreatedAt`. Refresh after that age revokes
@@ -174,3 +268,5 @@ for a user ID in the database (`RefreshToken` where `userId` matches and
 `revokedAt` is null), or the customer can use **Sign out of all devices** on the
 account screen. Existing long-lived access JWTs issued before this change
 remain valid until their natural expiry; new logins receive the rotating pair.
+
+</details>

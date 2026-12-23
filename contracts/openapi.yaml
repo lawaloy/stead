@@ -2,7 +2,10 @@ openapi: 3.0.3
 info:
   title: Stead API
   version: 1.0.0
-  description: Authoritative contract for the API surface consumed by Stead mobile.
+  description: >-
+    Authoritative contract for the API surface consumed by Stead mobile. Every
+    request may provide X-Request-ID; the API returns the validated value, or a
+    generated replacement, in the response header.
 servers:
   - url: http://localhost:3000
 paths:
@@ -48,6 +51,7 @@ paths:
       operationId: verifyOtp
       parameters:
         - $ref: '#/components/parameters/SteadDeviceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -63,6 +67,8 @@ paths:
                 $ref: '#/components/schemas/VerifyOtpResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /auth/refresh:
@@ -265,6 +271,45 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /transactions/import/pdf:
+    post:
+      operationId: extractStatementPdf
+      summary: Extract a text-based naira statement for review without saving it.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Unencrypted PDF, up to 4 MiB and 20 pages.
+      responses:
+        '201':
+          description: Extracted transaction table accepted by the existing preview and confirm endpoints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractedStatement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: PDF exceeds the upload limit.
+        '503':
+          description: Every PDF reader is busy and the short wait queue is full or timed out. Retry after the Retry-After delay.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              schema:
+                type: integer
+                minimum: 1
   /transactions/import/preview:
     post:
       operationId: previewTransactionImport
@@ -356,6 +401,52 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /balances:
+    get:
+      operationId: getBalances
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Account balances and outstanding checks through the current UTC day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BalanceSheet'
+    post:
+      operationId: saveBalance
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BalanceInput'
+      responses:
+        '201':
+          description: Created or corrected an owned account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+    patch:
+      operationId: keepSeparatePayments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeparatePaymentsRequest'
+      responses:
+        '200':
+          description: Reviewed transactions marked as separate payments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
   /dashboard/stability:
     get:
       operationId: getDashboardStability
@@ -370,6 +461,87 @@ paths:
                 $ref: '#/components/schemas/DashboardStabilityResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /plan:
+    get:
+      operationId: getPlan
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Saved plan entries, expanded occurrences, and the current forecast when balances are reconciled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /plan/entries:
+    post:
+      operationId: createPlanEntry
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlanEntryRequest'
+      responses:
+        '201':
+          description: Plan entry created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /plan/entries/{id}:
+    patch:
+      operationId: updatePlanEntry
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlanEntryRequest'
+      responses:
+        '200':
+          description: Plan entry updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deletePlanEntry
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Plan entry deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletePlanEntryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /alerts/preferences:
     get:
       operationId: getAlertPreferences
@@ -515,11 +687,21 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: Optional caller-provided request identifier. The API returns the validated value, or a generated replacement, in the response header.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: '^[A-Za-z0-9._:-]+$'
     IdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
-      description: Stable UUIDv4 reused for every retry of one logical OTP request.
+      description: Stable UUIDv4 reused for every retry of one logical OTP request or verification.
       schema:
         type: string
         format: uuid
@@ -717,6 +899,8 @@ components:
       additionalProperties: false
       required: [id, goalId, amountKobo, direction, occurredAt, note, createdAt]
       properties:
+        cashAccountId: { type: string, nullable: true }
+        transferRef: { type: string, nullable: true, maxLength: 40 }
         id:
           type: string
         goalId:
@@ -828,6 +1012,12 @@ components:
           notificationHistory,
         ]
       properties:
+        plan:
+          $ref: '#/components/schemas/ExportPlan'
+        cashAccounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BalanceInput'
         schemaVersion:
           type: integer
           enum: [1]
@@ -1130,6 +1320,8 @@ components:
       additionalProperties: false
       required: [direction, amountKobo, occurredAt]
       properties:
+        cashAccountId: { type: string, nullable: true }
+        transferRef: { type: string, nullable: true, maxLength: 40 }
         direction:
           $ref: '#/components/schemas/TransactionDirection'
         amountKobo:
@@ -1144,11 +1336,21 @@ components:
         note:
           type: string
           maxLength: 280
+    ExtractedStatement:
+      type: object
+      additionalProperties: false
+      required: [csv]
+      properties:
+        csv:
+          type: string
+          minLength: 1
+          maxLength: 200000
     PreviewTransactionImportRequest:
       type: object
       additionalProperties: false
       required: [csv]
       properties:
+        cashAccountId: { type: string }
         csv:
           type: string
           minLength: 1
@@ -1161,6 +1363,7 @@ components:
       additionalProperties: false
       required: [csv, rowNumbers]
       properties:
+        cashAccountId: { type: string }
         csv:
           type: string
           minLength: 1
@@ -1189,6 +1392,7 @@ components:
         - duplicate
         - error
       properties:
+        possibleDuplicate: { type: boolean }
         rowNumber:
           type: integer
           minimum: 2
@@ -1250,6 +1454,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        cashAccountId: { type: string, nullable: true }
+        transferRef: { type: string, nullable: true, maxLength: 40 }
         direction:
           $ref: '#/components/schemas/TransactionDirection'
         amountKobo:
@@ -1281,6 +1487,8 @@ components:
         - note
         - createdAt
       properties:
+        cashAccountId: { type: string, nullable: true }
+        transferRef: { type: string, nullable: true, maxLength: 40 }
         id:
           type: string
           minLength: 1
@@ -1303,6 +1511,102 @@ components:
         createdAt:
           type: string
           format: date-time
+    BalanceInput:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          name,
+          currency,
+          openingOn,
+          openingKobo,
+          checkedOn,
+          closingKobo,
+          coverage,
+        ]
+      properties:
+        id: { type: string }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        currency: { type: string, enum: [NGN] }
+        openingOn: { type: string, format: date }
+        openingKobo: { type: integer }
+        checkedOn: { type: string, format: date }
+        closingKobo: { type: integer }
+        coverage: { type: string, enum: [complete, incomplete] }
+    BalanceAccount:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          name,
+          currency,
+          openingOn,
+          openingKobo,
+          checkedOn,
+          closingKobo,
+          coverage,
+          calculatedKobo,
+          differenceKobo,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        currency: { type: string, enum: [NGN] }
+        openingOn: { type: string, format: date }
+        openingKobo: { type: integer }
+        checkedOn: { type: string, format: date }
+        closingKobo: { type: integer }
+        coverage: { type: string, enum: [complete, incomplete] }
+        calculatedKobo: { type: integer }
+        differenceKobo:
+          {
+            type: integer,
+            description: Calculated minus supplied funds on the check date.,
+          }
+        updatedAt: { type: string, format: date-time }
+    SeparatePaymentsRequest:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items: { type: string }
+    BalanceSheet:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          asOf,
+          currency,
+          accounts,
+          issues,
+          possibleDuplicates,
+          totalKobo,
+          externalIncomeKobo,
+        ]
+      properties:
+        asOf: { type: string, format: date }
+        currency: { type: string, enum: [NGN] }
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BalanceAccount'
+        totalKobo: { type: integer }
+        externalIncomeKobo: { type: integer }
+        issues:
+          type: array
+          items: { type: string }
+        possibleDuplicates:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Transaction'
     DashboardMetrics:
       type: object
       additionalProperties: false
@@ -1312,6 +1616,7 @@ components:
         - readinessPct
         - paceRequiredMonthlyKobo
         - safeToSpendKobo
+        - cashShortfallKobo
         - stabilityScore
         - status
         - goalSavedKobo
@@ -1321,12 +1626,20 @@ components:
           type: integer
         remainingObligationKobo:
           type: integer
+          description: Target still unassigned after limiting linked savings to available tracked cash.
         readinessPct:
           type: number
+          description: Percentage of the goal covered by linked savings backed by tracked cash.
         paceRequiredMonthlyKobo:
           type: integer
         safeToSpendKobo:
           type: integer
+          minimum: 0
+          description: Surplus over the active goal before other bills or future income. Withheld as zero when balanceIssues is nonempty.
+        cashShortfallKobo:
+          type: integer
+          minimum: 0
+          description: Cash needed to bring the tracked balance up to the full goal target, including any negative balance.
         stabilityScore:
           type: integer
         status:
@@ -1334,8 +1647,10 @@ components:
           enum: [stable, warning, critical]
         goalSavedKobo:
           type: integer
+          description: Raw net of goal-linked transactions. May be negative or exceed the balance or target.
         estimatedBalanceKobo:
           type: integer
+          description: Account openings plus subsequent recorded activity through today (UTC). Review balanceIssues before using this amount.
     DashboardGoal:
       type: object
       additionalProperties: false
@@ -1361,8 +1676,18 @@ components:
     DashboardStabilityOkResponse:
       type: object
       additionalProperties: false
-      required: [ok, goal, metrics]
+      required:
+        [ok, goal, metrics, balanceIssues, unassignedKobo, checkedThrough]
       properties:
+        balanceIssues:
+          type: array
+          items: { type: string }
+        unassignedKobo: { type: integer }
+        checkedThrough:
+          type: string
+          format: date
+          nullable: true
+          description: UTC date confirmed across all accounts. Null until balance issues are resolved.
         ok:
           type: boolean
           enum: [true]
@@ -1406,3 +1731,280 @@ components:
                 type: string
         error:
           type: string
+    PlanEntryKind:
+      type: string
+      enum: [income, essential, repayment, goal]
+    PlanCadence:
+      type: string
+      enum: [one_off, biweekly, monthly]
+    PlanEntry:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          userId,
+          kind,
+          name,
+          amountKobo,
+          startsOn,
+          dueOn,
+          cadence,
+          endsOn,
+          goalId,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/PlanEntryKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        amountKobo:
+          type: integer
+          minimum: 1
+        startsOn:
+          type: string
+          format: date
+        dueOn:
+          type: string
+          format: date
+        cadence:
+          $ref: '#/components/schemas/PlanCadence'
+        endsOn:
+          type: string
+          format: date
+          nullable: true
+        goalId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreatePlanEntryRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, name, amountKobo, dueOn, cadence]
+      properties:
+        kind:
+          $ref: '#/components/schemas/PlanEntryKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        amountKobo:
+          type: integer
+          minimum: 1
+        startsOn:
+          type: string
+          format: date
+        dueOn:
+          type: string
+          format: date
+        cadence:
+          $ref: '#/components/schemas/PlanCadence'
+        endsOn:
+          type: string
+          format: date
+          nullable: true
+        goalId:
+          type: string
+          nullable: true
+    UpdatePlanEntryRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        kind:
+          $ref: '#/components/schemas/PlanEntryKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        amountKobo:
+          type: integer
+          minimum: 1
+        startsOn:
+          type: string
+          format: date
+        dueOn:
+          type: string
+          format: date
+        cadence:
+          $ref: '#/components/schemas/PlanCadence'
+        endsOn:
+          type: string
+          format: date
+          nullable: true
+        goalId:
+          type: string
+          nullable: true
+    DeletePlanEntryResponse:
+      type: object
+      additionalProperties: false
+      required: [ok, id]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        id:
+          type: string
+    PlanOccurrence:
+      type: object
+      additionalProperties: false
+      required: [entryId, kind, name, amountKobo, date, overdue]
+      properties:
+        entryId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/PlanEntryKind'
+        name:
+          type: string
+        amountKobo:
+          type: integer
+        date:
+          type: string
+          format: date
+        overdue:
+          type: boolean
+    PlanForecastGap:
+      type: object
+      additionalProperties: false
+      required: [date, names, amountKobo]
+      properties:
+        date:
+          type: string
+          format: date
+        names:
+          type: array
+          items:
+            type: string
+        amountKobo:
+          type: integer
+    PlanForecastDay:
+      type: object
+      additionalProperties: false
+      required: [date, costsKobo, incomeKobo, commitments]
+      properties:
+        date:
+          type: string
+          format: date
+        costsKobo:
+          type: integer
+        incomeKobo:
+          type: integer
+        commitments:
+          type: array
+          items:
+            type: string
+    PlanForecast:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          calculationVersion,
+          today,
+          horizonEnd,
+          openingBalanceKobo,
+          remainingObligationKobo,
+          goalDueOn,
+          occurrences,
+          days,
+          lowestKobo,
+          purchaseLimitKobo,
+        ]
+      properties:
+        calculationVersion:
+          type: string
+        today:
+          type: string
+          format: date
+        horizonEnd:
+          type: string
+          format: date
+        openingBalanceKobo:
+          type: integer
+        remainingObligationKobo:
+          type: integer
+        goalDueOn:
+          type: string
+          format: date
+        occurrences:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanOccurrence'
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanForecastDay'
+        firstGap:
+          $ref: '#/components/schemas/PlanForecastGap'
+        lowestKobo:
+          type: integer
+        purchaseLimitKobo:
+          type: integer
+          minimum: 0
+    PlanResponse:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          currency,
+          updatedAt,
+          entries,
+          occurrences,
+          forecastPaused,
+          balanceIssues,
+          forecast,
+        ]
+      properties:
+        currency:
+          type: string
+          enum: [NGN]
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanEntry'
+        occurrences:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanOccurrence'
+        forecastPaused:
+          type: boolean
+        balanceIssues:
+          type: array
+          items:
+            type: string
+        forecast:
+          allOf:
+            - $ref: '#/components/schemas/PlanForecast'
+          nullable: true
+    ExportPlan:
+      type: object
+      additionalProperties: false
+      nullable: true
+      required: [currency, updatedAt, entries]
+      properties:
+        currency:
+          type: string
+          enum: [NGN]
+        updatedAt:
+          type: string
+          format: date-time
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanEntry'

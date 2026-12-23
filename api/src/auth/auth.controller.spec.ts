@@ -58,8 +58,9 @@ describe('AuthController', () => {
     const req = {
       ip: '127.0.0.1',
       get: jest.fn((header: string) => {
-        if (header === 'user-agent') return 'jest-agent';
-        if (header === 'x-stead-device-id') {
+        const normalizedHeader = header.toLowerCase();
+        if (normalizedHeader === 'user-agent') return 'jest-agent';
+        if (normalizedHeader === 'x-stead-device-id') {
           return '0f81c2a7-1e6d-4f05-9a1c-03de8a5f6b77';
         }
         return '00000000-0000-4000-8000-000000000001';
@@ -102,6 +103,7 @@ describe('AuthController', () => {
         ip: '127.0.0.1',
         userAgent: 'jest-agent',
         deviceId: '0f81c2a7-1e6d-4f05-9a1c-03de8a5f6b77',
+        idempotencyKey: '0f81c2a7-1e6d-4f05-9a1c-03de8a5f6b77',
       },
     );
   });
@@ -110,7 +112,7 @@ describe('AuthController', () => {
     const req = {
       ip: undefined,
       get: jest.fn((header: string) =>
-        header === 'idempotency-key'
+        header.toLowerCase() === 'idempotency-key'
           ? '00000000-0000-4000-8000-000000000001'
           : undefined,
       ),
@@ -139,10 +141,11 @@ describe('AuthController', () => {
         ip: undefined,
         userAgent: undefined,
         deviceId: undefined,
+        idempotencyKey: '00000000-0000-4000-8000-000000000001',
       },
     );
     expect(req.get).toHaveBeenCalledWith('user-agent');
-    expect(req.get).toHaveBeenCalledWith('x-stead-device-id');
+    expect(req.get).toHaveBeenCalledWith('X-Stead-Device-Id');
   });
 
   it('rejects an OTP request without an Idempotency-Key header', () => {
@@ -158,6 +161,21 @@ describe('AuthController', () => {
       ),
     ).toThrow(BadRequestException);
     expect(authService.requestOtp).not.toHaveBeenCalled();
+  });
+
+  it('rejects OTP verification without an Idempotency-Key header', () => {
+    const req = {
+      ip: '127.0.0.1',
+      get: jest.fn().mockReturnValue(undefined),
+    };
+
+    expect(() =>
+      controller.verifyOtp(
+        { phone: '08012345678', countryIso: 'NG', otp: '123456' },
+        req as never,
+      ),
+    ).toThrow(BadRequestException);
+    expect(authService.verifyOtp).not.toHaveBeenCalled();
   });
 
   it('passes refresh and logout credentials to the auth service', () => {

@@ -1,3 +1,4 @@
+import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -34,7 +35,7 @@ describe('DashboardService', () => {
         DashboardService,
         {
           provide: PrismaService,
-          useValue: prisma,
+          useValue: dashboardPrisma(prisma),
         },
       ],
     }).compile();
@@ -77,21 +78,25 @@ describe('DashboardService', () => {
     });
     prisma.transaction.findMany.mockResolvedValue([
       {
+        occurredAt: createdAt,
         amountKobo: 200_000n,
         direction: 'in',
         goalId: 'goal_1',
       },
       {
+        occurredAt: createdAt,
         amountKobo: 50_000n,
         direction: 'out',
         goalId: 'goal_1',
       },
       {
+        occurredAt: createdAt,
         amountKobo: 30_000n,
         direction: 'in',
         goalId: 'goal_2',
       },
       {
+        occurredAt: createdAt,
         amountKobo: 20_000n,
         direction: 'out',
         goalId: null,
@@ -101,15 +106,18 @@ describe('DashboardService', () => {
     const result = await service.getStability('user_1');
 
     expect(prisma.transaction.findMany).toHaveBeenCalledWith({
-      where: { userId: 'user_1' },
-      select: {
-        amountKobo: true,
-        direction: true,
-        goalId: true,
+      where: {
+        userId: 'user_1',
+        occurredAt: { lt: new Date('2026-01-16T00:00:00.000Z') },
       },
     });
     expect(result).toEqual({
       ok: true,
+      balanceIssues: expect.arrayContaining([
+        expect.stringContaining('Add an account'),
+      ]) as unknown,
+      checkedThrough: null,
+      unassignedKobo: expect.any(Number) as unknown,
       goal: {
         id: 'goal_1',
         name: 'School fees',
@@ -123,7 +131,8 @@ describe('DashboardService', () => {
         readinessPct: 30,
         paceRequiredMonthlyKobo: 350_000,
         safeToSpendKobo: 0,
-        stabilityScore: 46,
+        cashShortfallKobo: 340_000,
+        stabilityScore: 42,
         status: 'warning',
         goalSavedKobo: 150_000,
         estimatedBalanceKobo: 160_000,
@@ -144,6 +153,7 @@ describe('DashboardService', () => {
     });
     prisma.transaction.findMany.mockResolvedValue([
       {
+        occurredAt: createdAt,
         amountKobo: 150_000n,
         direction: 'in',
         goalId: 'goal_1',
@@ -182,6 +192,7 @@ describe('DashboardService', () => {
     });
     prisma.transaction.findMany.mockResolvedValue([
       {
+        occurredAt: createdAt,
         amountKobo: 150_000n,
         direction: 'in',
         goalId: 'goal_1',

@@ -19,6 +19,9 @@ model User {
   refreshTokens     RefreshToken[]
   goals             Goal[]
   transactions      Transaction[]
+  cashAccounts      CashAccount[]
+  plan              Plan?
+  planEntries       PlanEntry[]
   alertPreference   AlertPreference?
   alertStates       AlertState[]
   consentPreference ConsentPreference?
@@ -82,6 +85,7 @@ enum NotificationJobStatus {
   pending
   processing
   sent
+  unconfirmed
   failed
   dead_letter
 }
@@ -104,14 +108,18 @@ model OtpCode {
   userId String
   user   User   @relation(fields: [userId], references: [id])
 
-  codeHash           String
-  requestKeyHash     String    @unique
-  requestCompletedAt DateTime?
-  developmentOtp     String?
-  verifyAttempts     Int       @default(0)
-  expiresAt          DateTime
-  consumedAt         DateTime?
-  createdAt          DateTime  @default(now())
+  codeHash                 String
+  requestKeyHash           String    @unique
+  requestCompletedAt       DateTime?
+  developmentOtp           String?
+  verificationKeyHash      String?   @unique
+  verificationRequestHash  String?
+  verificationResponseJson String?
+  verifiedAt               DateTime?
+  verifyAttempts           Int       @default(0)
+  expiresAt                DateTime
+  consumedAt               DateTime?
+  createdAt                DateTime  @default(now())
 
   ip        String?
   userAgent String?
@@ -176,9 +184,28 @@ model Goal {
 
   transactions Transaction[]
   alertStates  AlertState[]
+  planEntries  PlanEntry[]
 
   @@unique([userId], map: "Goal_one_active_per_user_idx", where: { isActive: true })
   @@index([userId, createdAt])
+}
+
+model CashAccount {
+  id           String        @id @default(uuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  currency     String        @default("NGN")
+  openingOn    DateTime      @db.Date
+  openingKobo  BigInt
+  checkedOn    DateTime      @db.Date
+  closingKobo  BigInt
+  coverage     String
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+
+  @@unique([userId, id])
+  @@unique([userId, name])
 }
 
 model Transaction {
@@ -194,9 +221,14 @@ model Transaction {
   occurredAt        DateTime
   note              String?
   importFingerprint String?
-  createdAt         DateTime @default(now())
+  cashAccountId     String?
+  cashAccount       CashAccount? @relation(fields: [userId, cashAccountId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
+  transferRef       String?
+  distinctPayment   Boolean      @default(false)
+  createdAt         DateTime     @default(now())
 
-  @@unique([userId, importFingerprint])
+  @@unique([userId, importFingerprint], map: "Transaction_unassigned_import_key", where: { cashAccountId: null })
+  @@unique([userId, cashAccountId, importFingerprint])
 }
 
 model NotificationJob {
@@ -213,6 +245,7 @@ model NotificationJob {
   lastError         String?
   provider          String?
   providerMessageId String?
+  correlationId     String                @default(uuid())
   userId            String?
   user              User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   otpCodeId         String?               @unique
@@ -230,6 +263,7 @@ model NotificationJob {
   @@index([failedAt])
   @@index([userId, createdAt])
   @@index([goalId, createdAt])
+  @@index([correlationId])
 }
 
 model AlertPreference {
@@ -264,6 +298,52 @@ model AlertState {
 
   @@unique([userId, goalId])
   @@index([userId, updatedAt])
+}
+
+enum PlanEntryKind {
+  income
+  essential
+  repayment
+  goal
+}
+
+enum PlanCadence {
+  one_off
+  biweekly
+  monthly
+}
+
+model Plan {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currency  String   @default("NGN")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  entries   PlanEntry[]
+}
+
+model PlanEntry {
+  id         String        @id @default(uuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId     String
+  plan       Plan          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  kind       PlanEntryKind
+  name       String
+  amountKobo BigInt
+  startsOn   DateTime      @db.Date
+  dueOn      DateTime      @db.Date
+  cadence    PlanCadence
+  endsOn     DateTime?     @db.Date
+  goalId     String?
+  goal       Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([planId])
+  @@index([goalId])
 }
 
 model NotificationFailureAttempt {

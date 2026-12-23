@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import * as https from 'https';
+import type * as https from 'https';
+import { postToSmsProvider } from './provider-request';
 
 type TermiiPayload = {
   to: string;
@@ -33,39 +34,6 @@ export class TermiiClient {
       },
     };
 
-    return this.postJson(options, body);
-  }
-
-  private postJson(options: https.RequestOptions, data: string) {
-    return new Promise((resolve, reject) => {
-      const req = https.request(options, (res) => {
-        let raw = '';
-        res.on('data', (chunk) => (raw += chunk));
-        res.on('end', () => {
-          let parsed: unknown = raw;
-          try {
-            parsed = raw ? JSON.parse(raw) : {};
-          } catch {
-            // keep raw response
-          }
-
-          if (res.statusCode && res.statusCode >= 400) {
-            const err = new Error(
-              `Termii API error ${res.statusCode}`,
-            ) as Error & {
-              response?: unknown;
-            };
-            err.response = parsed;
-            return reject(err);
-          }
-
-          resolve(parsed);
-        });
-      });
-
-      req.on('error', reject);
-      req.write(data);
-      req.end();
-    });
+    return postToSmsProvider('Termii', options, body);
   }
 }
