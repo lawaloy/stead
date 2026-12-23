@@ -54,11 +54,7 @@ const auditRemediationPins = [
   },
   {
     packageName: 'multer',
-<<<<<<< HEAD
-    version: '2.4.0',
-=======
     version: '2.5.0',
->>>>>>> ae1e7831f6a80722d3e5301335ea8ca32f45fb08
     lockfilePath: 'node_modules/multer',
   },
   {
