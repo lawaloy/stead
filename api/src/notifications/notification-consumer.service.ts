@@ -200,7 +200,9 @@ export class NotificationConsumerService
       }
       case 'weekly.summary':
       case 'risk.alert':
-      case 'risk.recovery': {
+      case 'risk.recovery':
+      case 'forecast.shortfall':
+      case 'forecast.recovery': {
         if ('redacted' in job.payload) {
           throw new Error('Readiness notification payload has been redacted');
         }

@@ -13,6 +13,7 @@ import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { JwtUser } from '../auth/jwt-user.interface';
 import { CreatePlanEntryDto } from './dto/create-plan-entry.dto';
+import { PlanMatchDto } from './dto/plan-match.dto';
 import { UpdatePlanEntryDto } from './dto/update-plan-entry.dto';
 import { PlansService } from './plans.service';
 
@@ -46,5 +47,26 @@ export class PlansController {
   @Delete('entries/:id')
   remove(@Req() req: Request & { user: JwtUser }, @Param('id') id: string) {
     return this.plans.deleteEntry(req.user.userId, id);
+  }
+
+  @Post('matches')
+  confirmMatch(
+    @Req() req: Request & { user: JwtUser },
+    @Body() dto: PlanMatchDto,
+  ) {
+    return this.plans.confirmMatch(req.user.userId, dto);
+  }
+
+  @Post('matches/skip')
+  skipMatch(
+    @Req() req: Request & { user: JwtUser },
+    @Body() dto: PlanMatchDto,
+  ) {
+    return this.plans.skipMatch(req.user.userId, dto);
+  }
+
+  @Delete('matches/:id')
+  unmatch(@Req() req: Request & { user: JwtUser }, @Param('id') id: string) {
+    return this.plans.unmatch(req.user.userId, id);
   }
 }

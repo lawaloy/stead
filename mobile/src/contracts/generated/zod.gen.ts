@@ -425,6 +425,7 @@ export const zPlanOccurrence = z.object({
   name: z.string(),
   amountKobo: z.int(),
   date: z.iso.date(),
+  occurrenceOn: z.iso.date(),
   overdue: z.boolean(),
 });
 
@@ -455,11 +456,43 @@ export const zPlanForecast = z.object({
   purchaseLimitKobo: z.int().gte(0),
 });
 
+export const zPlanMatchRequest = z.object({
+  transactionId: z.string(),
+  planEntryId: z.string(),
+  occurrenceOn: z.iso.date(),
+});
+
+export const zPlanPaymentMatch = z.object({
+  id: z.string(),
+  transactionId: z.string(),
+  planEntryId: z.string(),
+  occurrenceOn: z.iso.date(),
+  source: z.enum(['auto', 'manual']),
+});
+
+export const zPlanMatchSuggestion = z.object({
+  transactionId: z.string(),
+  planEntryId: z.string(),
+  occurrenceOn: z.iso.date(),
+  name: z.string(),
+  amountKobo: z.int(),
+  date: z.iso.date(),
+});
+
+export const zPlanGapChange = z.object({
+  explanation: z.string(),
+  previousFirstGap: zPlanForecastGap.nullable(),
+  currentFirstGap: zPlanForecastGap.nullable(),
+});
+
 export const zPlanResponse = z.object({
   currency: z.enum(['NGN']),
   updatedAt: z.iso.datetime().nullable(),
   entries: z.array(zPlanEntry),
   occurrences: z.array(zPlanOccurrence),
+  matches: z.array(zPlanPaymentMatch),
+  matchSuggestions: z.array(zPlanMatchSuggestion),
+  gapChange: zPlanGapChange.nullable(),
   forecastPaused: z.boolean(),
   balanceIssues: z.array(z.string()),
   forecast: zPlanForecast.nullable(),
@@ -470,6 +503,7 @@ export const zExportPlan = z
     currency: z.enum(['NGN']),
     updatedAt: z.iso.datetime(),
     entries: z.array(zPlanEntry),
+    matches: z.array(zPlanPaymentMatch),
   })
   .nullable();
 
@@ -730,6 +764,29 @@ export const zCreatePlanEntryBody = zCreatePlanEntryRequest;
  * Plan entry created.
  */
 export const zCreatePlanEntryResponse = zPlanEntry;
+
+export const zConfirmPlanMatchBody = zPlanMatchRequest;
+
+/**
+ * Recorded payment matched to a planned occurrence.
+ */
+export const zConfirmPlanMatchResponse = zPlanPaymentMatch;
+
+export const zSkipPlanMatchBody = zPlanMatchRequest;
+
+/**
+ * Keep the payment and planned occurrence unmatched.
+ */
+export const zSkipPlanMatchResponse = zOkResponse;
+
+export const zDeletePlanMatchPath = z.object({
+  id: z.string().min(1),
+});
+
+/**
+ * Match removed and the pair kept separate.
+ */
+export const zDeletePlanMatchResponse = zDeletePlanEntryResponse;
 
 export const zDeletePlanEntryPath = z.object({
   id: z.string().min(1),

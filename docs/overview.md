@@ -94,6 +94,8 @@ whether to change an expense or its timing while protecting that deadline.
 Customers can [check balances across accounts](readiness-alerts.md#check-the-starting-amount)
 using manual entries and statement imports. Once the figures agree, they
 can save that plan and reopen it across sessions with one active goal.
+Extra goals stay plan entries. Spending guidance reserves those saved
+commitments, and a recorded payment can match its planned entry once.
 Trying another scenario leaves the saved plan unchanged.
 [Project Status](project-status.md#active-product-milestone) tracks the
 work required to maintain a plan across pay cycles.
