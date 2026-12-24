@@ -7,7 +7,7 @@ import {
 import type { PlanForecast } from '../contracts/generated/types.gen';
 
 const forecast: PlanForecast = {
-  calculationVersion: 'cash-flow-preview-v1',
+  calculationVersion: 'cash-flow-preview-v2',
   today: '2027-02-01',
   horizonEnd: '2027-05-02',
   openingBalanceKobo: 24_000_000,
@@ -20,6 +20,7 @@ const forecast: PlanForecast = {
       name: 'Salary',
       amountKobo: 10_000_000,
       date: '2027-02-15',
+      occurrenceOn: '2027-02-15',
       overdue: false,
     },
   ],

@@ -21,7 +21,11 @@ export interface LegacyOtpRequestInput {
 }
 
 export type ReadinessAlertType =
-  'weekly.summary' | 'risk.alert' | 'risk.recovery';
+  | 'weekly.summary'
+  | 'risk.alert'
+  | 'risk.recovery'
+  | 'forecast.shortfall'
+  | 'forecast.recovery';
 
 export interface ReadinessAlertPayload {
   phone: string;

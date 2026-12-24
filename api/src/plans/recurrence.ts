@@ -2,7 +2,7 @@ import type { PlanCadence, PlanEntryKind } from '@prisma/client';
 import { addUtcDays, addUtcMonthsClamped } from './dates';
 
 export const FORECAST_MIN_HORIZON_DAYS = 90;
-export const PLAN_CALCULATION_VERSION = 'cash-flow-preview-v1';
+export const PLAN_CALCULATION_VERSION = 'cash-flow-preview-v2';
 
 export type RecurringPlanEntry = {
   id: string;
@@ -21,6 +21,7 @@ export type PlanOccurrence = {
   name: string;
   amountKobo: number;
   date: string;
+  occurrenceOn: string;
   overdue: boolean;
 };
 
@@ -41,13 +42,14 @@ export function expandOccurrences(
   horizonEnd: string,
 ): PlanOccurrence[] {
   const occurrences: PlanOccurrence[] = [];
-  const push = (date: string, overdue: boolean) => {
+  const push = (date: string, overdue: boolean, occurrenceOn = date) => {
     occurrences.push({
       entryId: entry.id,
       kind: entry.kind,
       name: entry.name,
       amountKobo: entry.amountKobo,
       date,
+      occurrenceOn,
       overdue,
     });
   };
@@ -55,7 +57,7 @@ export function expandOccurrences(
   if (entry.cadence === 'one_off') {
     if (!withinEnd(entry.dueOn, entry.endsOn)) return occurrences;
     if (entry.dueOn < today) {
-      push(today, true);
+      push(today, true, entry.dueOn);
       return occurrences;
     }
     if (entry.dueOn <= horizonEnd) push(entry.dueOn, false);

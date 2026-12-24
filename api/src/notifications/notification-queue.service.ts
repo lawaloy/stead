@@ -665,11 +665,19 @@ export class NotificationQueueService {
 
   private normalizeType(
     type: string,
-  ): 'otp.requested' | 'weekly.summary' | 'risk.alert' | 'risk.recovery' {
+  ):
+    | 'otp.requested'
+    | 'weekly.summary'
+    | 'risk.alert'
+    | 'risk.recovery'
+    | 'forecast.shortfall'
+    | 'forecast.recovery' {
     if (
       type === 'weekly.summary' ||
       type === 'risk.alert' ||
-      type === 'risk.recovery'
+      type === 'risk.recovery' ||
+      type === 'forecast.shortfall' ||
+      type === 'forecast.recovery'
     ) {
       return type;
     }

@@ -9,10 +9,13 @@ import {
 import PlanScreen from '../../app/(app)/plan';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
 import {
+  confirmPlanMatch,
   createPlanEntry,
   deletePlanEntry,
+  deletePlanMatch,
   getDashboardStability,
   getPlan,
+  skipPlanMatch,
   updatePlanEntry,
 } from '../lib/api';
 import { queryClient } from '../lib/query-client';
@@ -36,6 +39,9 @@ jest.mock('../lib/api', () => ({
   createPlanEntry: jest.fn(),
   updatePlanEntry: jest.fn(),
   deletePlanEntry: jest.fn(),
+  confirmPlanMatch: jest.fn(),
+  skipPlanMatch: jest.fn(),
+  deletePlanMatch: jest.fn(),
 }));
 
 const today = new Date().toISOString().slice(0, 10);
@@ -91,13 +97,17 @@ const loanPlan = {
       name: 'Loan',
       amountKobo: 5_000_000,
       date: '2099-01-16',
+      occurrenceOn: '2099-01-16',
       overdue: false,
     },
   ],
+  matches: [],
+  matchSuggestions: [],
+  gapChange: null,
   forecastPaused: false,
   balanceIssues: [],
   forecast: {
-    calculationVersion: 'cash-flow-preview-v1',
+    calculationVersion: 'cash-flow-preview-v2',
     today: '2027-02-01',
     horizonEnd: '2027-05-02',
     openingBalanceKobo: 125_000_000,

@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PlanCashService } from './plan-cash.service';
 import { PlansService } from './plans.service';
 
 const today = new Date('2027-02-01T12:00:00.000Z');
@@ -37,14 +38,50 @@ describe('PlansService', () => {
     $transaction: jest.fn(),
   };
   const dashboard = { getStability: jest.fn() };
+  const planCash = {
+    snapshot: jest.fn(),
+    confirmMatch: jest.fn(),
+    skipMatch: jest.fn(),
+    unmatch: jest.fn(),
+  };
   let service: PlansService;
+
+  const cashSnapshot = {
+    unmatchedOccurrences: [
+      {
+        entryId: 'entry_1',
+        kind: 'repayment',
+        name: 'Loan',
+        amountKobo: 5_000_000,
+        date: '2027-02-16',
+        occurrenceOn: '2027-02-16',
+        overdue: false,
+      },
+    ],
+    occurrences: [
+      {
+        entryId: 'entry_1',
+        kind: 'repayment',
+        name: 'Loan',
+        amountKobo: 5_000_000,
+        date: '2027-02-16',
+        occurrenceOn: '2027-02-16',
+        overdue: false,
+      },
+    ],
+    matches: [],
+    matchSuggestions: [],
+    horizonEnd: '2027-05-02',
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
     service = new PlansService(
       prisma as unknown as PrismaService,
       dashboard as unknown as DashboardService,
+      planCash as unknown as PlanCashService,
     );
+    planCash.snapshot.mockResolvedValue(cashSnapshot);
     prisma.$transaction.mockImplementation(
       (callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma),
     );
@@ -201,9 +238,12 @@ describe('PlansService', () => {
       goal: {
         name: 'School fees',
         dueDate: '2027-02-08T12:00:00.000Z',
+        amountTotalKobo: 9_000_000,
       },
       metrics: {
         remainingObligationKobo: 9_000_000,
+        estimatedBalanceKobo: 24_000_000,
+        goalSavedKobo: 0,
         safeToSpendKobo: 15_000_000,
         cashShortfallKobo: 0,
       },
@@ -211,7 +251,7 @@ describe('PlansService', () => {
 
     const plan = await service.getPlan('user_1', today);
     expect(plan.forecastPaused).toBe(false);
-    expect(plan.forecast?.calculationVersion).toBe('cash-flow-preview-v1');
+    expect(plan.forecast?.calculationVersion).toBe('cash-flow-preview-v2');
     expect(plan.occurrences).toEqual([
       expect.objectContaining({ name: 'Loan', date: '2027-02-16' }),
     ]);

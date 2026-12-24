@@ -3,10 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import {
+  confirmPlanMatch,
   createPlanEntry,
   deletePlanEntry,
+  deletePlanMatch,
   getDashboardStability,
   getPlan,
+  skipPlanMatch,
   updatePlanEntry,
 } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
@@ -34,8 +37,14 @@ export default function PlanScreen() {
     enabled: Boolean(token),
     retry: 1,
   });
-  const refreshPlan = () =>
-    queryClient.invalidateQueries({ queryKey: sessionQueryKeys.plan(token) });
+  const refreshPlan = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: sessionQueryKeys.plan(token),
+    });
+    await queryClient.invalidateQueries({
+      queryKey: sessionQueryKeys.dashboard(token),
+    });
+  };
   const createEntry = useMutation({
     mutationFn: createPlanEntry,
     onSuccess: refreshPlan,
@@ -57,6 +66,18 @@ export default function PlanScreen() {
   });
   const removeEntry = useMutation({
     mutationFn: deletePlanEntry,
+    onSuccess: refreshPlan,
+  });
+  const confirmMatch = useMutation({
+    mutationFn: confirmPlanMatch,
+    onSuccess: refreshPlan,
+  });
+  const keepSeparate = useMutation({
+    mutationFn: skipPlanMatch,
+    onSuccess: refreshPlan,
+  });
+  const unmatch = useMutation({
+    mutationFn: deletePlanMatch,
     onSuccess: refreshPlan,
   });
   const { refetch } = query;
@@ -128,11 +149,17 @@ export default function PlanScreen() {
           entries={planQuery.data.entries}
           occurrences={planQuery.data.occurrences}
           forecast={planQuery.data.forecast}
+          matches={planQuery.data.matches}
+          matchSuggestions={planQuery.data.matchSuggestions}
+          gapChange={planQuery.data.gapChange}
           paused={paused}
           saving={
             createEntry.isPending ||
             editEntry.isPending ||
-            removeEntry.isPending
+            removeEntry.isPending ||
+            confirmMatch.isPending ||
+            keepSeparate.isPending ||
+            unmatch.isPending
           }
           error={
             createEntry.error || editEntry.error || removeEntry.error
@@ -147,6 +174,15 @@ export default function PlanScreen() {
           }}
           onDelete={async (id) => {
             await removeEntry.mutateAsync(id);
+          }}
+          onConfirmMatch={async (input) => {
+            await confirmMatch.mutateAsync(input);
+          }}
+          onSkipMatch={async (input) => {
+            await keepSeparate.mutateAsync(input);
+          }}
+          onUnmatch={async (id) => {
+            await unmatch.mutateAsync(id);
           }}
         />
       </ScrollView>

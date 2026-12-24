@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeStability } from './engine';
 import { DashboardService } from './dashboard.service';
+import { PlanCashService } from '../plans/plan-cash.service';
 
 describe('DashboardService corrupt active flags', () => {
   let service: DashboardService;
@@ -28,6 +29,7 @@ describe('DashboardService corrupt active flags', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
+        PlanCashService,
         { provide: PrismaService, useValue: dashboardPrisma(prisma) },
       ],
     }).compile();

@@ -104,10 +104,11 @@ export function previewCashFlow({
     }
   }
 
-  let balance =
-    metrics.safeToSpendKobo -
-    metrics.cashShortfallKobo +
-    metrics.remainingObligationKobo;
+  const goalTotal = Math.max(0, goal.amountTotalKobo);
+  const recorded = metrics.estimatedBalanceKobo;
+  const goalOnlySpend = Math.max(0, recorded - goalTotal);
+  const goalShortfall = Math.max(0, goalTotal - recorded);
+  let balance = goalOnlySpend - goalShortfall + metrics.remainingObligationKobo;
   let lowest = balance;
   let firstGap: { date: string; names: string[]; amount: number } | undefined;
   for (const [date, day] of [...days].sort(([a], [b]) => a.localeCompare(b))) {

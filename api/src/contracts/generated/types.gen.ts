@@ -368,7 +368,7 @@ export type DashboardMetrics = {
   readinessPct: number;
   paceRequiredMonthlyKobo: number;
   /**
-   * Surplus over the active goal before other bills or future income. Withheld as zero when balanceIssues is nonempty.
+   * Cash left after reserving the full active goal and unmatched saved plan commitments. Future income is excluded. Withheld as zero when balanceIssues is nonempty.
    */
   safeToSpendKobo: number;
   /**
@@ -477,6 +477,7 @@ export type PlanOccurrence = {
   name: string;
   amountKobo: number;
   date: string;
+  occurrenceOn: string;
   overdue: boolean;
 };
 
@@ -512,15 +513,48 @@ export type PlanResponse = {
   updatedAt: string | null;
   entries: Array<PlanEntry>;
   occurrences: Array<PlanOccurrence>;
+  matches: Array<PlanPaymentMatch>;
+  matchSuggestions: Array<PlanMatchSuggestion>;
+  gapChange: PlanGapChange | null;
   forecastPaused: boolean;
   balanceIssues: Array<string>;
   forecast: PlanForecast | null;
+};
+
+export type PlanMatchRequest = {
+  transactionId: string;
+  planEntryId: string;
+  occurrenceOn: string;
+};
+
+export type PlanPaymentMatch = {
+  id: string;
+  transactionId: string;
+  planEntryId: string;
+  occurrenceOn: string;
+  source: 'auto' | 'manual';
+};
+
+export type PlanMatchSuggestion = {
+  transactionId: string;
+  planEntryId: string;
+  occurrenceOn: string;
+  name: string;
+  amountKobo: number;
+  date: string;
+};
+
+export type PlanGapChange = {
+  explanation: string;
+  previousFirstGap: PlanForecastGap | null;
+  currentFirstGap: PlanForecastGap | null;
 };
 
 export type ExportPlan = {
   currency: 'NGN';
   updatedAt: string;
   entries: Array<PlanEntry>;
+  matches: Array<PlanPaymentMatch>;
 } | null;
 
 /**
@@ -1257,6 +1291,104 @@ export type CreatePlanEntryResponses = {
 
 export type CreatePlanEntryResponse =
   CreatePlanEntryResponses[keyof CreatePlanEntryResponses];
+
+export type ConfirmPlanMatchData = {
+  body: PlanMatchRequest;
+  path?: never;
+  query?: never;
+  url: '/plan/matches';
+};
+
+export type ConfirmPlanMatchErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type ConfirmPlanMatchError =
+  ConfirmPlanMatchErrors[keyof ConfirmPlanMatchErrors];
+
+export type ConfirmPlanMatchResponses = {
+  /**
+   * Recorded payment matched to a planned occurrence.
+   */
+  201: PlanPaymentMatch;
+};
+
+export type ConfirmPlanMatchResponse =
+  ConfirmPlanMatchResponses[keyof ConfirmPlanMatchResponses];
+
+export type SkipPlanMatchData = {
+  body: PlanMatchRequest;
+  path?: never;
+  query?: never;
+  url: '/plan/matches/skip';
+};
+
+export type SkipPlanMatchErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+};
+
+export type SkipPlanMatchError = SkipPlanMatchErrors[keyof SkipPlanMatchErrors];
+
+export type SkipPlanMatchResponses = {
+  /**
+   * Keep the payment and planned occurrence unmatched.
+   */
+  201: OkResponse;
+};
+
+export type SkipPlanMatchResponse =
+  SkipPlanMatchResponses[keyof SkipPlanMatchResponses];
+
+export type DeletePlanMatchData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/plan/matches/{id}';
+};
+
+export type DeletePlanMatchErrors = {
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type DeletePlanMatchError =
+  DeletePlanMatchErrors[keyof DeletePlanMatchErrors];
+
+export type DeletePlanMatchResponses = {
+  /**
+   * Match removed and the pair kept separate.
+   */
+  200: DeletePlanEntryResponse;
+};
+
+export type DeletePlanMatchResponse =
+  DeletePlanMatchResponses[keyof DeletePlanMatchResponses];
 
 export type DeletePlanEntryData = {
   body?: never;

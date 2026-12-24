@@ -149,6 +149,7 @@ export class AccountService {
             entries: { orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] },
           },
         },
+        planPaymentMatches: { orderBy: { createdAt: 'asc' } },
       },
     });
     if (!user) throw new NotFoundException('Account not found');
@@ -227,6 +228,13 @@ export class AccountService {
               goalId: entry.goalId,
               createdAt: entry.createdAt.toISOString(),
               updatedAt: entry.updatedAt.toISOString(),
+            })),
+            matches: user.planPaymentMatches.map((match) => ({
+              id: match.id,
+              transactionId: match.transactionId,
+              planEntryId: match.planEntryId,
+              occurrenceOn: match.occurrenceOn.toISOString().slice(0, 10),
+              source: match.source as 'auto' | 'manual',
             })),
           }
         : null,
@@ -322,6 +330,8 @@ export class AccountService {
           where: { OR: [{ userId }, { phone: user.phone }] },
         });
         await transaction.otpCode.deleteMany({ where: { userId } });
+        await transaction.planPaymentMatch.deleteMany({ where: { userId } });
+        await transaction.planMatchSkip.deleteMany({ where: { userId } });
         await transaction.transaction.deleteMany({ where: { userId } });
         await transaction.planEntry.deleteMany({ where: { userId } });
         await transaction.plan.deleteMany({ where: { userId } });

@@ -5,8 +5,9 @@ const snapshot = {
   goalName: 'School fees',
   goalDueOn: '2027-02-08',
   remainingObligationKobo: 9_000_000,
-  safeToSpendKobo: 15_000_000,
-  cashShortfallKobo: 0,
+  estimatedBalanceKobo: 24_000_000,
+  goalSavedKobo: 0,
+  goalTotalKobo: 9_000_000,
 };
 
 const loan: PlanOccurrence = {
@@ -15,6 +16,7 @@ const loan: PlanOccurrence = {
   name: 'Loan',
   amountKobo: 5_000_000,
   date: '2027-02-16',
+  occurrenceOn: '2027-02-16',
   overdue: false,
 };
 const pay: PlanOccurrence = {
@@ -23,6 +25,7 @@ const pay: PlanOccurrence = {
   name: 'Salary',
   amountKobo: 10_000_000,
   date: '2027-02-15',
+  occurrenceOn: '2027-02-15',
   overdue: false,
 };
 const essentials: PlanOccurrence = {
@@ -31,6 +34,7 @@ const essentials: PlanOccurrence = {
   name: 'Essentials',
   amountKobo: 7_000_000,
   date: '2027-02-01',
+  occurrenceOn: '2027-02-01',
   overdue: false,
 };
 
@@ -78,6 +82,7 @@ describe('server cash-flow forecast', () => {
           name: 'Phone',
           amountKobo: 500_000,
           date: '2027-02-16',
+          occurrenceOn: '2027-02-16',
           overdue: false,
         },
       ],
@@ -112,7 +117,8 @@ describe('server cash-flow forecast', () => {
       forecastPlan({
         snapshot: {
           ...snapshot,
-          safeToSpendKobo: Number.MAX_SAFE_INTEGER,
+          estimatedBalanceKobo: Number.MAX_SAFE_INTEGER,
+          goalTotalKobo: 0,
           remainingObligationKobo: 0,
         },
         today: '2027-02-01',
