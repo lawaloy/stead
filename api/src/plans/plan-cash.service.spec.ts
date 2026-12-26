@@ -70,12 +70,15 @@ describe('PlanCashService', () => {
       ]);
 
     const snapshot = await service.snapshot('user_1', today, '2027-02-16');
-    expect(prisma.planPaymentMatch.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        transactionId: 'txn_1',
-        planEntryId: 'loan',
-        source: 'auto',
-      }),
+    const createMatch = prisma.planPaymentMatch.create as jest.MockedFunction<
+      (input: {
+        data: { transactionId: string; planEntryId: string; source: string };
+      }) => Promise<unknown>
+    >;
+    expect(createMatch.mock.calls[0]?.[0].data).toMatchObject({
+      transactionId: 'txn_1',
+      planEntryId: 'loan',
+      source: 'auto',
     });
     expect(snapshot.matches).toEqual([
       expect.objectContaining({ id: 'match_1', source: 'auto' }),
