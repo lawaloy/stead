@@ -135,29 +135,25 @@ export const prepareIosSimulator = async (
   await simctl('boot readiness', ['bootstatus', id, '-b']);
   await simctl('app installation', ['install', id, app]);
   if (!appId) return { recovered: false };
+  const launchApp = (stage) =>
+    simctl(stage, ['launch', '--terminate-running-process', id, appId], {
+      signal: AbortSignal.timeout(
+        Number(TOOLCHAIN.IOS_APP_PREFLIGHT_LAUNCH_TIMEOUT_MS),
+      ),
+    });
   try {
-    await simctl('app preflight launch', [
-      'launch',
-      '--terminate-running-process',
-      id,
-      appId,
-    ]);
+    await launchApp('app preflight launch');
   } catch (firstLaunchError) {
     // bootstatus can report ready while SpringBoard/FBS is still unhealthy.
     // Recreate simulator state once before Maestro so an infrastructure-only
     // launch failure does not consume the customer-journey attempt.
-    await simctl('recovery shutdown', ['shutdown', id]).catch(() => {});
-    await simctl('recovery state reset', ['erase', id]);
-    await simctl('recovery boot', ['boot', id]);
-    await simctl('recovery boot readiness', ['bootstatus', id, '-b']);
-    await simctl('recovery app installation', ['install', id, app]);
     try {
-      await simctl('recovery app preflight launch', [
-        'launch',
-        '--terminate-running-process',
-        id,
-        appId,
-      ]);
+      await simctl('recovery shutdown', ['shutdown', id]).catch(() => {});
+      await simctl('recovery state reset', ['erase', id]);
+      await simctl('recovery boot', ['boot', id]);
+      await simctl('recovery boot readiness', ['bootstatus', id, '-b']);
+      await simctl('recovery app installation', ['install', id, app]);
+      await launchApp('recovery app preflight launch');
     } catch (recoveryError) {
       throw new AggregateError(
         [firstLaunchError, recoveryError],
@@ -484,7 +480,11 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
             runCommand(command, args, {
               ...config,
               env,
-              signal: AbortSignal.any([options.signal, simulatorDeadline]),
+              signal: AbortSignal.any(
+                [options.signal, simulatorDeadline, config?.signal].filter(
+                  Boolean,
+                ),
+              ),
             }),
           appId,
           { resetState: !reuseJobOwnedSimulator },
