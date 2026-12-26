@@ -13,6 +13,7 @@ export {
   zDashboardStabilityResponse as DashboardStabilityResponseSchema,
   zPlanResponse as PlanResponseSchema,
   zPlanEntry as PlanEntrySchema,
+  zPlanPaymentMatch as PlanPaymentMatchSchema,
   zDeletePlanEntryResponse as DeletePlanEntryResponseSchema,
   zGoal as GoalSchema,
   zOkResponse as OkResponseSchema,

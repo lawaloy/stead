@@ -22,6 +22,8 @@ model User {
   cashAccounts      CashAccount[]
   plan              Plan?
   planEntries       PlanEntry[]
+  planPaymentMatches PlanPaymentMatch[]
+  planMatchSkips    PlanMatchSkip[]
   alertPreference   AlertPreference?
   alertStates       AlertState[]
   consentPreference ConsentPreference?
@@ -226,6 +228,8 @@ model Transaction {
   transferRef       String?
   distinctPayment   Boolean      @default(false)
   createdAt         DateTime     @default(now())
+  planPaymentMatch  PlanPaymentMatch?
+  planMatchSkips    PlanMatchSkip[]
 
   @@unique([userId, importFingerprint], map: "Transaction_unassigned_import_key", where: { cashAccountId: null })
   @@unique([userId, cashAccountId, importFingerprint])
@@ -293,6 +297,10 @@ model AlertState {
   lastRecoveryAlertAt  DateTime?
   lastWeeklySummaryAt  DateTime?
   lastWeeklySummaryKey String?
+  lastForecastGapOn    DateTime?             @db.Date
+  lastForecastGapKobo  Int?
+  lastForecastShortfallAlertAt DateTime?
+  lastForecastRecoveryAlertAt  DateTime?
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
 
@@ -340,10 +348,43 @@ model PlanEntry {
   goal       Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
+  matches    PlanPaymentMatch[]
+  skips      PlanMatchSkip[]
 
   @@index([userId])
   @@index([planId])
   @@index([goalId])
+}
+
+model PlanPaymentMatch {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionId String      @unique
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  planEntryId   String
+  planEntry     PlanEntry   @relation(fields: [planEntryId], references: [id], onDelete: Cascade)
+  occurrenceOn  DateTime    @db.Date
+  source        String
+  createdAt     DateTime    @default(now())
+
+  @@unique([planEntryId, occurrenceOn])
+  @@index([userId])
+}
+
+model PlanMatchSkip {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  planEntryId   String
+  planEntry     PlanEntry   @relation(fields: [planEntryId], references: [id], onDelete: Cascade)
+  occurrenceOn  DateTime    @db.Date
+  createdAt     DateTime    @default(now())
+
+  @@unique([userId, transactionId, planEntryId, occurrenceOn])
+  @@index([userId])
 }
 
 model NotificationFailureAttempt {

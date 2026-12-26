@@ -1,12 +1,16 @@
 import { readLedger } from '../balances/ledger';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PlanCashService } from '../plans/plan-cash.service';
 import { computeStability } from './engine';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly planCash: PlanCashService,
+  ) {}
 
   async getStability(
     userId: string,
@@ -39,6 +43,16 @@ export class DashboardService {
             ? Number(goal.monthlyIncomeKobo)
             : null,
         });
+        const plan = await this.planCash.snapshot(
+          userId,
+          today,
+          goal.dueDate.toISOString().slice(0, 10),
+          db,
+        );
+        const safeToSpendKobo = Math.max(
+          0,
+          result.safeToSpendKobo - plan.reservedCommitmentKobo,
+        );
 
         return {
           ok: true as const,
@@ -60,7 +74,7 @@ export class DashboardService {
           },
           metrics: {
             ...result,
-            safeToSpendKobo: sheet.issues.length ? 0 : result.safeToSpendKobo,
+            safeToSpendKobo: sheet.issues.length ? 0 : safeToSpendKobo,
             goalSavedKobo,
             estimatedBalanceKobo,
           },

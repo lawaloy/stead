@@ -4,9 +4,10 @@ import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
+import { PlanCashModule } from '../plans/plan-cash.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [PrismaModule, AuthModule, PlanCashModule],
   controllers: [DashboardController, BalancesController],
   providers: [DashboardService],
   exports: [DashboardService],

@@ -22,6 +22,7 @@ import {
   DashboardStabilityResponseSchema,
   PlanResponseSchema,
   PlanEntrySchema,
+  PlanPaymentMatchSchema,
   DeletePlanEntryResponseSchema,
   GoalSchema,
   OkResponseSchema,
@@ -35,6 +36,7 @@ import type {
   CreateGoalRequest,
   CreatePlanEntryRequest,
   UpdatePlanEntryRequest,
+  PlanMatchRequest,
   CreateTransactionRequest,
   EndGoalRequest,
   LogoutSessionRequest,
@@ -543,6 +545,21 @@ export const updatePlanEntry = async (
 
 export const deletePlanEntry = async (id: string) => {
   const response = await apiClient.delete(API_ROUTES.deletePlanEntry(id));
+  return DeletePlanEntryResponseSchema.parse(response.data);
+};
+
+export const confirmPlanMatch = async (payload: PlanMatchRequest) => {
+  const response = await apiClient.post(API_ROUTES.confirmPlanMatch, payload);
+  return PlanPaymentMatchSchema.parse(response.data);
+};
+
+export const skipPlanMatch = async (payload: PlanMatchRequest) => {
+  const response = await apiClient.post(API_ROUTES.skipPlanMatch, payload);
+  return OkResponseSchema.parse(response.data);
+};
+
+export const deletePlanMatch = async (id: string) => {
+  const response = await apiClient.delete(API_ROUTES.deletePlanMatch(id));
   return DeletePlanEntryResponseSchema.parse(response.data);
 };
 

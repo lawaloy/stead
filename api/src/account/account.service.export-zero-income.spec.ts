@@ -26,6 +26,7 @@ const user = {
   ],
   cashAccounts: [],
   plan: null,
+  planPaymentMatches: [],
   transactions: [],
   alertPreference: null,
 };

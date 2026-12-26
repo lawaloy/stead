@@ -5,6 +5,13 @@ export function dashboardPrisma<T extends object>(
   accounts: object[] = [],
 ) {
   const db = {
+    planEntry: { findMany: jest.fn().mockResolvedValue([]) },
+    planPaymentMatch: {
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(),
+      deleteMany: jest.fn(),
+    },
+    planMatchSkip: { findMany: jest.fn().mockResolvedValue([]) },
     ...delegates,
     cashAccount: { findMany: jest.fn().mockResolvedValue(accounts) },
   };

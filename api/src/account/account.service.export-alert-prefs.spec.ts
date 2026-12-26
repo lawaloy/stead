@@ -14,6 +14,7 @@ const user = {
   goals: [],
   cashAccounts: [],
   plan: null,
+  planPaymentMatches: [],
   transactions: [],
   alertPreference: {
     weeklySummaryEnabled: true,

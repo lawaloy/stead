@@ -499,6 +499,70 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /plan/matches:
+    post:
+      operationId: confirmPlanMatch
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanMatchRequest'
+      responses:
+        '201':
+          description: Recorded payment matched to a planned occurrence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanPaymentMatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /plan/matches/skip:
+    post:
+      operationId: skipPlanMatch
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanMatchRequest'
+      responses:
+        '201':
+          description: Keep the payment and planned occurrence unmatched.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /plan/matches/{id}:
+    delete:
+      operationId: deletePlanMatch
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Match removed and the pair kept separate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletePlanEntryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /plan/entries/{id}:
     patch:
       operationId: updatePlanEntry
@@ -1635,7 +1699,7 @@ components:
         safeToSpendKobo:
           type: integer
           minimum: 0
-          description: Surplus over the active goal before other bills or future income. Withheld as zero when balanceIssues is nonempty.
+          description: Cash left after reserving the full active goal and unmatched saved plan commitments. Future income is excluded. Withheld as zero when balanceIssues is nonempty.
         cashShortfallKobo:
           type: integer
           minimum: 0
@@ -1861,7 +1925,7 @@ components:
     PlanOccurrence:
       type: object
       additionalProperties: false
-      required: [entryId, kind, name, amountKobo, date, overdue]
+      required: [entryId, kind, name, amountKobo, date, occurrenceOn, overdue]
       properties:
         entryId:
           type: string
@@ -1872,6 +1936,9 @@ components:
         amountKobo:
           type: integer
         date:
+          type: string
+          format: date
+        occurrenceOn:
           type: string
           format: date
         overdue:
@@ -1962,6 +2029,9 @@ components:
           updatedAt,
           entries,
           occurrences,
+          matches,
+          matchSuggestions,
+          gapChange,
           forecastPaused,
           balanceIssues,
           forecast,
@@ -1982,6 +2052,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlanOccurrence'
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanPaymentMatch'
+        matchSuggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanMatchSuggestion'
+        gapChange:
+          allOf:
+            - $ref: '#/components/schemas/PlanGapChange'
+          nullable: true
         forecastPaused:
           type: boolean
         balanceIssues:
@@ -1992,11 +2074,75 @@ components:
           allOf:
             - $ref: '#/components/schemas/PlanForecast'
           nullable: true
+    PlanMatchRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId, planEntryId, occurrenceOn]
+      properties:
+        transactionId:
+          type: string
+        planEntryId:
+          type: string
+        occurrenceOn:
+          type: string
+          format: date
+    PlanPaymentMatch:
+      type: object
+      additionalProperties: false
+      required: [id, transactionId, planEntryId, occurrenceOn, source]
+      properties:
+        id:
+          type: string
+        transactionId:
+          type: string
+        planEntryId:
+          type: string
+        occurrenceOn:
+          type: string
+          format: date
+        source:
+          type: string
+          enum: [auto, manual]
+    PlanMatchSuggestion:
+      type: object
+      additionalProperties: false
+      required:
+        [transactionId, planEntryId, occurrenceOn, name, amountKobo, date]
+      properties:
+        transactionId:
+          type: string
+        planEntryId:
+          type: string
+        occurrenceOn:
+          type: string
+          format: date
+        name:
+          type: string
+        amountKobo:
+          type: integer
+        date:
+          type: string
+          format: date
+    PlanGapChange:
+      type: object
+      additionalProperties: false
+      required: [explanation, previousFirstGap, currentFirstGap]
+      properties:
+        explanation:
+          type: string
+        previousFirstGap:
+          allOf:
+            - $ref: '#/components/schemas/PlanForecastGap'
+          nullable: true
+        currentFirstGap:
+          allOf:
+            - $ref: '#/components/schemas/PlanForecastGap'
+          nullable: true
     ExportPlan:
       type: object
       additionalProperties: false
       nullable: true
-      required: [currency, updatedAt, entries]
+      required: [currency, updatedAt, entries, matches]
       properties:
         currency:
           type: string
@@ -2008,3 +2154,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlanEntry'
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanPaymentMatch'

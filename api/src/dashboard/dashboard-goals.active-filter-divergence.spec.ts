@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { GoalsService } from '../goals/goals.service';
 import { DashboardService } from './dashboard.service';
+import { PlanCashService } from '../plans/plan-cash.service';
 
 describe('Dashboard vs Goals active-goal filter divergence', () => {
   let dashboard: DashboardService;
@@ -74,6 +75,7 @@ describe('Dashboard vs Goals active-goal filter divergence', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
+        PlanCashService,
         GoalsService,
         { provide: PrismaService, useValue: dashboardPrisma(prisma) },
       ],

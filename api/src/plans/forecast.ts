@@ -5,8 +5,9 @@ export type ForecastSnapshot = {
   goalName: string;
   goalDueOn: string;
   remainingObligationKobo: number;
-  safeToSpendKobo: number;
-  cashShortfallKobo: number;
+  estimatedBalanceKobo: number;
+  goalSavedKobo: number;
+  goalTotalKobo: number;
 };
 
 export type ForecastDay = {
@@ -33,6 +34,18 @@ export type PlanForecast = {
 type CashDay = { costs: number; income: number; commitments: string[] };
 
 const isCost = (kind: PlanOccurrence['kind']) => kind !== 'income';
+
+export function forecastOpeningBalance(snapshot: {
+  estimatedBalanceKobo: number;
+  goalTotalKobo: number;
+  remainingObligationKobo: number;
+}) {
+  const goalTotal = Math.max(0, snapshot.goalTotalKobo);
+  const balance = snapshot.estimatedBalanceKobo;
+  const safeToSpendKobo = Math.max(0, balance - goalTotal);
+  const cashShortfallKobo = Math.max(0, goalTotal - balance);
+  return safeToSpendKobo - cashShortfallKobo + snapshot.remainingObligationKobo;
+}
 
 export function forecastPlan({
   snapshot,
@@ -79,10 +92,7 @@ export function forecastPlan({
     }
   }
 
-  let balance =
-    snapshot.safeToSpendKobo -
-    snapshot.cashShortfallKobo +
-    snapshot.remainingObligationKobo;
+  let balance = forecastOpeningBalance(snapshot);
   const openingBalanceKobo = balance;
   let lowest = balance;
   let firstGap: PlanForecast['firstGap'];
@@ -121,4 +131,32 @@ export function forecastPlan({
     lowestKobo: lowest,
     purchaseLimitKobo: Math.max(0, lowest + purchaseKobo),
   };
+}
+
+export function gapChangeExplanation({
+  previous,
+  current,
+  matchedNames,
+}: {
+  previous?: PlanForecast['firstGap'];
+  current?: PlanForecast['firstGap'];
+  matchedNames: string[];
+}) {
+  if (!matchedNames.length) return null;
+  const matched = matchedNames.join(', ');
+  if (previous && !current) {
+    return `The first gap closed after matching ${matched} to recorded payments.`;
+  }
+  if (
+    previous &&
+    current &&
+    (previous.date !== current.date ||
+      previous.amountKobo !== current.amountKobo)
+  ) {
+    return `The first gap changed after matching ${matched} to recorded payments.`;
+  }
+  if (!previous && current) {
+    return `A gap remains after matching ${matched} to recorded payments.`;
+  }
+  return `Matched ${matched} to recorded payments so those amounts are counted once.`;
 }

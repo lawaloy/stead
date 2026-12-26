@@ -1,6 +1,7 @@
 import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
+import { PlanCashService } from '../plans/plan-cash.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 describe('DashboardService', () => {
@@ -33,6 +34,7 @@ describe('DashboardService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
+        PlanCashService,
         {
           provide: PrismaService,
           useValue: dashboardPrisma(prisma),

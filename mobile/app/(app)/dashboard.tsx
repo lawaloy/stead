@@ -432,8 +432,8 @@ export default function DashboardScreen() {
               How steady this looks: {metrics.stabilityScore}
             </Text>
             <Text style={styles.detailNote}>
-              The spending figure sets the full goal aside before other bills
-              and does not count future pay.
+              The spending figure sets aside the full goal and saved
+              commitments, and does not count future pay.
             </Text>
           </View>
         ) : null}

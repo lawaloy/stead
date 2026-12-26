@@ -12,12 +12,8 @@ import { DashboardService } from '../dashboard/dashboard.service';
 import { exactKobo } from '../balances/ledger';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseUtcDate, utcDate } from './dates';
-import { forecastPlan } from './forecast';
-import {
-  expandOccurrences,
-  forecastHorizonEnd,
-  type RecurringPlanEntry,
-} from './recurrence';
+import { forecastPlan, gapChangeExplanation } from './forecast';
+import { PlanCashService } from './plan-cash.service';
 import type { CreatePlanEntryDto } from './dto/create-plan-entry.dto';
 import type { UpdatePlanEntryDto } from './dto/update-plan-entry.dto';
 
@@ -29,6 +25,7 @@ export class PlansService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly dashboard: DashboardService,
+    private readonly planCash: PlanCashService,
   ) {}
 
   async getPlan(userId: string, today = new Date()): Promise<PlanResponse> {
@@ -43,60 +40,110 @@ export class PlansService {
     const snapshot = await this.dashboard.getStability(userId, today);
     const goalDueOn =
       snapshot.ok === true ? snapshot.goal.dueDate.slice(0, 10) : null;
-    const horizonEnd = forecastHorizonEnd(todayOn, goalDueOn);
-    const occurrences = entries.flatMap((entry) =>
-      expandOccurrences(this.toRecurring(entry), todayOn, horizonEnd),
-    );
+    const cash = await this.planCash.snapshot(userId, today, goalDueOn);
+    const occurrences = cash.unmatchedOccurrences;
+
+    const paused = (issues: string[]): PlanResponse => ({
+      currency: 'NGN',
+      updatedAt: plan?.updatedAt.toISOString() ?? null,
+      entries,
+      occurrences,
+      matches: cash.matches,
+      matchSuggestions: cash.matchSuggestions,
+      gapChange: null,
+      forecastPaused: true,
+      balanceIssues: issues,
+      forecast: null,
+    });
 
     if (snapshot.ok !== true) {
-      return {
-        currency: 'NGN',
-        updatedAt: plan?.updatedAt.toISOString() ?? null,
-        entries,
-        occurrences,
-        forecastPaused: true,
-        balanceIssues: [snapshot.message],
-        forecast: null,
-      };
+      return paused([snapshot.message]);
     }
 
     if (snapshot.balanceIssues.length) {
-      return {
-        currency: 'NGN',
-        updatedAt: plan?.updatedAt.toISOString() ?? null,
-        entries,
-        occurrences,
-        forecastPaused: true,
-        balanceIssues: snapshot.balanceIssues,
-        forecast: null,
-      };
+      return paused(snapshot.balanceIssues);
     }
 
+    const forecastSnapshot = {
+      goalName: snapshot.goal.name,
+      goalDueOn: snapshot.goal.dueDate.slice(0, 10),
+      remainingObligationKobo: snapshot.metrics.remainingObligationKobo,
+      estimatedBalanceKobo: snapshot.metrics.estimatedBalanceKobo,
+      goalSavedKobo: snapshot.metrics.goalSavedKobo,
+      goalTotalKobo: snapshot.goal.amountTotalKobo,
+    };
     const forecast = forecastPlan({
-      snapshot: {
-        goalName: snapshot.goal.name,
-        goalDueOn: snapshot.goal.dueDate.slice(0, 10),
-        remainingObligationKobo: snapshot.metrics.remainingObligationKobo,
-        safeToSpendKobo: snapshot.metrics.safeToSpendKobo,
-        cashShortfallKobo: snapshot.metrics.cashShortfallKobo,
-      },
+      snapshot: forecastSnapshot,
       today: todayOn,
-      horizonEnd,
+      horizonEnd: cash.horizonEnd,
       occurrences,
     });
     if ('error' in forecast) {
       throw new BadRequestException(forecast.error);
     }
 
+    const unmatchedForecast = forecastPlan({
+      snapshot: forecastSnapshot,
+      today: todayOn,
+      horizonEnd: cash.horizonEnd,
+      occurrences: cash.occurrences,
+    });
+    const matchedNames = cash.matches.flatMap((match) => {
+      const entry = entries.find((item) => item.id === match.planEntryId);
+      return entry ? [entry.name] : [];
+    });
+    const previousGap =
+      'error' in unmatchedForecast ? undefined : unmatchedForecast.firstGap;
+    const explanation = gapChangeExplanation({
+      previous: previousGap,
+      current: forecast.firstGap,
+      matchedNames,
+    });
+
     return {
       currency: 'NGN',
       updatedAt: plan?.updatedAt.toISOString() ?? null,
       entries,
       occurrences,
+      matches: cash.matches,
+      matchSuggestions: cash.matchSuggestions,
+      gapChange: explanation
+        ? {
+            explanation,
+            previousFirstGap: previousGap ?? null,
+            currentFirstGap: forecast.firstGap ?? null,
+          }
+        : null,
       forecastPaused: false,
       balanceIssues: [],
       forecast,
     };
+  }
+
+  confirmMatch(
+    userId: string,
+    input: {
+      transactionId: string;
+      planEntryId: string;
+      occurrenceOn: string;
+    },
+  ) {
+    return this.planCash.confirmMatch(userId, input);
+  }
+
+  skipMatch(
+    userId: string,
+    input: {
+      transactionId: string;
+      planEntryId: string;
+      occurrenceOn: string;
+    },
+  ) {
+    return this.planCash.skipMatch(userId, input);
+  }
+
+  unmatch(userId: string, matchId: string) {
+    return this.planCash.unmatch(userId, matchId);
   }
 
   async createEntry(
@@ -269,19 +316,6 @@ export class PlansService {
       cadence: dto.cadence as PlanCadence,
       endsOn,
       goalId,
-    };
-  }
-
-  private toRecurring(entry: PlanEntryView): RecurringPlanEntry {
-    return {
-      id: entry.id,
-      kind: entry.kind,
-      name: entry.name,
-      amountKobo: entry.amountKobo,
-      startsOn: entry.startsOn,
-      dueOn: entry.dueOn,
-      cadence: entry.cadence,
-      endsOn: entry.endsOn,
     };
   }
 

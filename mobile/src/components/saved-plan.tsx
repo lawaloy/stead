@@ -5,7 +5,10 @@ import type {
   PlanEntry,
   PlanEntryKind,
   PlanForecast,
+  PlanGapChange,
+  PlanMatchSuggestion,
   PlanOccurrence,
+  PlanPaymentMatch,
 } from '../contracts/generated/types.gen';
 import {
   dateInputToIso,
@@ -61,19 +64,39 @@ export function SavedPlan({
   entries,
   occurrences = [],
   forecast,
+  matches = [],
+  matchSuggestions = [],
+  gapChange = null,
   paused,
   saving,
   error,
   onCreate,
   onUpdate,
   onDelete,
+  onConfirmMatch,
+  onSkipMatch,
+  onUnmatch,
 }: {
   entries: PlanEntry[];
   occurrences?: PlanOccurrence[];
   forecast?: PlanForecast | null;
+  matches?: PlanPaymentMatch[];
+  matchSuggestions?: PlanMatchSuggestion[];
+  gapChange?: PlanGapChange | null;
   paused: boolean;
   saving: boolean;
   error?: string;
+  onConfirmMatch?: (input: {
+    transactionId: string;
+    planEntryId: string;
+    occurrenceOn: string;
+  }) => Promise<void> | void;
+  onSkipMatch?: (input: {
+    transactionId: string;
+    planEntryId: string;
+    occurrenceOn: string;
+  }) => Promise<void> | void;
+  onUnmatch?: (id: string) => Promise<void> | void;
   onCreate: (input: {
     kind: PlanEntryKind;
     name: string;
@@ -229,6 +252,77 @@ export function SavedPlan({
             {summary.title}
           </Text>
           <Text style={styles.summaryDetail}>{summary.detail}</Text>
+          {gapChange ? (
+            <Text style={styles.summaryDetail}>{gapChange.explanation}</Text>
+          ) : null}
+        </View>
+      ) : gapChange ? (
+        <Text style={styles.summaryDetail}>{gapChange.explanation}</Text>
+      ) : null}
+      {matchSuggestions.length ? (
+        <View style={styles.matchBlock}>
+          <Text style={styles.heading}>Possible payment matches</Text>
+          {matchSuggestions.map((suggestion) => (
+            <View
+              key={`${suggestion.transactionId}:${suggestion.planEntryId}:${suggestion.occurrenceOn}`}
+              style={styles.matchRow}
+            >
+              <Text style={styles.summaryDetail}>
+                {suggestion.name} · {formatKoboAsNaira(suggestion.amountKobo)}{' '}
+                on {formatTransactionDate(suggestion.date)}
+              </Text>
+              <View style={styles.matchActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Match ${suggestion.name}`}
+                  onPress={() =>
+                    onConfirmMatch?.({
+                      transactionId: suggestion.transactionId,
+                      planEntryId: suggestion.planEntryId,
+                      occurrenceOn: suggestion.occurrenceOn,
+                    })
+                  }
+                >
+                  <Text style={styles.matchAction}>Match</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Keep ${suggestion.name} separate`}
+                  onPress={() =>
+                    onSkipMatch?.({
+                      transactionId: suggestion.transactionId,
+                      planEntryId: suggestion.planEntryId,
+                      occurrenceOn: suggestion.occurrenceOn,
+                    })
+                  }
+                >
+                  <Text style={styles.summaryDetail}>Keep separate</Text>
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {matches.length ? (
+        <View style={styles.matchBlock}>
+          <Text style={styles.heading}>Matched payments</Text>
+          {matches.map((match) => {
+            const entry = entries.find((item) => item.id === match.planEntryId);
+            return (
+              <View key={match.id} style={styles.matchRow}>
+                <Text style={styles.summaryDetail}>
+                  {entry?.name ?? 'Plan entry'} matched once
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Unmatch ${entry?.name ?? 'plan entry'}`}
+                  onPress={() => onUnmatch?.(match.id)}
+                >
+                  <Text style={styles.summaryDetail}>Unmatch</Text>
+                </Pressable>
+              </View>
+            );
+          })}
         </View>
       ) : null}
       {formOpen ? (
@@ -472,6 +566,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   addPillText: { color: steadTheme.white, fontWeight: '800' },
+  matchBlock: { gap: 8 },
+  matchRow: { gap: 6 },
+  matchActions: { flexDirection: 'row', gap: 16, alignItems: 'center' },
+  matchAction: { color: steadTheme.navyDeep, fontWeight: '800' },
   summary: {
     backgroundColor: steadTheme.navy,
     borderRadius: 16,

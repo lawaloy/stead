@@ -49,7 +49,7 @@ describe('saved plan editor', () => {
         entries={[entry]}
         paused={false}
         forecast={{
-          calculationVersion: 'cash-flow-preview-v1',
+          calculationVersion: 'cash-flow-preview-v2',
           today: '2027-02-01',
           horizonEnd: '2027-05-02',
           openingBalanceKobo: 24_000_000,

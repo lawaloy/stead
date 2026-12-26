@@ -1,7 +1,15 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 import type { AlertPreferences } from '../contracts/generated/types.gen';
 import type { StabilityStatus } from '../dashboard/engine';
 import { DashboardService } from '../dashboard/dashboard.service';
+import { utcDate } from '../plans/dates';
+import { forecastPlan } from '../plans/forecast';
+import { PlanCashService } from '../plans/plan-cash.service';
 import {
   NOTIFICATION_PUBLISHER,
   type NotificationPublisher,
@@ -31,6 +39,7 @@ export class AlertsService {
     @Inject(NOTIFICATION_PUBLISHER)
     private readonly notifications: NotificationPublisher,
     private readonly dashboard: DashboardService,
+    @Optional() private readonly planCash?: PlanCashService,
   ) {}
 
   async getPreferences(userId: string): Promise<AlertPreferences> {
@@ -148,6 +157,16 @@ export class AlertsService {
         stateUpdate.lastNotifiedStatus = metrics.status;
         stateUpdate.lastNotifiedScore = metrics.stabilityScore;
       }
+
+      await this.evaluateForecastAlerts({
+        userId,
+        goalId: goal.id,
+        phone: preference.user.phone,
+        snapshot,
+        state,
+        now,
+        stateUpdate,
+      });
     }
 
     await this.prisma.alertState.upsert({
@@ -170,9 +189,110 @@ export class AlertsService {
           (stateUpdate.lastWeeklySummaryAt as Date | undefined) ?? null,
         lastWeeklySummaryKey:
           (stateUpdate.lastWeeklySummaryKey as string | undefined) ?? null,
+        ...(this.planCash
+          ? {
+              lastForecastGapOn:
+                (stateUpdate.lastForecastGapOn as Date | undefined) ?? null,
+              lastForecastGapKobo:
+                (stateUpdate.lastForecastGapKobo as number | undefined) ?? null,
+              lastForecastShortfallAlertAt:
+                (stateUpdate.lastForecastShortfallAlertAt as
+                  Date | undefined) ?? null,
+              lastForecastRecoveryAlertAt:
+                (stateUpdate.lastForecastRecoveryAlertAt as Date | undefined) ??
+                null,
+            }
+          : {}),
       },
       update: stateUpdate,
     });
+  }
+
+  private async evaluateForecastAlerts({
+    userId,
+    goalId,
+    phone,
+    snapshot,
+    state,
+    now,
+    stateUpdate,
+  }: {
+    userId: string;
+    goalId: string;
+    phone: string;
+    snapshot: Extract<
+      Awaited<ReturnType<DashboardService['getStability']>>,
+      { ok: true }
+    >;
+    state: {
+      lastForecastGapKobo: number | null;
+      lastForecastShortfallAlertAt: Date | null;
+      lastForecastRecoveryAlertAt: Date | null;
+    } | null;
+    now: Date;
+    stateUpdate: Record<string, unknown>;
+  }) {
+    if (!this.planCash) return;
+    const todayOn = utcDate(now);
+    const cash = await this.planCash.snapshot(
+      userId,
+      now,
+      snapshot.goal.dueDate.slice(0, 10),
+    );
+    const forecast = forecastPlan({
+      snapshot: {
+        goalName: snapshot.goal.name,
+        goalDueOn: snapshot.goal.dueDate.slice(0, 10),
+        remainingObligationKobo: snapshot.metrics.remainingObligationKobo,
+        estimatedBalanceKobo: snapshot.metrics.estimatedBalanceKobo,
+        goalSavedKobo: snapshot.metrics.goalSavedKobo,
+        goalTotalKobo: snapshot.goal.amountTotalKobo,
+      },
+      today: todayOn,
+      horizonEnd: cash.horizonEnd,
+      occurrences: cash.unmatchedOccurrences,
+    });
+    if ('error' in forecast) return;
+
+    const currentGap = forecast.firstGap;
+    stateUpdate.lastForecastGapOn = currentGap
+      ? new Date(`${currentGap.date}T00:00:00.000Z`)
+      : null;
+    stateUpdate.lastForecastGapKobo = currentGap?.amountKobo ?? null;
+
+    const hadGap = (state?.lastForecastGapKobo ?? 0) > 0;
+    const hasGap = Boolean(currentGap);
+    if (hasGap && !hadGap) {
+      const cooldownActive =
+        state?.lastForecastShortfallAlertAt != null &&
+        now.getTime() - state.lastForecastShortfallAlertAt.getTime() <
+          24 * 60 * 60 * 1000;
+      if (!cooldownActive) {
+        await this.notifications.publishReadinessAlert({
+          type: 'forecast.shortfall',
+          userId,
+          goalId,
+          dedupeKey: `forecast.shortfall:${userId}:${goalId}:${currentGap?.date}:${currentGap?.amountKobo}:${state?.lastForecastRecoveryAlertAt?.toISOString() ?? 'initial'}`,
+          payload: {
+            phone,
+            body: `Stead alert: your plan is ${this.naira(currentGap?.amountKobo ?? 0)} short on ${currentGap?.date}. ${currentGap?.names.join(', ')} may not be covered.`,
+          },
+        });
+        stateUpdate.lastForecastShortfallAlertAt = now;
+      }
+    } else if (!hasGap && hadGap) {
+      await this.notifications.publishReadinessAlert({
+        type: 'forecast.recovery',
+        userId,
+        goalId,
+        dedupeKey: `forecast.recovery:${userId}:${goalId}:${state?.lastForecastShortfallAlertAt?.toISOString() ?? 'initial'}`,
+        payload: {
+          phone,
+          body: 'Stead update: the projected shortfall in your plan has cleared. Recheck the next payment before spending.',
+        },
+      });
+      stateUpdate.lastForecastRecoveryAlertAt = now;
+    }
   }
 
   private toPreferences(row: {

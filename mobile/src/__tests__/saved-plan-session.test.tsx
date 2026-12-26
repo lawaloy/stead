@@ -126,6 +126,7 @@ const savedPlan: PlanResponse = {
       name: 'Essentials',
       amountKobo: 7_000_000,
       date: '2027-02-01',
+      occurrenceOn: '2027-02-01',
       overdue: false,
     },
     {
@@ -134,6 +135,7 @@ const savedPlan: PlanResponse = {
       name: 'Loan',
       amountKobo: 5_000_000,
       date: '2027-02-16',
+      occurrenceOn: '2027-02-16',
       overdue: false,
     },
     {
@@ -142,13 +144,17 @@ const savedPlan: PlanResponse = {
       name: 'Salary',
       amountKobo: 10_000_000,
       date: '2027-02-15',
+      occurrenceOn: '2027-02-15',
       overdue: false,
     },
   ],
+  matches: [],
+  matchSuggestions: [],
+  gapChange: null,
   forecastPaused: false,
   balanceIssues: [],
   forecast: {
-    calculationVersion: 'cash-flow-preview-v1',
+    calculationVersion: 'cash-flow-preview-v2',
     today: '2027-02-01',
     horizonEnd: '2027-05-02',
     openingBalanceKobo: 24_000_000,
@@ -236,6 +242,9 @@ describe('saved plan across sessions', () => {
     });
     jest.mocked(getPlan).mockResolvedValue({
       ...savedPlan,
+      matches: [],
+      matchSuggestions: [],
+      gapChange: null,
       forecastPaused: true,
       forecast: null,
       balanceIssues: ['Missing transfer'],

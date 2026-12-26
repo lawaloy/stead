@@ -29,12 +29,15 @@ describe('Saved plans (e2e)', () => {
   async function cleanDatabase() {
     if (!prisma) return;
     await prisma.$transaction([
+      prisma.planPaymentMatch.deleteMany(),
+      prisma.planMatchSkip.deleteMany(),
       prisma.planEntry.deleteMany(),
       prisma.plan.deleteMany(),
       prisma.authEvent.deleteMany(),
       prisma.notificationJob.deleteMany(),
       prisma.otpCode.deleteMany(),
       prisma.transaction.deleteMany(),
+      prisma.cashAccount.deleteMany(),
       prisma.goal.deleteMany(),
       prisma.user.deleteMany(),
     ]);
@@ -160,5 +163,110 @@ describe('Saved plans (e2e)', () => {
     await expect(
       prisma.plan.count({ where: { userId: owner.user.id } }),
     ).resolves.toBe(0);
+  });
+
+  it('reserves saved commitments in spend guidance and matches a recorded payment once', async () => {
+    const owner = await createAuthedUser();
+    const today = new Date().toISOString().slice(0, 10);
+    await authed('post', '/goals', owner.token)
+      .send({
+        name: 'School fees',
+        amountTotalKobo: 9_000_000,
+        dueDate: '2027-02-08T00:00:00.000Z',
+      })
+      .expect(201);
+    await authed('post', '/balances', owner.token)
+      .send({
+        name: 'Bank',
+        openingKobo: 24_000_000,
+        openingOn: today,
+        closingKobo: 24_000_000,
+        checkedOn: today,
+        currency: 'NGN',
+        coverage: 'complete',
+      })
+      .expect(201);
+    const balances = await authed('get', '/balances', owner.token).expect(200);
+    const accountId = (balances.body as { accounts: { id: string }[] })
+      .accounts[0].id;
+
+    await authed('post', '/plan/entries', owner.token)
+      .send({
+        kind: 'essential',
+        name: 'Essentials',
+        amountKobo: 7_000_000,
+        dueOn: today,
+        cadence: 'one_off',
+      })
+      .expect(201);
+    const loan = await authed('post', '/plan/entries', owner.token)
+      .send({
+        kind: 'repayment',
+        name: 'Loan',
+        amountKobo: 5_000_000,
+        dueOn: today,
+        cadence: 'one_off',
+      })
+      .expect(201);
+
+    const before = await authed(
+      'get',
+      '/dashboard/stability',
+      owner.token,
+    ).expect(200);
+    expect(
+      (before.body as { metrics: { safeToSpendKobo: number } }).metrics
+        .safeToSpendKobo,
+    ).toBe(3_000_000);
+
+    await authed('post', '/transactions', owner.token)
+      .send({
+        amountKobo: 5_000_000,
+        direction: 'out',
+        occurredAt: `${today}T12:00:00.000Z`,
+        note: 'Loan',
+        cashAccountId: accountId,
+      })
+      .expect(201);
+    await authed('post', '/balances', owner.token)
+      .send({
+        id: accountId,
+        name: 'Bank',
+        openingKobo: 24_000_000,
+        openingOn: today,
+        closingKobo: 19_000_000,
+        checkedOn: today,
+        currency: 'NGN',
+        coverage: 'complete',
+      })
+      .expect(201);
+
+    const plan = await authed('get', '/plan', owner.token).expect(200);
+    const planBody = plan.body as {
+      matches: Array<{ planEntryId: string }>;
+      occurrences: Array<{ name: string }>;
+      gapChange: { explanation: string } | null;
+    };
+    expect(planBody.matches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          planEntryId: (loan.body as { id: string }).id,
+        }),
+      ]),
+    );
+    expect(planBody.occurrences.map((item) => item.name)).toEqual([
+      'Essentials',
+    ]);
+    expect(planBody.gapChange?.explanation).toMatch(/Loan/);
+
+    const after = await authed(
+      'get',
+      '/dashboard/stability',
+      owner.token,
+    ).expect(200);
+    expect(
+      (after.body as { metrics: { safeToSpendKobo: number } }).metrics
+        .safeToSpendKobo,
+    ).toBe(3_000_000);
   });
 });

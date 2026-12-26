@@ -9,10 +9,13 @@ import {
 import PlanScreen from '../../app/(app)/plan';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
 import {
+  confirmPlanMatch,
   createPlanEntry,
   deletePlanEntry,
+  deletePlanMatch,
   getDashboardStability,
   getPlan,
+  skipPlanMatch,
   updatePlanEntry,
 } from '../lib/api';
 import { queryClient } from '../lib/query-client';
@@ -36,6 +39,9 @@ jest.mock('../lib/api', () => ({
   createPlanEntry: jest.fn(),
   updatePlanEntry: jest.fn(),
   deletePlanEntry: jest.fn(),
+  confirmPlanMatch: jest.fn(),
+  skipPlanMatch: jest.fn(),
+  deletePlanMatch: jest.fn(),
 }));
 
 const today = new Date().toISOString().slice(0, 10);
@@ -91,13 +97,17 @@ const loanPlan = {
       name: 'Loan',
       amountKobo: 5_000_000,
       date: '2099-01-16',
+      occurrenceOn: '2099-01-16',
       overdue: false,
     },
   ],
+  matches: [],
+  matchSuggestions: [],
+  gapChange: null,
   forecastPaused: false,
   balanceIssues: [],
   forecast: {
-    calculationVersion: 'cash-flow-preview-v1',
+    calculationVersion: 'cash-flow-preview-v2',
     today: '2027-02-01',
     horizonEnd: '2027-05-02',
     openingBalanceKobo: 125_000_000,
@@ -167,6 +177,88 @@ describe('plan screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Loan' }));
     await waitFor(() =>
       expect(deletePlanEntry).toHaveBeenCalledWith('loan', expect.anything()),
+    );
+  });
+
+  it('lets the customer match, keep separate, or unmatch a recorded payment', async () => {
+    jest.mocked(getPlan).mockResolvedValue({
+      ...loanPlan,
+      matchSuggestions: [
+        {
+          transactionId: 'tx_1',
+          planEntryId: 'loan',
+          occurrenceOn: '2099-01-16',
+          name: 'Loan',
+          amountKobo: 5_000_000,
+          date: '2099-01-16',
+        },
+      ],
+      matches: [
+        {
+          id: 'match_1',
+          transactionId: 'tx_2',
+          planEntryId: 'loan',
+          occurrenceOn: '2099-01-16',
+          source: 'auto',
+        },
+      ],
+      gapChange: {
+        explanation:
+          'Matched Loan to recorded payments so those amounts are counted once.',
+        previousFirstGap: null,
+        currentFirstGap: null,
+      },
+    } as never);
+    jest.mocked(confirmPlanMatch).mockResolvedValue({
+      id: 'match_2',
+      transactionId: 'tx_1',
+      planEntryId: 'loan',
+      occurrenceOn: '2099-01-16',
+      source: 'manual',
+    });
+    jest.mocked(skipPlanMatch).mockResolvedValue({ ok: true });
+    jest.mocked(deletePlanMatch).mockResolvedValue({ ok: true, id: 'match_1' });
+
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <PlanScreen />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText(
+        'Matched Loan to recorded payments so those amounts are counted once.',
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Match Loan' }));
+    await waitFor(() =>
+      expect(confirmPlanMatch).toHaveBeenCalledWith(
+        {
+          transactionId: 'tx_1',
+          planEntryId: 'loan',
+          occurrenceOn: '2099-01-16',
+        },
+        expect.anything(),
+      ),
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Keep Loan separate' }),
+    );
+    await waitFor(() =>
+      expect(skipPlanMatch).toHaveBeenCalledWith(
+        {
+          transactionId: 'tx_1',
+          planEntryId: 'loan',
+          occurrenceOn: '2099-01-16',
+        },
+        expect.anything(),
+      ),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Unmatch Loan' }));
+    await waitFor(() =>
+      expect(deletePlanMatch).toHaveBeenCalledWith(
+        'match_1',
+        expect.anything(),
+      ),
     );
   });
 
