@@ -282,9 +282,23 @@ env:
 - scrollUntilVisible:
     element: Delete Native journey corrected income transaction
     timeout: 40000
-    visibilityPercentage: 50
+    visibilityPercentage: 100
+    centerElement: true
 - assertVisible: Native journey corrected income
 - tapOn: Delete Native journey corrected income transaction
+# iOS simulator touches can be dropped the same way as Edit: the tap
+# completes, but the confirmation alert never opens.
+- runFlow:
+    label: Re-tap Delete after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Delete Native journey corrected income transaction
+      notVisible: Delete transaction?
+    commands:
+      - tapOn: Delete Native journey corrected income transaction
+- extendedWaitUntil:
+    visible: Delete transaction?
+    timeout: 20000
 - tapOn: Delete
 - assertVisible: No transactions yet
 
