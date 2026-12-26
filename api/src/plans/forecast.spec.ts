@@ -148,43 +148,66 @@ describe('server cash-flow forecast', () => {
     });
   });
 
-  it('explains how matching payments changes the first forecast gap', () => {
-    const gap = { date: '2027-02-16', names: ['Loan'], amountKobo: 2_000_000 };
-    expect(gapChangeExplanation({ matchedNames: [] })).toBeNull();
+  it('explains how matching a payment changes the first gap', () => {
     expect(
       gapChangeExplanation({
-        previous: gap,
+        previous: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
         current: undefined,
         matchedNames: ['Loan'],
       }),
-    ).toContain('closed');
+    ).toMatch(/closed/);
     expect(
       gapChangeExplanation({
-        previous: gap,
-        current: { ...gap, date: '2027-02-20' },
+        previous: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
+        current: { date: '2027-02-16', names: ['Loan'], amountKobo: 1_000_000 },
         matchedNames: ['Loan'],
       }),
-    ).toContain('changed');
+    ).toMatch(/changed/);
     expect(
       gapChangeExplanation({
-        previous: gap,
-        current: { ...gap, amountKobo: 1_000_000 },
+        previous: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
+        current: { date: '2027-02-20', names: ['Loan'], amountKobo: 2_000_000 },
         matchedNames: ['Loan'],
       }),
-    ).toContain('changed');
+    ).toMatch(/changed/);
     expect(
       gapChangeExplanation({
-        previous: undefined,
-        current: gap,
+        current: { date: '2027-02-16', names: ['Loan'], amountKobo: 1_000_000 },
         matchedNames: ['Loan'],
       }),
-    ).toContain('remains');
+    ).toMatch(/remains/);
     expect(
       gapChangeExplanation({
-        previous: gap,
-        current: gap,
         matchedNames: ['Loan'],
       }),
-    ).toContain('counted once');
+    ).toMatch(/counted once/);
+    expect(
+      gapChangeExplanation({
+        previous: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
+        current: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
+        matchedNames: ['Loan'],
+      }),
+    ).toMatch(/counted once/);
+    expect(gapChangeExplanation({ matchedNames: [] })).toBeNull();
   });
 });

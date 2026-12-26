@@ -50,18 +50,18 @@ describe('PlansController', () => {
     expect(plans.deleteEntry).toHaveBeenCalledWith('user_1', 'entry_1');
   });
 
-  it('scopes match writes to the authenticated user id', async () => {
+  it('scopes match confirm, skip, and unmatch to the authenticated user id', async () => {
     const req = { user: { userId: 'user_1' } } as never;
-    const dto = {
+    const payload = {
       transactionId: 'txn_1',
       planEntryId: 'loan',
       occurrenceOn: '2027-02-16',
     };
-    await controller.confirmMatch(req, dto);
-    await controller.skipMatch(req, dto);
+    await controller.confirmMatch(req, payload);
+    await controller.skipMatch(req, payload);
     await controller.unmatch(req, 'match_1');
-    expect(plans.confirmMatch).toHaveBeenCalledWith('user_1', dto);
-    expect(plans.skipMatch).toHaveBeenCalledWith('user_1', dto);
+    expect(plans.confirmMatch).toHaveBeenCalledWith('user_1', payload);
+    expect(plans.skipMatch).toHaveBeenCalledWith('user_1', payload);
     expect(plans.unmatch).toHaveBeenCalledWith('user_1', 'match_1');
   });
 });

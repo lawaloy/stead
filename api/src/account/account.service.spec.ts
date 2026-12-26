@@ -184,8 +184,35 @@ describe('AccountService', () => {
         },
       ],
       cashAccounts: [],
-      plan: null,
-      planPaymentMatches: [],
+      plan: {
+        currency: 'NGN',
+        updatedAt: date,
+        entries: [
+          {
+            id: 'entry_1',
+            userId: 'user_1',
+            kind: 'repayment',
+            name: 'Loan',
+            amountKobo: 5_000_000n,
+            startsOn: date,
+            dueOn: date,
+            cadence: 'one_off',
+            endsOn: null,
+            goalId: null,
+            createdAt: date,
+            updatedAt: date,
+          },
+        ],
+      },
+      planPaymentMatches: [
+        {
+          id: 'match_1',
+          transactionId: 'txn_1',
+          planEntryId: 'entry_1',
+          occurrenceOn: date,
+          source: 'manual',
+        },
+      ],
       transactions: [
         {
           id: 'txn_1',
