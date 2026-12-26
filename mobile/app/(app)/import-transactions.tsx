@@ -263,7 +263,11 @@ export default function ImportTransactionsScreen() {
               <Pressable
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: tagGoal }}
-                accessibilityLabel={`Link imported transactions to ${activeGoalQuery.data.name}`}
+                accessibilityLabel={
+                  tagGoal
+                    ? `Linked imported transactions to ${activeGoalQuery.data.name}`
+                    : `Link imported transactions to ${activeGoalQuery.data.name}`
+                }
                 onPress={() => setTagGoal((current) => !current)}
                 style={styles.checkboxRow}
               >

@@ -7,32 +7,28 @@ appId: com.lawaloy.stead
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
     centerElement: true
-# Import starts with the goal link unchecked. A completed Maestro tap can
-# still miss onPress on the iOS simulator, which would save the salary
-# without a goal and leave the dashboard at "Nothing set aside yet".
+# Import starts unlinked. iOS Maestro reports every React Native checkbox as
+# unchecked, so wait for the linked accessibility label instead of checked:.
 - tapOn: Link imported transactions to Native journey goal
 - runFlow:
     when:
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible:
-            text: Link imported transactions to Native journey goal
-            checked: true
+          visible: Linked imported transactions to Native journey goal
           timeout: 8000
           optional: true
 - runFlow:
     label: Re-tap goal link after a dropped iOS simulator touch
     when:
       platform: iOS
-      visible:
-        text: Link imported transactions to Native journey goal
-        checked: false
+      visible: Link imported transactions to Native journey goal
+      notVisible: Linked imported transactions to Native journey goal
     commands:
       - tapOn: Link imported transactions to Native journey goal
-- assertVisible:
-    text: Link imported transactions to Native journey goal
-    checked: true
+- extendedWaitUntil:
+    visible: Linked imported transactions to Native journey goal
+    timeout: 20000
 - scrollUntilVisible:
     element: CSV row 3 Statement groceries
     centerElement: true
@@ -42,26 +38,16 @@ appId: com.lawaloy.stead
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible:
-            text: CSV row 3 Statement groceries
-            checked: false
+          visible: Import 1 selected
           timeout: 8000
           optional: true
 - runFlow:
     label: Re-tap groceries row after a dropped iOS simulator touch
     when:
       platform: iOS
-      visible:
-        text: CSV row 3 Statement groceries
-        checked: true
+      visible: Import 2 selected
     commands:
       - tapOn: CSV row 3 Statement groceries
-- assertVisible:
-    text: CSV row 3 Statement groceries
-    checked: false
-- assertVisible:
-    text: CSV row 2 Statement salary
-    checked: true
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected
@@ -96,23 +82,20 @@ appId: com.lawaloy.stead
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible:
-            text: Link imported transactions to Native journey goal
-            checked: true
+          visible: Linked imported transactions to Native journey goal
           timeout: 8000
           optional: true
 - runFlow:
     label: Re-tap goal link after a dropped iOS simulator touch
     when:
       platform: iOS
-      visible:
-        text: Link imported transactions to Native journey goal
-        checked: false
+      visible: Link imported transactions to Native journey goal
+      notVisible: Linked imported transactions to Native journey goal
     commands:
       - tapOn: Link imported transactions to Native journey goal
-- assertVisible:
-    text: Link imported transactions to Native journey goal
-    checked: true
+- extendedWaitUntil:
+    visible: Linked imported transactions to Native journey goal
+    timeout: 20000
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected
@@ -149,23 +132,20 @@ appId: com.lawaloy.stead
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible:
-            text: Link imported transactions to Native journey goal
-            checked: true
+          visible: Linked imported transactions to Native journey goal
           timeout: 8000
           optional: true
 - runFlow:
     label: Re-tap goal link after a dropped iOS simulator touch
     when:
       platform: iOS
-      visible:
-        text: Link imported transactions to Native journey goal
-        checked: false
+      visible: Link imported transactions to Native journey goal
+      notVisible: Linked imported transactions to Native journey goal
     commands:
       - tapOn: Link imported transactions to Native journey goal
-- assertVisible:
-    text: Link imported transactions to Native journey goal
-    checked: true
+- extendedWaitUntil:
+    visible: Linked imported transactions to Native journey goal
+    timeout: 20000
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected

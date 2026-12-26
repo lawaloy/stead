@@ -124,6 +124,11 @@ describe('transaction import goal link after delayed load', () => {
     });
     expect(checkbox).not.toBeChecked();
     await fireEvent.press(checkbox);
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Linked imported transactions to Rent',
+      }),
+    ).toBeChecked();
 
     await fireEvent.press(
       screen.getByRole('button', { name: 'Import 1 selected' }),
