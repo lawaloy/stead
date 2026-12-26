@@ -272,6 +272,30 @@ describe('PlansService', () => {
     });
   });
 
+  it('delegates match writes to the cash service', async () => {
+    const dto = {
+      transactionId: 'txn_1',
+      planEntryId: 'loan',
+      occurrenceOn: '2027-02-16',
+    };
+    planCash.confirmMatch.mockResolvedValue({ id: 'match_1' });
+    planCash.skipMatch.mockResolvedValue({ ok: true });
+    planCash.unmatch.mockResolvedValue({ ok: true, id: 'match_1' });
+    await expect(service.confirmMatch('user_1', dto)).resolves.toEqual({
+      id: 'match_1',
+    });
+    await expect(service.skipMatch('user_1', dto)).resolves.toEqual({
+      ok: true,
+    });
+    await expect(service.unmatch('user_1', 'match_1')).resolves.toEqual({
+      ok: true,
+      id: 'match_1',
+    });
+    expect(planCash.confirmMatch).toHaveBeenCalledWith('user_1', dto);
+    expect(planCash.skipMatch).toHaveBeenCalledWith('user_1', dto);
+    expect(planCash.unmatch).toHaveBeenCalledWith('user_1', 'match_1');
+  });
+
   it('hides another customer entry behind not found on update and delete', async () => {
     prisma.planEntry.findFirst.mockResolvedValue(null);
     await expect(

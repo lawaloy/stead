@@ -9,6 +9,9 @@ describe('PlansController', () => {
     createEntry: jest.fn(),
     updateEntry: jest.fn(),
     deleteEntry: jest.fn(),
+    confirmMatch: jest.fn(),
+    skipMatch: jest.fn(),
+    unmatch: jest.fn(),
   };
   let controller: PlansController;
 
@@ -45,5 +48,20 @@ describe('PlansController', () => {
       name: 'Pay',
     });
     expect(plans.deleteEntry).toHaveBeenCalledWith('user_1', 'entry_1');
+  });
+
+  it('scopes match writes to the authenticated user id', async () => {
+    const req = { user: { userId: 'user_1' } } as never;
+    const dto = {
+      transactionId: 'txn_1',
+      planEntryId: 'loan',
+      occurrenceOn: '2027-02-16',
+    };
+    await controller.confirmMatch(req, dto);
+    await controller.skipMatch(req, dto);
+    await controller.unmatch(req, 'match_1');
+    expect(plans.confirmMatch).toHaveBeenCalledWith('user_1', dto);
+    expect(plans.skipMatch).toHaveBeenCalledWith('user_1', dto);
+    expect(plans.unmatch).toHaveBeenCalledWith('user_1', 'match_1');
   });
 });
