@@ -6,10 +6,62 @@ appId: com.lawaloy.stead
 - assertVisible: '2 ready to import .* 0 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
+    centerElement: true
+# Import starts with the goal link unchecked. A completed Maestro tap can
+# still miss onPress on the iOS simulator, which would save the salary
+# without a goal and leave the dashboard at "Nothing set aside yet".
 - tapOn: Link imported transactions to Native journey goal
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: Link imported transactions to Native journey goal
+            checked: true
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap goal link after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible:
+        text: Link imported transactions to Native journey goal
+        checked: false
+    commands:
+      - tapOn: Link imported transactions to Native journey goal
+- assertVisible:
+    text: Link imported transactions to Native journey goal
+    checked: true
 - scrollUntilVisible:
     element: CSV row 3 Statement groceries
+    centerElement: true
 - tapOn: CSV row 3 Statement groceries
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: CSV row 3 Statement groceries
+            checked: false
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap groceries row after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible:
+        text: CSV row 3 Statement groceries
+        checked: true
+    commands:
+      - tapOn: CSV row 3 Statement groceries
+- assertVisible:
+    text: CSV row 3 Statement groceries
+    checked: false
+- assertVisible:
+    text: CSV row 2 Statement salary
+    checked: true
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected
@@ -17,8 +69,13 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
+- assertVisible: Statement salary
 - tapOn:
     id: nav-dashboard
+- extendedWaitUntil:
+    visible:
+      id: dashboard-refresh
+    timeout: 60000
 - scrollUntilVisible:
     element: '₦120,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
@@ -32,7 +89,30 @@ appId: com.lawaloy.stead
 - assertVisible: '1 ready to import .* 1 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
+    centerElement: true
 - tapOn: Link imported transactions to Native journey goal
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: Link imported transactions to Native journey goal
+            checked: true
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap goal link after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible:
+        text: Link imported transactions to Native journey goal
+        checked: false
+    commands:
+      - tapOn: Link imported transactions to Native journey goal
+- assertVisible:
+    text: Link imported transactions to Native journey goal
+    checked: true
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected
@@ -40,8 +120,13 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
+- assertVisible: Statement groceries
 - tapOn:
     id: nav-dashboard
+- extendedWaitUntil:
+    visible:
+      id: dashboard-refresh
+    timeout: 60000
 # (120,000 salary - 24,000 groceries) / 1,200,000 goal = 8%.
 # Counting salary twice or silently dropping the debit gives a different result.
 - scrollUntilVisible:
@@ -57,7 +142,30 @@ appId: com.lawaloy.stead
 - assertVisible: '1 ready to import .* 2 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
+    centerElement: true
 - tapOn: Link imported transactions to Native journey goal
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: Link imported transactions to Native journey goal
+            checked: true
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap goal link after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible:
+        text: Link imported transactions to Native journey goal
+        checked: false
+    commands:
+      - tapOn: Link imported transactions to Native journey goal
+- assertVisible:
+    text: Link imported transactions to Native journey goal
+    checked: true
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected
@@ -65,8 +173,13 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
+- assertVisible: Statement transport
 - tapOn:
     id: nav-dashboard
+- extendedWaitUntil:
+    visible:
+      id: dashboard-refresh
+    timeout: 60000
 - scrollUntilVisible:
     element: '₦84,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
