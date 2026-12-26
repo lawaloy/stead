@@ -14,6 +14,9 @@ import {
   createPlanEntry,
   updatePlanEntry,
   deletePlanEntry,
+  confirmPlanMatch,
+  skipPlanMatch,
+  deletePlanMatch,
   getBalances,
   saveBalance,
   keepSeparatePayments,
@@ -432,6 +435,31 @@ describe('api finance client', () => {
     await expect(deletePlanEntry('entry_1')).resolves.toEqual({
       ok: true,
       id: 'entry_1',
+    });
+  });
+
+  it('confirms, skips, and removes a planned-payment match', async () => {
+    const payload = {
+      transactionId: 'tx_1',
+      planEntryId: 'entry_1',
+      occurrenceOn: '2027-02-16',
+    };
+    const match = {
+      id: 'match_1',
+      ...payload,
+      source: 'manual' as const,
+    };
+    mock.onPost('/plan/matches').replyOnce(201, match);
+    await expect(confirmPlanMatch(payload)).resolves.toEqual(match);
+    mock.onPost('/plan/matches/skip').replyOnce(201, { ok: true });
+    await expect(skipPlanMatch(payload)).resolves.toEqual({ ok: true });
+    mock.onDelete('/plan/matches/match_1').replyOnce(200, {
+      ok: true,
+      id: 'match_1',
+    });
+    await expect(deletePlanMatch('match_1')).resolves.toEqual({
+      ok: true,
+      id: 'match_1',
     });
   });
 

@@ -180,6 +180,88 @@ describe('plan screen', () => {
     );
   });
 
+  it('lets the customer match, keep separate, or unmatch a recorded payment', async () => {
+    jest.mocked(getPlan).mockResolvedValue({
+      ...loanPlan,
+      matchSuggestions: [
+        {
+          transactionId: 'tx_1',
+          planEntryId: 'loan',
+          occurrenceOn: '2099-01-16',
+          name: 'Loan',
+          amountKobo: 5_000_000,
+          date: '2099-01-16',
+        },
+      ],
+      matches: [
+        {
+          id: 'match_1',
+          transactionId: 'tx_2',
+          planEntryId: 'loan',
+          occurrenceOn: '2099-01-16',
+          source: 'auto',
+        },
+      ],
+      gapChange: {
+        explanation:
+          'Matched Loan to recorded payments so those amounts are counted once.',
+        previousFirstGap: null,
+        currentFirstGap: null,
+      },
+    } as never);
+    jest.mocked(confirmPlanMatch).mockResolvedValue({
+      id: 'match_2',
+      transactionId: 'tx_1',
+      planEntryId: 'loan',
+      occurrenceOn: '2099-01-16',
+      source: 'manual',
+    });
+    jest.mocked(skipPlanMatch).mockResolvedValue({ ok: true });
+    jest.mocked(deletePlanMatch).mockResolvedValue({ ok: true, id: 'match_1' });
+
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <PlanScreen />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText(
+        'Matched Loan to recorded payments so those amounts are counted once.',
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Match Loan' }));
+    await waitFor(() =>
+      expect(confirmPlanMatch).toHaveBeenCalledWith(
+        {
+          transactionId: 'tx_1',
+          planEntryId: 'loan',
+          occurrenceOn: '2099-01-16',
+        },
+        expect.anything(),
+      ),
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Keep Loan separate' }),
+    );
+    await waitFor(() =>
+      expect(skipPlanMatch).toHaveBeenCalledWith(
+        {
+          transactionId: 'tx_1',
+          planEntryId: 'loan',
+          occurrenceOn: '2099-01-16',
+        },
+        expect.anything(),
+      ),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Unmatch Loan' }));
+    await waitFor(() =>
+      expect(deletePlanMatch).toHaveBeenCalledWith(
+        'match_1',
+        expect.anything(),
+      ),
+    );
+  });
+
   it('retries a failed plan read', async () => {
     jest.mocked(getPlan).mockRejectedValue(new Error('Offline'));
     await render(
