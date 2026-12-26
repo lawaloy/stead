@@ -287,7 +287,16 @@ env:
 - assertVisible: Native journey corrected income
 - tapOn: Delete Native journey corrected income transaction
 # iOS simulator touches can be dropped the same way as Edit: the tap
-# completes, but the confirmation alert never opens.
+# completes, but the confirmation alert never opens. Give the alert a
+# moment to appear before treating the first tap as dropped.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Delete transaction?
+          timeout: 8000
+          optional: true
 - runFlow:
     label: Re-tap Delete after a dropped iOS simulator touch
     when:
