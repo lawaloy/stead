@@ -180,12 +180,13 @@ env:
     when:
       platform: iOS
     commands:
-      # The numeric keyboard has no return key. Tap the visible ScrollView
-      # title, not the Activity navigation tab or a label under the keyboard.
+      # The numeric keyboard has no return key. Tap the visible Activity title
+      # above the bottom tab, not the Activity navigation tab itself.
       - tapOn:
           text: Activity
-          below:
+          above:
             id: nav-activity
+          index: 0
 # Android's IME can obscure the editor in the accessibility tree. Check the
 # entered value only after dismissing the keyboard and exposing the field.
 - scrollUntilVisible:
