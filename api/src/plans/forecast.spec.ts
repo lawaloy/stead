@@ -1,4 +1,4 @@
-import { forecastPlan } from './forecast';
+import { forecastPlan, gapChangeExplanation } from './forecast';
 import type { PlanOccurrence } from './recurrence';
 
 const snapshot = {
@@ -146,5 +146,42 @@ describe('server cash-flow forecast', () => {
     expect(funded).toMatchObject({
       firstGap: { date: '2027-02-03', names: ['Loan'] },
     });
+  });
+
+  it('explains how matching a payment changes the first gap', () => {
+    expect(
+      gapChangeExplanation({
+        previous: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
+        current: undefined,
+        matchedNames: ['Loan'],
+      }),
+    ).toMatch(/closed/);
+    expect(
+      gapChangeExplanation({
+        previous: {
+          date: '2027-02-16',
+          names: ['Loan'],
+          amountKobo: 2_000_000,
+        },
+        current: { date: '2027-02-16', names: ['Loan'], amountKobo: 1_000_000 },
+        matchedNames: ['Loan'],
+      }),
+    ).toMatch(/changed/);
+    expect(
+      gapChangeExplanation({
+        current: { date: '2027-02-16', names: ['Loan'], amountKobo: 1_000_000 },
+        matchedNames: ['Loan'],
+      }),
+    ).toMatch(/remains/);
+    expect(
+      gapChangeExplanation({
+        matchedNames: ['Loan'],
+      }),
+    ).toMatch(/counted once/);
+    expect(gapChangeExplanation({ matchedNames: [] })).toBeNull();
   });
 });

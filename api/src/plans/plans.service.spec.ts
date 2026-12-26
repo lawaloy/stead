@@ -257,6 +257,64 @@ describe('PlansService', () => {
     ]);
   });
 
+  it('explains a gap change after a matched payment and forwards match writes', async () => {
+    prisma.plan.findUnique.mockResolvedValue({
+      updatedAt: today,
+      entries: [stored],
+    });
+    dashboard.getStability.mockResolvedValue({
+      ok: true,
+      balanceIssues: [],
+      goal: {
+        name: 'School fees',
+        dueDate: '2027-02-08T12:00:00.000Z',
+        amountTotalKobo: 9_000_000,
+      },
+      metrics: {
+        remainingObligationKobo: 9_000_000,
+        estimatedBalanceKobo: 10_000_000,
+        goalSavedKobo: 0,
+      },
+    });
+    planCash.snapshot.mockResolvedValue({
+      ...cashSnapshot,
+      unmatchedOccurrences: [],
+      matches: [
+        {
+          id: 'match_1',
+          transactionId: 'txn_1',
+          planEntryId: 'entry_1',
+          occurrenceOn: '2027-02-16',
+          source: 'auto',
+        },
+      ],
+    });
+    planCash.confirmMatch.mockResolvedValue({ id: 'match_1' });
+    planCash.skipMatch.mockResolvedValue({ ok: true });
+    planCash.unmatch.mockResolvedValue({ ok: true, id: 'match_1' });
+
+    const plan = await service.getPlan('user_1', today);
+    expect(plan.gapChange?.explanation).toMatch(/Loan/);
+    await expect(
+      service.confirmMatch('user_1', {
+        transactionId: 'txn_1',
+        planEntryId: 'entry_1',
+        occurrenceOn: '2027-02-16',
+      }),
+    ).resolves.toEqual({ id: 'match_1' });
+    await expect(
+      service.skipMatch('user_1', {
+        transactionId: 'txn_1',
+        planEntryId: 'entry_1',
+        occurrenceOn: '2027-02-16',
+      }),
+    ).resolves.toEqual({ ok: true });
+    await expect(service.unmatch('user_1', 'match_1')).resolves.toEqual({
+      ok: true,
+      id: 'match_1',
+    });
+  });
+
   it('updates and deletes an owned entry', async () => {
     prisma.planEntry.findFirst.mockResolvedValue(stored);
     prisma.planEntry.update.mockResolvedValue({ ...stored, name: 'Car loan' });

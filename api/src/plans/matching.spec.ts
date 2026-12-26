@@ -66,6 +66,34 @@ describe('plan payment matching', () => {
     expect(ambiguous.suggestions).toHaveLength(2);
   });
 
+  it('ignores transfers, skipped pairs, and payments outside the date window', () => {
+    expect(
+      proposeMatches({
+        occurrences: [loan],
+        transactions: [
+          {
+            id: 'txn_transfer',
+            amountKobo: 5_000_000,
+            direction: 'out',
+            occurredAt: new Date('2027-02-16T12:00:00.000Z'),
+            transferRef: 'xfer',
+          },
+          {
+            id: 'txn_late',
+            amountKobo: 5_000_000,
+            direction: 'out',
+            occurredAt: new Date('2027-03-20T12:00:00.000Z'),
+            transferRef: null,
+          },
+        ],
+        matchedTransactionIds: new Set(),
+        matchedOccurrenceKeys: new Set(),
+        skipped: new Set(['txn_late:loan:2027-02-16']),
+        today: '2027-02-16',
+      }),
+    ).toEqual({ auto: [], suggestions: [] });
+  });
+
   it('excludes matched cost occurrences from the spending reserve', () => {
     expect(reservedCommitmentKobo([loan], new Set())).toBe(5_000_000);
     expect(reservedCommitmentKobo([loan], new Set(['loan:2027-02-16']))).toBe(
