@@ -84,8 +84,23 @@ const stability: DashboardStabilityResponse = {
   },
 };
 const missingGoal: DashboardStabilityResponse = {
-  ok: false,
-  message: 'No active goal found',
+  ok: true,
+  goal: null,
+  balanceIssues: [],
+  unassignedKobo: 0,
+  checkedThrough: new Date().toISOString().slice(0, 10),
+  metrics: {
+    daysRemaining: 0,
+    remainingObligationKobo: 0,
+    readinessPct: 0,
+    paceRequiredMonthlyKobo: 0,
+    safeToSpendKobo: 0,
+    cashShortfallKobo: 0,
+    stabilityScore: 80,
+    status: 'stable',
+    goalSavedKobo: 0,
+    estimatedBalanceKobo: 0,
+  },
 };
 
 const renderScreen = () =>
@@ -108,7 +123,10 @@ describe('stability dashboard focus transitions', () => {
   it('paints new goal metrics after a focus refetch from a missing-goal cache', async () => {
     mockDashboard.mockResolvedValueOnce(missingGoal);
     await renderScreen();
-    expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
+    expect(await screen.findByText('You can spend today')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Set a goal' }),
+    ).toBeOnTheScreen();
     expect(screen.queryByText(/set aside/)).not.toBeOnTheScreen();
 
     mockDashboard.mockResolvedValueOnce(stability);
@@ -116,7 +134,7 @@ describe('stability dashboard focus transitions', () => {
 
     expect(await screen.findByText('Annual rent')).toBeOnTheScreen();
     expect(screen.getByText(/₦200,000.00 set aside/)).toBeOnTheScreen();
-    expect(screen.queryByText('No active goal found')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Set a goal' })).toBeNull();
   });
 
   it('replaces cached metrics with the missing-goal state after a successful focus refetch', async () => {
@@ -127,7 +145,10 @@ describe('stability dashboard focus transitions', () => {
     mockDashboard.mockResolvedValueOnce(missingGoal);
     await act(async () => onFocus?.());
 
-    expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
+    expect(
+      await screen.findByRole('button', { name: 'Set a goal' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('You can spend today')).toBeOnTheScreen();
     expect(screen.queryByText(/set aside/)).not.toBeOnTheScreen();
     expect(screen.queryByText(/17%/)).not.toBeOnTheScreen();
     expect(screen.queryByText('Annual rent')).not.toBeOnTheScreen();

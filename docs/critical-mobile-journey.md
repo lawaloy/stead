@@ -7,11 +7,14 @@ CI runs `mobile/integration/critical-journey.test.ts` against a running NestJS
 API and PostgreSQL 16 in the dedicated `e2e_mobile` schema. The test uses the
 mobile app's actual API client, generated response validators, request
 interceptors, and bearer handling. It requests and verifies an OTP through the
-development SMS provider, creates an active goal, creates/edits/deletes linked
+development SMS provider, reads commitment-aware spending guidance before a
+goal exists, creates an active goal, creates/edits/deletes linked
 transactions and verifies dashboard recalculation. It compares two paydays
 against the returned goal and balance, then restores bearer access and checks
-that the preview left the tracked amounts unchanged. It verifies that local
-logout causes an unauthenticated request. It removes its
+that the preview left the tracked amounts unchanged. It then saves a plan
+entry, records a matching payment, confirms the match, and checks dashboard
+guidance again. It verifies that local logout causes an unauthenticated
+request. It removes its
 test account after the case, including when an assertion fails after OTP
 verification. Each run uses a fresh installation ID so a failure before
 verification cannot exhaust the device OTP limit on later reruns.
@@ -73,15 +76,20 @@ Java crash record is detected. The runner leaves the device crash buffer
 intact and ignores earlier entries and other apps. On iOS, a timed-out
 XCTest handler is recorded as a driver failure. Neither triggers a replay.
 
-The runner then starts `mobile/.maestro/account-settings-journey.yaml` as a
-second Maestro process, so it has its own flow time budget. It signs the same
+The runner then starts `mobile/.maestro/plan-balances-journey.yaml` as a
+second Maestro process. It signs the same phone back in, opens Check balances,
+saves a plan entry, records a matching expense, and requires the matched
+payment plus dashboard spending guidance. A third process then starts
+`mobile/.maestro/account-settings-journey.yaml`, so each flow keeps its own
+time budget. It signs the same
 phone back in and requires the journey goal, proving it reached the existing
 account. It turns on both notification types, picks Friday delivery, and
 requires the API-confirmed **Preferences saved** status. It sets a display name
 and both optional consents, requiring **Profile saved** and **Consent choices
 saved**. It then enters `DELETE`, confirms permanent deletion, and requires the
 login screen. Signing in with the same phone afterwards must show a brand-new
-account with no goal, which proves the server removed the old account. The
+account that still shows spending guidance and no goal, which proves the
+server removed the old account. The
 data export share sheet is not driven because system share sheets differ by OS
 version; the API e2e suite covers the export contents.
 

@@ -530,6 +530,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
       const flows = {
         journey: [
           'critical-native-journey.yaml',
+          'plan-balances-journey.yaml',
           'account-settings-journey.yaml',
         ],
         'sign-in': ['sign-in.yaml'],
@@ -561,6 +562,12 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
                 ),
                 '-e',
                 `TEST_PHONE_DISPLAY=${phoneDisplay(options.phone)}`,
+                '-e',
+                `TODAY_DAY=${String(new Date().getUTCDate()).padStart(2, '0')}`,
+                '-e',
+                `TODAY_MONTH=${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`,
+                '-e',
+                `TODAY_YEAR=${new Date().getUTCFullYear()}`,
                 ...(index === 0 ? statementArgs : []),
                 join(MOBILE, '.maestro', flow),
               ],

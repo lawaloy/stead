@@ -285,14 +285,30 @@ describe('what-if screen', () => {
     expect(screen.getByText('Goal savings stay protected.')).toBeOnTheScreen();
   });
 
-  it('shows a missing-goal state instead of a preview', async () => {
+  it('shows a legacy empty dashboard message', async () => {
     mockDashboard.mockResolvedValue({
       ok: false,
       message: 'No active goal found',
     });
     await renderScreen();
     expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
-    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
+  });
+
+  it('still previews commitments when no goal is active', async () => {
+    mockDashboard.mockResolvedValue({
+      ...stability,
+      goal: null,
+      metrics: {
+        ...stability.metrics,
+        remainingObligationKobo: 0,
+        goalSavedKobo: 0,
+        cashShortfallKobo: 0,
+      },
+    });
+    await renderScreen();
+    expect(
+      await screen.findByLabelText('Purchase price in naira'),
+    ).toBeOnTheScreen();
   });
 
   it('retries a failed dashboard read', async () => {

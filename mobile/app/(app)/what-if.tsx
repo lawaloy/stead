@@ -65,7 +65,7 @@ export default function WhatIfScreen() {
   if (!query.data.ok) {
     return (
       <ScreenShell title="If payday is late" scroll={false} canvas="paper">
-        <Text>{query.data.message || 'No active goal found.'}</Text>
+        <Text>{query.data.message || 'Could not load spending guidance.'}</Text>
       </ScreenShell>
     );
   }
@@ -107,7 +107,7 @@ export default function WhatIfScreen() {
           </View>
         ) : (
           <CashFlowPreview
-            key={`${query.data.goal.id}-${query.dataUpdatedAt}-${planQuery.dataUpdatedAt}`}
+            key={`${query.data.goal?.id ?? 'no-goal'}-${query.dataUpdatedAt}-${planQuery.dataUpdatedAt}`}
             snapshot={query.data}
             today={isoToDateInput(new Date(query.dataUpdatedAt).toISOString())}
             initialEntries={(planQuery.data?.occurrences ?? []).map(

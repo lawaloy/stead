@@ -368,11 +368,11 @@ export type DashboardMetrics = {
   readinessPct: number;
   paceRequiredMonthlyKobo: number;
   /**
-   * Cash left after reserving the full active goal and unmatched saved plan commitments. Future income is excluded. Withheld as zero when balanceIssues is nonempty.
+   * Cash left after reserving the full active goal (zero when none is active) and unmatched saved plan commitments. Future income is excluded. Withheld as zero when balanceIssues is nonempty.
    */
   safeToSpendKobo: number;
   /**
-   * Cash needed to bring the tracked balance up to the full goal target, including any negative balance.
+   * Cash needed to bring the tracked balance up to the full goal target, including any negative balance. Zero when no goal is active.
    */
   cashShortfallKobo: number;
   stabilityScore: number;
@@ -403,7 +403,10 @@ export type DashboardStabilityOkResponse = {
    */
   checkedThrough: string | null;
   ok: true;
-  goal: DashboardGoal;
+  /**
+   * Active goal, or null when the customer has not set one. Reserved goal cash is then zero.
+   */
+  goal: DashboardGoal | null;
   metrics: DashboardMetrics;
 };
 
@@ -550,6 +553,48 @@ export type PlanGapChange = {
   currentFirstGap: PlanForecastGap | null;
 };
 
+export type PlanRecoveryPreviewRequest = {
+  kind: 'existing_shortfall' | 'missed_income' | 'reduced_income';
+  planEntryId?: string;
+  amountKobo?: number;
+  purchaseKobo?: number;
+};
+
+export type PlanRecoveryApplyRequest = {
+  optionId: string;
+  kind: 'existing_shortfall' | 'missed_income' | 'reduced_income';
+  planEntryId?: string;
+  amountKobo?: number;
+  purchaseKobo?: number;
+};
+
+export type PlanRecoveryOption = {
+  id: string;
+  kind: 'trim' | 'pause' | 'reschedule' | 'purchase_limit' | 'shift_target';
+  title: string;
+  detail: string;
+  planEntryId: string | null;
+  amountKobo: number | null;
+  dueOn: string | null;
+  goalDueOn: string | null;
+  purchaseLimitKobo: number | null;
+  projectedGap: PlanForecastGap | null;
+};
+
+export type PlanRecoveryResponse = {
+  scenario: 'existing_shortfall' | 'missed_income' | 'reduced_income';
+  baseline: PlanForecast;
+  projected: PlanForecast;
+  gap: PlanForecastGap | null;
+  options: Array<PlanRecoveryOption>;
+};
+
+export type PlanRecoveryApplyResponse = {
+  ok: true;
+  applied: PlanRecoveryOption;
+  plan: PlanResponse;
+};
+
 export type ExportPlan = {
   currency: 'NGN';
   updatedAt: string;
@@ -618,7 +663,7 @@ export type RequestOtpErrors = {
    */
   409: ErrorResponse;
   /**
-   * OTP abuse-control limit reached.
+   * OTP abuse-control or general API throttle limit reached. Retry after the Retry-After delay.
    */
   429: ErrorResponse;
   /**
@@ -666,7 +711,7 @@ export type VerifyOtpErrors = {
    */
   409: ErrorResponse;
   /**
-   * OTP abuse-control limit reached.
+   * OTP abuse-control or general API throttle limit reached. Retry after the Retry-After delay.
    */
   429: ErrorResponse;
 };
@@ -1224,7 +1269,7 @@ export type GetDashboardStabilityError =
 
 export type GetDashboardStabilityResponses = {
   /**
-   * Current stability metrics or the no-active-goal state.
+   * Current stability metrics. When no goal is active, reserved goal cash is zero and spending guidance still subtracts unmatched saved commitments.
    */
   200: DashboardStabilityResponse;
 };
@@ -1256,6 +1301,72 @@ export type GetPlanResponses = {
 };
 
 export type GetPlanResponse = GetPlanResponses[keyof GetPlanResponses];
+
+export type PreviewPlanRecoveryData = {
+  body: PlanRecoveryPreviewRequest;
+  path?: never;
+  query?: never;
+  url: '/plan/recovery';
+};
+
+export type PreviewPlanRecoveryErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+};
+
+export type PreviewPlanRecoveryError =
+  PreviewPlanRecoveryErrors[keyof PreviewPlanRecoveryErrors];
+
+export type PreviewPlanRecoveryResponses = {
+  /**
+   * Modeled shortfall and recovery options. The saved plan is unchanged.
+   */
+  201: PlanRecoveryResponse;
+};
+
+export type PreviewPlanRecoveryResponse =
+  PreviewPlanRecoveryResponses[keyof PreviewPlanRecoveryResponses];
+
+export type ApplyPlanRecoveryData = {
+  body: PlanRecoveryApplyRequest;
+  path?: never;
+  query?: never;
+  url: '/plan/recovery/apply';
+};
+
+export type ApplyPlanRecoveryErrors = {
+  /**
+   * Request validation or domain validation failed.
+   */
+  400: ErrorResponse;
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: ErrorResponse;
+  /**
+   * Resource not found.
+   */
+  404: ErrorResponse;
+};
+
+export type ApplyPlanRecoveryError =
+  ApplyPlanRecoveryErrors[keyof ApplyPlanRecoveryErrors];
+
+export type ApplyPlanRecoveryResponses = {
+  /**
+   * Chosen recovery option applied to the saved plan or goal, or acknowledged as a preview-only purchase limit.
+   */
+  201: PlanRecoveryApplyResponse;
+};
+
+export type ApplyPlanRecoveryResponse =
+  ApplyPlanRecoveryResponses[keyof ApplyPlanRecoveryResponses];
 
 export type CreatePlanEntryData = {
   body: CreatePlanEntryRequest;

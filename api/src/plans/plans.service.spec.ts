@@ -34,7 +34,7 @@ describe('PlansService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     },
-    goal: { findFirst: jest.fn() },
+    goal: { findFirst: jest.fn(), update: jest.fn() },
     $transaction: jest.fn(),
   };
   const dashboard = { getStability: jest.fn() };
@@ -107,17 +107,22 @@ describe('PlansService', () => {
     });
   });
 
-  it('pauses the forecast when there is no active goal', async () => {
+  it('forecasts saved commitments when there is no active goal', async () => {
     prisma.plan.findUnique.mockResolvedValue(null);
     dashboard.getStability.mockResolvedValue({
-      ok: false,
-      message: 'No active goal found',
+      ok: true,
+      goal: null,
+      balanceIssues: [],
+      metrics: {
+        remainingObligationKobo: 0,
+        estimatedBalanceKobo: 8_000_000,
+        goalSavedKobo: 0,
+      },
     });
     await expect(service.getPlan('user_1', today)).resolves.toMatchObject({
       entries: [],
-      forecastPaused: true,
-      forecast: null,
-      balanceIssues: ['No active goal found'],
+      forecastPaused: false,
+      balanceIssues: [],
     });
   });
 
@@ -344,5 +349,165 @@ describe('PlansService', () => {
     expect(prisma.planEntry.findFirst).toHaveBeenCalledWith({
       where: { id: 'missing', userId: 'user_1' },
     });
+  });
+
+  it('previews recovery and applies pause, trim, and purchase-limit options', async () => {
+    prisma.plan.findUnique.mockResolvedValue({
+      updatedAt: today,
+      entries: [stored],
+    });
+    dashboard.getStability.mockResolvedValue({
+      ok: true,
+      goal: {
+        name: 'School fees',
+        dueDate: '2027-02-08T00:00:00.000Z',
+        amountTotalKobo: 9_000_000,
+        id: 'goal_1',
+      },
+      balanceIssues: [],
+      metrics: {
+        remainingObligationKobo: 9_000_000,
+        estimatedBalanceKobo: 12_000_000,
+        goalSavedKobo: 0,
+      },
+    });
+    const preview = await service.previewRecovery(
+      'user_1',
+      { kind: 'existing_shortfall' },
+      today,
+    );
+    expect(preview.options.length).toBeGreaterThan(0);
+
+    prisma.planEntry.findFirst.mockResolvedValue(stored);
+    prisma.planEntry.update.mockResolvedValue(stored);
+    prisma.plan.update.mockResolvedValue({});
+    prisma.planEntry.delete.mockResolvedValue(stored);
+    const pause = preview.options.find((option) => option.kind === 'pause');
+    if (pause) {
+      await expect(
+        service.applyRecovery(
+          'user_1',
+          { optionId: pause.id, kind: 'existing_shortfall' },
+          today,
+        ),
+      ).resolves.toMatchObject({ ok: true });
+    }
+    const trim = preview.options.find((option) => option.kind === 'trim');
+    if (trim) {
+      await expect(
+        service.applyRecovery(
+          'user_1',
+          { optionId: trim.id, kind: 'existing_shortfall' },
+          today,
+        ),
+      ).resolves.toMatchObject({ ok: true });
+    }
+    const purchase = preview.options.find(
+      (option) => option.kind === 'purchase_limit',
+    );
+    if (purchase) {
+      await expect(
+        service.applyRecovery(
+          'user_1',
+          { optionId: purchase.id, kind: 'existing_shortfall' },
+          today,
+        ),
+      ).resolves.toMatchObject({ ok: true });
+    }
+    await expect(
+      service.applyRecovery(
+        'user_1',
+        { optionId: 'missing', kind: 'existing_shortfall' },
+        today,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const reschedule = preview.options.find(
+      (option) => option.kind === 'reschedule',
+    );
+    if (reschedule) {
+      await expect(
+        service.applyRecovery(
+          'user_1',
+          { optionId: reschedule.id, kind: 'existing_shortfall' },
+          today,
+        ),
+      ).resolves.toMatchObject({ ok: true });
+    }
+    prisma.goal.update.mockResolvedValue({});
+    const shift = preview.options.find(
+      (option) => option.kind === 'shift_target',
+    );
+    if (shift) {
+      await expect(
+        service.applyRecovery(
+          'user_1',
+          { optionId: shift.id, kind: 'existing_shortfall' },
+          today,
+        ),
+      ).resolves.toMatchObject({ ok: true });
+    }
+
+    prisma.planEntry.findFirst.mockResolvedValue({
+      ...stored,
+      cadence: 'monthly',
+    });
+    const pauseMonthly = preview.options.find(
+      (option) => option.kind === 'pause',
+    );
+    if (pauseMonthly) {
+      await service.applyRecovery(
+        'user_1',
+        { optionId: pauseMonthly.id, kind: 'existing_shortfall' },
+        today,
+      );
+    }
+    prisma.planEntry.findFirst.mockResolvedValue(null);
+    if (pauseMonthly) {
+      await expect(
+        service.applyRecovery(
+          'user_1',
+          { optionId: pauseMonthly.id, kind: 'existing_shortfall' },
+          today,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    }
+  });
+
+  it('rejects recovery when the forecast is paused', async () => {
+    prisma.plan.findUnique.mockResolvedValue(null);
+    dashboard.getStability.mockResolvedValue({
+      ok: true,
+      goal: null,
+      balanceIssues: ['Check balances'],
+      metrics: {
+        remainingObligationKobo: 0,
+        estimatedBalanceKobo: 0,
+        goalSavedKobo: 0,
+      },
+    });
+    await expect(
+      service.previewRecovery('user_1', { kind: 'existing_shortfall' }, today),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects an incomplete recovery scenario', async () => {
+    prisma.plan.findUnique.mockResolvedValue({
+      updatedAt: today,
+      entries: [],
+    });
+    dashboard.getStability.mockResolvedValue({
+      ok: true,
+      goal: null,
+      balanceIssues: [],
+      metrics: {
+        remainingObligationKobo: 0,
+        estimatedBalanceKobo: 8_000_000,
+        goalSavedKobo: 0,
+      },
+    });
+    await expect(
+      service.previewRecovery('user_1', { kind: 'missed_income' }, today),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

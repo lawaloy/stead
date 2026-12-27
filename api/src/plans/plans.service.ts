@@ -16,6 +16,11 @@ import { forecastPlan, gapChangeExplanation } from './forecast';
 import { PlanCashService } from './plan-cash.service';
 import type { CreatePlanEntryDto } from './dto/create-plan-entry.dto';
 import type { UpdatePlanEntryDto } from './dto/update-plan-entry.dto';
+import type { RecoveryApplyDto } from './dto/recovery.dto';
+import type { RecoveryPreviewDto } from './dto/recovery.dto';
+import { addUtcDays } from './dates';
+import { buildRecoveryPreview } from './recovery';
+import type { PlanRecoveryResponse } from '../contracts/generated/types.gen';
 
 const KINDS = new Set(['income', 'essential', 'repayment', 'goal']);
 const CADENCES = new Set(['one_off', 'biweekly', 'monthly']);
@@ -39,7 +44,9 @@ export class PlansService {
     const todayOn = utcDate(today);
     const snapshot = await this.dashboard.getStability(userId, today);
     const goalDueOn =
-      snapshot.ok === true ? snapshot.goal.dueDate.slice(0, 10) : null;
+      snapshot.ok === true && snapshot.goal
+        ? snapshot.goal.dueDate.slice(0, 10)
+        : null;
     const cash = await this.planCash.snapshot(userId, today, goalDueOn);
     const occurrences = cash.unmatchedOccurrences;
 
@@ -65,12 +72,12 @@ export class PlansService {
     }
 
     const forecastSnapshot = {
-      goalName: snapshot.goal.name,
-      goalDueOn: snapshot.goal.dueDate.slice(0, 10),
+      goalName: snapshot.goal?.name ?? 'Saved commitments',
+      goalDueOn: snapshot.goal?.dueDate.slice(0, 10) ?? todayOn,
       remainingObligationKobo: snapshot.metrics.remainingObligationKobo,
       estimatedBalanceKobo: snapshot.metrics.estimatedBalanceKobo,
       goalSavedKobo: snapshot.metrics.goalSavedKobo,
-      goalTotalKobo: snapshot.goal.amountTotalKobo,
+      goalTotalKobo: snapshot.goal?.amountTotalKobo ?? 0,
     };
     const forecast = forecastPlan({
       snapshot: forecastSnapshot,
@@ -117,6 +124,120 @@ export class PlansService {
       forecastPaused: false,
       balanceIssues: [],
       forecast,
+    };
+  }
+
+  async previewRecovery(
+    userId: string,
+    dto: RecoveryPreviewDto,
+    today = new Date(),
+  ): Promise<PlanRecoveryResponse> {
+    const plan = await this.getPlan(userId, today);
+    if (plan.forecastPaused || !plan.forecast) {
+      throw new BadRequestException(
+        plan.balanceIssues[0] ||
+          'Check balances before recovering a changed plan.',
+      );
+    }
+    const snapshot = await this.dashboard.getStability(userId, today);
+    if (snapshot.ok !== true) {
+      throw new BadRequestException(snapshot.message);
+    }
+    const preview = buildRecoveryPreview({
+      snapshot: {
+        goalName: snapshot.goal?.name ?? 'Saved commitments',
+        goalDueOn: snapshot.goal?.dueDate.slice(0, 10) ?? utcDate(today),
+        remainingObligationKobo: snapshot.metrics.remainingObligationKobo,
+        estimatedBalanceKobo: snapshot.metrics.estimatedBalanceKobo,
+        goalSavedKobo: snapshot.metrics.goalSavedKobo,
+        goalTotalKobo: snapshot.goal?.amountTotalKobo ?? 0,
+      },
+      today: utcDate(today),
+      horizonEnd: plan.forecast.horizonEnd,
+      occurrences: plan.occurrences,
+      scenario: dto,
+    });
+    if ('error' in preview) throw new BadRequestException(preview.error);
+    return {
+      scenario: dto.kind,
+      baseline: preview.baseline,
+      projected: preview.projected,
+      gap: preview.gap ?? null,
+      options: preview.options,
+    };
+  }
+
+  async applyRecovery(
+    userId: string,
+    dto: RecoveryApplyDto,
+    today = new Date(),
+  ) {
+    const preview = await this.previewRecovery(userId, dto, today);
+    const option = preview.options.find((item) => item.id === dto.optionId);
+    if (!option) {
+      throw new BadRequestException(
+        'Choose a recovery option from the preview.',
+      );
+    }
+    if (option.kind === 'purchase_limit') {
+      return {
+        ok: true as const,
+        applied: option,
+        plan: await this.getPlan(userId, today),
+      };
+    }
+    if (option.kind === 'shift_target') {
+      const snapshot = await this.dashboard.getStability(userId, today);
+      if (snapshot.ok !== true || !snapshot.goal || !option.goalDueOn) {
+        throw new BadRequestException(
+          'Set an active goal before shifting its date.',
+        );
+      }
+      await this.prisma.goal.update({
+        where: { id: snapshot.goal.id },
+        data: { dueDate: parseUtcDate(option.goalDueOn) as Date },
+      });
+      return {
+        ok: true as const,
+        applied: option,
+        plan: await this.getPlan(userId, today),
+      };
+    }
+    if (!option.planEntryId) {
+      throw new BadRequestException('That recovery option cannot be applied.');
+    }
+    const entry = await this.prisma.planEntry.findFirst({
+      where: { id: option.planEntryId, userId },
+    });
+    if (!entry) throw new NotFoundException('Plan entry not found');
+    if (option.kind === 'trim' && option.amountKobo) {
+      await this.updateEntry(userId, entry.id, {
+        amountKobo: option.amountKobo,
+      });
+    } else if (option.kind === 'pause') {
+      if (entry.cadence === 'one_off') {
+        await this.deleteEntry(userId, entry.id);
+      } else {
+        const occurrenceOn = option.id.split(':')[2] ?? utcDate(entry.dueOn);
+        const endsOn = addUtcDays(occurrenceOn, -1);
+        if (endsOn < utcDate(entry.startsOn)) {
+          await this.deleteEntry(userId, entry.id);
+        } else {
+          await this.updateEntry(userId, entry.id, { endsOn });
+        }
+      }
+    } else if (option.kind === 'reschedule' && option.dueOn) {
+      await this.updateEntry(userId, entry.id, {
+        dueOn: option.dueOn,
+        startsOn: option.dueOn,
+      });
+    } else {
+      throw new BadRequestException('That recovery option cannot be applied.');
+    }
+    return {
+      ok: true as const,
+      applied: option,
+      plan: await this.getPlan(userId, today),
     };
   }
 

@@ -143,7 +143,8 @@ const BottomNav = () => {
           const active =
             pathname === item.match ||
             pathname.endsWith(item.match) ||
-            (item.match === '/dashboard' && pathname.includes('what-if'));
+            (item.match === '/dashboard' &&
+              (pathname.includes('what-if') || pathname.includes('recover')));
           const color = active ? steadTheme.white : '#c5ddd9';
           return (
             <Pressable
@@ -205,6 +206,14 @@ export default function AppLayout() {
           />
           <Stack.Screen
             name="what-if"
+            options={{
+              title: '',
+              headerBackVisible: false,
+              headerLeft: () => <HeaderBack />,
+            }}
+          />
+          <Stack.Screen
+            name="recover"
             options={{
               title: '',
               headerBackVisible: false,

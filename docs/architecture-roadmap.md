@@ -83,7 +83,8 @@ disclosures, financial data providers and obligation templates for each
 
 The following design supports the [product milestones](project-status.md#active-product-milestone)
 within the existing API and PostgreSQL deployment. The [current calculation](readiness-alerts.md#dashboard-estimates)
-uses reconciled accounts, one active goal and a temporary mobile preview.
+uses reconciled accounts, one active goal, and a server forecast that matches
+the mobile preview.
 
 - **Accounts and recorded activity.** Each account stores its owner, opening
   amount and date, latest customer-supplied closing check and coverage.
