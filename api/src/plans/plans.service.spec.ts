@@ -526,12 +526,11 @@ describe('PlansService', () => {
       today,
     );
     expect(applied).toMatchObject({ ok: true });
-    expect(prisma.planEntry.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          endsOn: new Date('2027-01-31T00:00:00.000Z'),
-        }),
-      }),
+    const updateCalls = prisma.planEntry.update.mock.calls as Array<
+      [{ data?: { endsOn?: Date } }]
+    >;
+    expect(updateCalls[0]?.[0].data?.endsOn).toEqual(
+      new Date('2027-01-31T00:00:00.000Z'),
     );
     expect(prisma.planEntry.delete).not.toHaveBeenCalled();
 
