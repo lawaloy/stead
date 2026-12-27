@@ -474,6 +474,79 @@ describe('PlansService', () => {
     }
   });
 
+  it('ends a monthly series from the paused date and refuses recurring reschedule', async () => {
+    const monthly = {
+      ...stored,
+      cadence: 'monthly' as const,
+      startsOn: new Date('2026-01-01T00:00:00.000Z'),
+      dueOn: new Date('2026-01-01T00:00:00.000Z'),
+      name: 'Rent',
+    };
+    const rent = (occurrenceOn: string) => ({
+      entryId: 'entry_1',
+      kind: 'essential' as const,
+      name: 'Rent',
+      amountKobo: 2_000_000,
+      date: occurrenceOn,
+      occurrenceOn,
+      overdue: false,
+    });
+    prisma.plan.findUnique.mockResolvedValue({
+      updatedAt: today,
+      entries: [monthly],
+    });
+    dashboard.getStability.mockResolvedValue({
+      ok: true,
+      goal: null,
+      balanceIssues: [],
+      metrics: {
+        remainingObligationKobo: 0,
+        estimatedBalanceKobo: 1_500_000,
+        goalSavedKobo: 0,
+      },
+    });
+    planCash.snapshot.mockResolvedValue({
+      unmatchedOccurrences: [
+        rent('2027-02-01'),
+        rent('2027-03-01'),
+        rent('2027-04-01'),
+      ],
+      occurrences: [rent('2027-02-01'), rent('2027-03-01'), rent('2027-04-01')],
+      matches: [],
+      matchSuggestions: [],
+      horizonEnd: '2027-05-02',
+    });
+    prisma.planEntry.findFirst.mockResolvedValue(monthly);
+    prisma.planEntry.update.mockResolvedValue(monthly);
+    prisma.plan.update.mockResolvedValue({});
+
+    const applied = await service.applyRecovery(
+      'user_1',
+      { optionId: 'pause:entry_1:2027-02-01', kind: 'existing_shortfall' },
+      today,
+    );
+    expect(applied).toMatchObject({ ok: true });
+    expect(prisma.planEntry.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          endsOn: new Date('2027-01-31T00:00:00.000Z'),
+        }),
+      }),
+    );
+    expect(prisma.planEntry.delete).not.toHaveBeenCalled();
+
+    await expect(
+      service.applyRecovery(
+        'user_1',
+        {
+          optionId: 'reschedule:entry_1:2027-02-01',
+          kind: 'existing_shortfall',
+        },
+        today,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('rejects recovery when the forecast is paused', async () => {
     prisma.plan.findUnique.mockResolvedValue(null);
     dashboard.getStability.mockResolvedValue({

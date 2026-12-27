@@ -155,6 +155,10 @@ export class PlansService {
       today: utcDate(today),
       horizonEnd: plan.forecast.horizonEnd,
       occurrences: plan.occurrences,
+      cadences: plan.entries.map((entry) => ({
+        id: entry.id,
+        cadence: entry.cadence,
+      })),
       scenario: dto,
     });
     if ('error' in preview) throw new BadRequestException(preview.error);
@@ -227,6 +231,11 @@ export class PlansService {
         }
       }
     } else if (option.kind === 'reschedule' && option.dueOn) {
+      if (entry.cadence !== 'one_off') {
+        throw new BadRequestException(
+          'Reschedule a recurring commitment from Plan instead of Recover.',
+        );
+      }
       await this.updateEntry(userId, entry.id, {
         dueOn: option.dueOn,
         startsOn: option.dueOn,
