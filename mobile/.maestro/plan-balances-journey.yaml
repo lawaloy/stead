@@ -73,6 +73,11 @@ env:
     file: input-text.yaml
     env:
       TEXT: '5000'
+- scrollUntilVisible:
+    element: Plan entry date day
+    timeout: 40000
+    visibilityPercentage: 50
+    centerElement: true
 - tapOn:
     text: Plan entry date day
 - runFlow:
