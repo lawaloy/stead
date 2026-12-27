@@ -63,7 +63,11 @@ env:
     file: input-text.yaml
     env:
       TEXT: Journey groceries
-- hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - hideKeyboard
 - assertVisible: Journey groceries
 - tapOn:
     text: Plan entry amount in naira
@@ -78,7 +82,11 @@ env:
     file: input-text.yaml
     env:
       TEXT: '5000'
-- hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - hideKeyboard
 - scrollUntilVisible:
     element:
       text: Plan entry date day
@@ -106,7 +114,11 @@ env:
     file: input-text.yaml
     env:
       TEXT: ${TODAY_YEAR}
-- hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - hideKeyboard
 - scrollUntilVisible:
     element: Save entry
     timeout: 40000
