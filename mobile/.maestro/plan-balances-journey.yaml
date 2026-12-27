@@ -96,12 +96,41 @@ env:
     file: input-text.yaml
     env:
       TEXT: ${TODAY_YEAR}
+# iOS character input does not hide the keyboard. Tap the form title so
+# Save entry is not under the number pad, matching Add Transaction / Create
+# a goal in the other journeys.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: New entry
+      - waitForAnimationToEnd
 - scrollUntilVisible:
     element: Save entry
     timeout: 40000
     visibilityPercentage: 100
     centerElement: true
 - tapOn: Save entry
+# Save entry stays labeled while the request is in flight, but the button
+# disables until it settles. Re-tap only while it is still enabled.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          notVisible: New entry
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap Save entry after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible:
+        text: Save entry
+        enabled: true
+      notVisible: Journey groceries
+    commands:
+      - tapOn: Save entry
 - extendedWaitUntil:
     notVisible: New entry
     timeout: 60000
