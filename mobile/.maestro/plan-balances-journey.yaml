@@ -73,6 +73,12 @@ env:
     file: input-text.yaml
     env:
       TEXT: '5000'
+- scrollUntilVisible:
+    element:
+      text: Plan entry date day
+    timeout: 40000
+    visibilityPercentage: 50
+    centerElement: true
 - tapOn:
     text: Plan entry date day
 - runFlow:
@@ -97,6 +103,10 @@ env:
     visibilityPercentage: 100
     centerElement: true
 - tapOn: Save entry
+- scrollUntilVisible:
+    element: Journey groceries
+    timeout: 60000
+    visibilityPercentage: 50
 - extendedWaitUntil:
     visible: Journey groceries
     timeout: 60000
@@ -135,25 +145,39 @@ env:
 - tapOn:
     id: nav-plan
 - extendedWaitUntil:
-    visible: Journey groceries
+    visible: Your plan
     timeout: 60000
+- scrollUntilVisible:
+    element: Possible payment matches
+    timeout: 60000
+    visibilityPercentage: 50
+- scrollUntilVisible:
+    element: Match Journey groceries
+    timeout: 40000
+    visibilityPercentage: 50
+    centerElement: true
+- tapOn: Match Journey groceries
 - runFlow:
+    label: Re-tap Match after a dropped iOS simulator touch
     when:
-      visible: Possible payment matches
+      platform: iOS
+      visible: Match Journey groceries
+      notVisible: Matched payments
     commands:
       - tapOn: Match Journey groceries
-      - runFlow:
-          label: Re-tap Match after a dropped iOS simulator touch
-          when:
-            platform: iOS
-            visible: Match Journey groceries
-            notVisible: Matched payments
-          commands:
-            - tapOn: Match Journey groceries
+- scrollUntilVisible:
+    element: Matched payments
+    timeout: 60000
+    visibilityPercentage: 50
 - extendedWaitUntil:
     visible: Matched payments
     timeout: 60000
 - assertVisible: Journey groceries matched once
+- scrollUntilVisible:
+    element: Journey groceries
+    timeout: 40000
+    visibilityPercentage: 50
+- assertVisible: Journey groceries
 
 - tapOn:
     id: nav-dashboard
