@@ -29,6 +29,18 @@ appId: com.lawaloy.stead
             - waitForAnimationToEnd
             - extendedWaitUntil:
                 visible: 'On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
+                timeout: 8000
+                optional: true
+            - runFlow:
+                label: Re-tap Browse after a dropped iOS simulator touch
+                when:
+                  visible: 'No Recents|Recents'
+                  notVisible: 'On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
+                commands:
+                  - tapOn: Browse
+                  - waitForAnimationToEnd
+            - extendedWaitUntil:
+                visible: 'On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
                 timeout: 30000
       - runFlow:
           when:
@@ -36,6 +48,18 @@ appId: com.lawaloy.stead
           commands:
             - tapOn: On My iPhone
             - waitForAnimationToEnd
+            - extendedWaitUntil:
+                visible: 'Pilot (CSV|PDF)(,.*)?'
+                timeout: 8000
+                optional: true
+            - runFlow:
+                label: Re-tap On My iPhone after a dropped iOS simulator touch
+                when:
+                  visible: On My iPhone
+                  notVisible: 'Pilot (CSV|PDF)(,.*)?'
+                commands:
+                  - tapOn: On My iPhone
+                  - waitForAnimationToEnd
             - extendedWaitUntil:
                 visible: 'Pilot (CSV|PDF)(,.*)?'
                 timeout: 30000
