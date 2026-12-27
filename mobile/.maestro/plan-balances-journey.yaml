@@ -1,9 +1,6 @@
 appId: com.lawaloy.stead
 env:
   TEST_PHONE_DISPLAY: '0803 000 0001'
-  TODAY_DAY: '01'
-  TODAY_MONTH: '01'
-  TODAY_YEAR: '2027'
 ---
 # Runs after the critical journey, while the same account still exists and is
 # signed out. Plan, balances, and payment matching stay in their own Maestro
@@ -81,18 +78,21 @@ env:
     centerElement: true
 - tapOn:
     text: Plan entry date day
+- eraseText
 - runFlow:
     file: input-text.yaml
     env:
       TEXT: ${TODAY_DAY}
 - tapOn:
     text: Plan entry date month
+- eraseText
 - runFlow:
     file: input-text.yaml
     env:
       TEXT: ${TODAY_MONTH}
 - tapOn:
     text: Plan entry date year
+- eraseText
 - runFlow:
     file: input-text.yaml
     env:
@@ -103,6 +103,9 @@ env:
     visibilityPercentage: 100
     centerElement: true
 - tapOn: Save entry
+- extendedWaitUntil:
+    notVisible: New entry
+    timeout: 60000
 - scrollUntilVisible:
     element: Journey groceries
     timeout: 60000
