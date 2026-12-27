@@ -33,12 +33,17 @@ env:
     element: Save preferences
     timeout: 40000
     visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
+# The floating tab bar covers the lower viewport. A 100% visible Save
+# preferences button can still sit under Alerts, so Maestro taps (201, 833)
+# and the press never reaches onPress. Center the button before tapping.
 - tapOn: Save preferences
-# iOS simulator touches can be dropped the same way as Request OTP: the tap
-# completes, but onPress never runs and no preferences PATCH is sent. Wait
-# briefly for the saved status, then tap once more only while the idle Save
-# preferences button is still enabled. An accepted tap renders Saving...
-# until the request settles, and a completed save shows Preferences saved.
+# iOS simulator touches can also be dropped: the tap completes, but onPress
+# never runs and no preferences PATCH is sent. Wait briefly for the saved
+# status, then tap once more only while the idle Save preferences button is
+# still enabled. An accepted tap renders Saving... until the request settles,
+# and a completed save shows Preferences saved.
 - runFlow:
     when:
       platform: iOS
@@ -56,6 +61,12 @@ env:
         enabled: true
       notVisible: Preferences saved
     commands:
+      - scrollUntilVisible:
+          element: Save preferences
+          timeout: 40000
+          visibilityPercentage: 100
+          centerElement: true
+      - waitForAnimationToEnd
       - tapOn: Save preferences
 - extendedWaitUntil:
     visible: Preferences saved
@@ -116,6 +127,12 @@ env:
     visibilityPercentage: 100
 - tapOn: Product analytics
 - tapOn: Product research
+- scrollUntilVisible:
+    element: Save consent choices
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
 - tapOn: Save consent choices
 - runFlow:
     when:
@@ -134,6 +151,12 @@ env:
         enabled: true
       notVisible: Consent choices saved
     commands:
+      - scrollUntilVisible:
+          element: Save consent choices
+          timeout: 40000
+          visibilityPercentage: 100
+          centerElement: true
+      - waitForAnimationToEnd
       - tapOn: Save consent choices
 - scrollUntilVisible:
     element: Consent choices saved
@@ -173,6 +196,12 @@ env:
 - assertVisible:
     id: account-delete-confirmation
     text: DELETE
+- scrollUntilVisible:
+    element: Delete account permanently
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
 - tapOn: Delete account permanently
 - runFlow:
     when:
@@ -189,6 +218,12 @@ env:
       visible: Delete account permanently
       notVisible: Permanently delete account?
     commands:
+      - scrollUntilVisible:
+          element: Delete account permanently
+          timeout: 40000
+          visibilityPercentage: 100
+          centerElement: true
+      - waitForAnimationToEnd
       - tapOn: Delete account permanently
 - tapOn: Delete permanently
 - runFlow:
