@@ -327,6 +327,16 @@ assert.ok(
   'Simulator preparation must allow at least the full iOS driver startup budget.',
 );
 assert.match(
+  TOOLCHAIN.IOS_APP_PREFLIGHT_LAUNCH_TIMEOUT_MS,
+  /^\d+$/,
+  'The shared iOS preflight launch deadline must be milliseconds.',
+);
+assert.ok(
+  Number(TOOLCHAIN.IOS_APP_PREFLIGHT_LAUNCH_TIMEOUT_MS) <
+    Number(TOOLCHAIN.IOS_SIMULATOR_PREPARATION_TIMEOUT_MS),
+  'A hung preflight launch must fail before the simulator preparation deadline.',
+);
+assert.match(
   nativeRunner,
   /\{ resetState = true \}[\s\S]*if \(appId && resetState\)[\s\S]*shutdown before reset[\s\S]*state reset[\s\S]*boot after reset[\s\S]*boot readiness[\s\S]*app installation/,
   'iOS journeys must reset persistent simulators before Maestro starts XCTest.',

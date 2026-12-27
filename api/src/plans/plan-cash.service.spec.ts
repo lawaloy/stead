@@ -95,6 +95,14 @@ describe('PlanCashService', () => {
     );
     await expect(service.reconcile('user_1', today)).resolves.toEqual([]);
 
+    prisma.planPaymentMatch.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('fk', {
+        code: 'P2003',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(service.reconcile('user_1', today)).rejects.toThrow('fk');
+
     prisma.planPaymentMatch.create.mockRejectedValueOnce(new Error('write'));
     await expect(service.reconcile('user_1', today)).rejects.toThrow('write');
   });
@@ -197,9 +205,21 @@ describe('PlanCashService', () => {
     await expect(service.unmatch('user_1', 'missing')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+    expect(prisma.planPaymentMatch.delete).toHaveBeenCalledWith({
+      where: { id: 'match_1' },
+    });
   });
 
   it('rejects unsupported stored match sources and plan entries', async () => {
+    expect(
+      service.serializeMatch({
+        id: 'match_1',
+        transactionId: 'txn_1',
+        planEntryId: 'loan',
+        occurrenceOn,
+        source: 'auto',
+      }),
+    ).toMatchObject({ source: 'auto' });
     expect(() =>
       service.serializeMatch({
         id: 'match_1',
@@ -216,5 +236,26 @@ describe('PlanCashService', () => {
     await expect(
       service.snapshot('user_1', today, null),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects unsupported plan kinds and cadences separately and honors endsOn', async () => {
+    prisma.planEntry.findMany.mockResolvedValueOnce([
+      { ...loan, kind: 'other' as never },
+    ]);
+    await expect(service.snapshot('user_1', today, null)).rejects.toThrow(
+      'Unsupported plan entry.',
+    );
+    prisma.planEntry.findMany.mockResolvedValueOnce([
+      { ...loan, cadence: 'yearly' as never },
+    ]);
+    await expect(service.snapshot('user_1', today, null)).rejects.toThrow(
+      'Unsupported plan entry.',
+    );
+    prisma.planPaymentMatch.create.mockResolvedValue({});
+    prisma.planEntry.findMany.mockResolvedValueOnce([
+      { ...loan, endsOn: new Date('2027-12-01T00:00:00.000Z') },
+    ]);
+    const ended = await service.snapshot('user_1', today, null);
+    expect(ended.horizonEnd).toEqual('2027-05-17');
   });
 });

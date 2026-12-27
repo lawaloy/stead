@@ -3,13 +3,59 @@ appId: com.lawaloy.stead
 - runFlow:
     file: pick-statement.yaml
     env: { FORMAT: CSV, EXT: csv }
+- runFlow:
+    when:
+      notVisible: Review before importing
+    commands:
+      - runFlow:
+          file: pick-statement.yaml
+          env: { FORMAT: CSV, EXT: csv }
+- assertVisible: Review before importing
 - assertVisible: '2 ready to import .* 0 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
+    centerElement: true
+# Import starts unlinked. iOS Maestro reports every React Native checkbox as
+# unchecked, so wait for the linked accessibility label instead of checked:.
 - tapOn: Link imported transactions to Native journey goal
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Linked imported transactions to Native journey goal
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap goal link after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Link imported transactions to Native journey goal
+      notVisible: Linked imported transactions to Native journey goal
+    commands:
+      - tapOn: Link imported transactions to Native journey goal
+- extendedWaitUntil:
+    visible: Linked imported transactions to Native journey goal
+    timeout: 20000
 - scrollUntilVisible:
     element: CSV row 3 Statement groceries
+    centerElement: true
 - tapOn: CSV row 3 Statement groceries
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Import 1 selected
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap groceries row after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Import 2 selected
+    commands:
+      - tapOn: CSV row 3 Statement groceries
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected
@@ -17,8 +63,13 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
+- assertVisible: Statement salary
 - tapOn:
     id: nav-dashboard
+- extendedWaitUntil:
+    visible:
+      id: dashboard-refresh
+    timeout: 60000
 - scrollUntilVisible:
     element: '₦120,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:
@@ -29,10 +80,38 @@ appId: com.lawaloy.stead
 - runFlow:
     file: pick-statement.yaml
     env: { FORMAT: CSV, EXT: csv }
+- runFlow:
+    when:
+      notVisible: Review before importing
+    commands:
+      - runFlow:
+          file: pick-statement.yaml
+          env: { FORMAT: CSV, EXT: csv }
+- assertVisible: Review before importing
 - assertVisible: '1 ready to import .* 1 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
+    centerElement: true
 - tapOn: Link imported transactions to Native journey goal
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Linked imported transactions to Native journey goal
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap goal link after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Link imported transactions to Native journey goal
+      notVisible: Linked imported transactions to Native journey goal
+    commands:
+      - tapOn: Link imported transactions to Native journey goal
+- extendedWaitUntil:
+    visible: Linked imported transactions to Native journey goal
+    timeout: 20000
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected
@@ -40,8 +119,13 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
+- assertVisible: Statement groceries
 - tapOn:
     id: nav-dashboard
+- extendedWaitUntil:
+    visible:
+      id: dashboard-refresh
+    timeout: 60000
 # (120,000 salary - 24,000 groceries) / 1,200,000 goal = 8%.
 # Counting salary twice or silently dropping the debit gives a different result.
 - scrollUntilVisible:
@@ -54,10 +138,38 @@ appId: com.lawaloy.stead
 - runFlow:
     file: pick-statement.yaml
     env: { FORMAT: PDF, EXT: pdf }
+- runFlow:
+    when:
+      notVisible: Review before importing
+    commands:
+      - runFlow:
+          file: pick-statement.yaml
+          env: { FORMAT: PDF, EXT: pdf }
+- assertVisible: Review before importing
 - assertVisible: '1 ready to import .* 2 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
+    centerElement: true
 - tapOn: Link imported transactions to Native journey goal
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Linked imported transactions to Native journey goal
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap goal link after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Link imported transactions to Native journey goal
+      notVisible: Linked imported transactions to Native journey goal
+    commands:
+      - tapOn: Link imported transactions to Native journey goal
+- extendedWaitUntil:
+    visible: Linked imported transactions to Native journey goal
+    timeout: 20000
 - scrollUntilVisible:
     element: Import 1 selected
 - tapOn: Import 1 selected
@@ -65,8 +177,13 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
+- assertVisible: Statement transport
 - tapOn:
     id: nav-dashboard
+- extendedWaitUntil:
+    visible:
+      id: dashboard-refresh
+    timeout: 60000
 - scrollUntilVisible:
     element: '₦84,000.00 set aside · ₦1,200,000.00 goal'
 - extendedWaitUntil:

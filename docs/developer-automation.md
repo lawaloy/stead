@@ -107,6 +107,8 @@ process watchdog allows that startup budget plus `MAESTRO_FLOW_TIMEOUT_MS` for
 the journey; app assertions keep their own limits.
 `IOS_SIMULATOR_PREPARATION_TIMEOUT_MS` bounds
 the complete boot/install/warm-up sequence, including its one recovery.
+`IOS_APP_PREFLIGHT_LAUNCH_TIMEOUT_MS` bounds each pre-Maestro app launch so a
+hung `simctl launch` still leaves time for that recovery.
 Before an iOS journey, the runner erases and reboots the simulator, installs
 the app, verifies one launch, and terminates it before Maestro starts XCTest.
 The Maestro flow must not clear iOS state or the keychain after that point:

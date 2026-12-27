@@ -156,6 +156,11 @@ describe('transaction import screen', () => {
           name: 'Link imported transactions to Rent',
         }),
       );
+      expect(
+        screen.getByRole('checkbox', {
+          name: 'Linked imported transactions to Rent',
+        }),
+      ).toBeChecked();
       await fireEvent.press(
         screen.getByRole('button', { name: 'Import 1 selected' }),
       );

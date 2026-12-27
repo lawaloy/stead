@@ -33,7 +33,41 @@ env:
     element: Save preferences
     timeout: 40000
     visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
+# The floating tab bar covers the lower viewport. A 100% visible Save
+# preferences button can still sit under Alerts, so Maestro taps (201, 833)
+# and the press never reaches onPress. Center the button before tapping.
 - tapOn: Save preferences
+# iOS simulator touches can also be dropped: the tap completes, but onPress
+# never runs and no preferences PATCH is sent. Wait briefly for the saved
+# status, then tap once more only while the idle Save preferences button is
+# still enabled. An accepted tap renders Saving... until the request settles,
+# and a completed save shows Preferences saved.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Preferences saved
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap Save preferences after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible:
+        text: Save preferences
+        enabled: true
+      notVisible: Preferences saved
+    commands:
+      - scrollUntilVisible:
+          element: Save preferences
+          timeout: 40000
+          visibilityPercentage: 100
+          centerElement: true
+      - waitForAnimationToEnd
+      - tapOn: Save preferences
 - extendedWaitUntil:
     visible: Preferences saved
     timeout: 60000
@@ -61,6 +95,27 @@ env:
     id: account-display-name
     text: Pilot
 - tapOn: Save profile
+# Save profile stays labeled while the request is in flight, but the button
+# disables until it settles. Re-tap only while it is still enabled and
+# Profile saved is not showing.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Profile saved
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap Save profile after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible:
+        text: Save profile
+        enabled: true
+      notVisible: Profile saved
+    commands:
+      - tapOn: Save profile
 - scrollUntilVisible:
     element: Profile saved
     timeout: 60000
@@ -72,7 +127,37 @@ env:
     visibilityPercentage: 100
 - tapOn: Product analytics
 - tapOn: Product research
+- scrollUntilVisible:
+    element: Save consent choices
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
 - tapOn: Save consent choices
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Consent choices saved
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap Save consent choices after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible:
+        text: Save consent choices
+        enabled: true
+      notVisible: Consent choices saved
+    commands:
+      - scrollUntilVisible:
+          element: Save consent choices
+          timeout: 40000
+          visibilityPercentage: 100
+          centerElement: true
+      - waitForAnimationToEnd
+      - tapOn: Save consent choices
 - scrollUntilVisible:
     element: Consent choices saved
     timeout: 60000
@@ -111,8 +196,52 @@ env:
 - assertVisible:
     id: account-delete-confirmation
     text: DELETE
+- scrollUntilVisible:
+    element: Delete account permanently
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
 - tapOn: Delete account permanently
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Permanently delete account?
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap Delete account after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Delete account permanently
+      notVisible: Permanently delete account?
+    commands:
+      - scrollUntilVisible:
+          element: Delete account permanently
+          timeout: 40000
+          visibilityPercentage: 100
+          centerElement: true
+      - waitForAnimationToEnd
+      - tapOn: Delete account permanently
 - tapOn: Delete permanently
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Stead Login
+          timeout: 8000
+          optional: true
+- runFlow:
+    label: Re-tap Delete permanently after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Delete permanently
+      notVisible: Stead Login
+    commands:
+      - tapOn: Delete permanently
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 60000
