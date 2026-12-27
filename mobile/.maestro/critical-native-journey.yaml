@@ -100,6 +100,17 @@ env:
     timeout: 60000
 - tapOn:
     id: nav-activity
+- runFlow:
+    label: Re-tap Activity after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Add Transaction
+    commands:
+      - tapOn:
+          id: nav-activity
+- extendedWaitUntil:
+    visible: Check balances
+    timeout: 60000
 - scrollUntilVisible:
     element: Native journey income
     timeout: 40000

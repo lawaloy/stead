@@ -158,6 +158,14 @@ env:
 
 - tapOn:
     id: nav-plan
+- runFlow:
+    label: Re-tap Plan after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Add Transaction
+    commands:
+      - tapOn:
+          id: nav-plan
 - extendedWaitUntil:
     visible: Your plan
     timeout: 60000
