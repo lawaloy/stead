@@ -63,12 +63,16 @@ env:
     file: input-text.yaml
     env:
       TEXT: Journey groceries
+# iOS character input does not hide the keyboard. Tap the form title so the
+# amount field is not under the pad, matching Add Transaction in the other
+# journeys. Do not assert the TextInput value as "Journey groceries": the
+# accessibility label is Plan entry name, and hideKeyboard on Android is Back.
 - runFlow:
     when:
       platform: iOS
     commands:
-      - hideKeyboard
-- assertVisible: Journey groceries
+      - tapOn: New entry
+      - waitForAnimationToEnd
 - tapOn:
     text: Plan entry amount in naira
 - runFlow:
@@ -86,7 +90,8 @@ env:
     when:
       platform: iOS
     commands:
-      - hideKeyboard
+      - tapOn: New entry
+      - waitForAnimationToEnd
 - scrollUntilVisible:
     element:
       text: Plan entry date day
@@ -118,18 +123,32 @@ env:
     when:
       platform: iOS
     commands:
-      - hideKeyboard
+      - tapOn: New entry
+      - waitForAnimationToEnd
 - scrollUntilVisible:
     element: Save entry
     timeout: 40000
     visibilityPercentage: 100
     centerElement: true
 - tapOn: Save entry
+# Save entry stays labeled while the request is in flight, but the button
+# disables until it settles. Re-tap only while it is still enabled.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          notVisible: New entry
+          timeout: 8000
+          optional: true
 - runFlow:
     label: Re-tap Save entry after a dropped iOS simulator touch
     when:
       platform: iOS
-      visible: New entry
+      visible:
+        text: Save entry
+        enabled: true
+      notVisible: Journey groceries
     commands:
       - tapOn: Save entry
 - extendedWaitUntil:
