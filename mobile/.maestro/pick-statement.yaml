@@ -16,11 +16,11 @@ appId: com.lawaloy.stead
     when:
       platform: iOS
     commands:
-      # The document service can present a blank sheet while it starts.
-      # Wait for a real destination before deciding which path to navigate.
+      # The document service can present a blank sheet while it starts, and
+      # Files may open on an empty Recents tab instead of Browse.
       - extendedWaitUntil:
-          visible: 'Browse|On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
-          timeout: 45000
+          visible: 'Browse|Recents|No Recents|On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
+          timeout: 90000
       - runFlow:
           when:
             notVisible: 'On My iPhone|Pilot (CSV|PDF)(,.*)?|${STATEMENT_STEM}-${EXT}.*'
