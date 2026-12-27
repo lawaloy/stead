@@ -44,16 +44,15 @@ env:
 - extendedWaitUntil:
     visible: Your plan
     timeout: 60000
-- tapOn:
-    text: Add
+- tapOn: Add plan entry
 - runFlow:
     label: Re-tap Add after a dropped iOS simulator touch
     when:
       platform: iOS
-      visible: Add
+      visible: Add plan entry
       notVisible: New entry
     commands:
-      - tapOn: Add
+      - tapOn: Add plan entry
 - extendedWaitUntil:
     visible: New entry
     timeout: 20000
