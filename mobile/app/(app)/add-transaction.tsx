@@ -4,7 +4,14 @@ import {
 } from '../../src/components/balance-inputs';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { ApiError, createTransaction, getActiveGoal } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { queryClient } from '../../src/lib/query-client';
@@ -84,6 +91,7 @@ export default function AddTransactionScreen() {
       });
     },
     onSuccess: async () => {
+      Keyboard.dismiss();
       setSuccess('Transaction added');
       await queryClient.invalidateQueries({
         queryKey: sessionQueryKeys.dashboard(token),

@@ -7,6 +7,7 @@ import { Link } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Alert,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -138,6 +139,7 @@ export default function TransactionsScreen() {
         sessionQueryKeys.transactions(token),
         (current) => replaceTransactionInList(current, updated),
       );
+      Keyboard.dismiss();
       setEditing(null);
       await refreshFinanceQueries(token);
     },

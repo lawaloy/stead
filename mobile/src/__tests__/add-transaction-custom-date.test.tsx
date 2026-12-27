@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { Keyboard } from 'react-native';
 import AddTransactionScreen from '../../app/(app)/add-transaction';
 import { createTransaction, getActiveGoal } from '../lib/api';
 import { dateInputToIso } from '../lib/transactions';
@@ -119,5 +120,6 @@ describe('add transaction custom date', () => {
         goalId: 'goal_1',
       }),
     );
+    expect(Keyboard.dismiss).toHaveBeenCalled();
   });
 });

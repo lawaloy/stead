@@ -98,16 +98,9 @@ env:
 - extendedWaitUntil:
     visible: Transaction added
     timeout: 60000
-- tapOn:
-    id: nav-activity
-- runFlow:
-    label: Re-tap Activity after a dropped iOS simulator touch
-    when:
-      platform: iOS
-      visible: Add Transaction
-    commands:
-      - tapOn:
-          id: nav-activity
+# The note keyboard can stay open after save and cover the tab bar, so leave
+# the form with the header back button instead of the Activity tab.
+- back
 - extendedWaitUntil:
     visible: Check balances
     timeout: 60000
