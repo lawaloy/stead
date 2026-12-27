@@ -530,7 +530,7 @@ describe('PlansService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           endsOn: new Date('2027-01-31T00:00:00.000Z'),
-        }),
+        }) as unknown,
       }),
     );
     expect(prisma.planEntry.delete).not.toHaveBeenCalled();
