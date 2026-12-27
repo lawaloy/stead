@@ -3,6 +3,14 @@ appId: com.lawaloy.stead
 - runFlow:
     file: pick-statement.yaml
     env: { FORMAT: CSV, EXT: csv }
+- runFlow:
+    when:
+      notVisible: Review before importing
+    commands:
+      - runFlow:
+          file: pick-statement.yaml
+          env: { FORMAT: CSV, EXT: csv }
+- assertVisible: Review before importing
 - assertVisible: '2 ready to import .* 0 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
@@ -72,6 +80,14 @@ appId: com.lawaloy.stead
 - runFlow:
     file: pick-statement.yaml
     env: { FORMAT: CSV, EXT: csv }
+- runFlow:
+    when:
+      notVisible: Review before importing
+    commands:
+      - runFlow:
+          file: pick-statement.yaml
+          env: { FORMAT: CSV, EXT: csv }
+- assertVisible: Review before importing
 - assertVisible: '1 ready to import .* 1 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
@@ -122,6 +138,14 @@ appId: com.lawaloy.stead
 - runFlow:
     file: pick-statement.yaml
     env: { FORMAT: PDF, EXT: pdf }
+- runFlow:
+    when:
+      notVisible: Review before importing
+    commands:
+      - runFlow:
+          file: pick-statement.yaml
+          env: { FORMAT: PDF, EXT: pdf }
+- assertVisible: Review before importing
 - assertVisible: '1 ready to import .* 2 already imported .*'
 - scrollUntilVisible:
     element: Link imported transactions to Native journey goal
