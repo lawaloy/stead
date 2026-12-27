@@ -19,6 +19,7 @@ import {
 } from '../lib/transactions';
 import { HowThisWorks } from './how-this-works';
 import { DateEntry } from './date-entry';
+import { AMOUNT_KEYBOARD_ACCESSORY_ID } from './keyboard-done';
 import { LineIcon, cadenceIcon, kindIcon } from './line-icon';
 import { steadTheme } from '../theme';
 
@@ -171,7 +172,7 @@ export function SavedPlan({
       };
     }
     if (!dateInputToIso(draft.date)) {
-      return { error: 'Enter a valid date using YYYY-MM-DD.' };
+      return { error: 'Choose a valid date.' };
     }
     return {
       kind: draft.kind,
@@ -380,6 +381,7 @@ export function SavedPlan({
             <TextInput
               accessibilityLabel="Plan entry amount in naira"
               keyboardType="decimal-pad"
+              inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
               placeholder="Amount (₦)"
               placeholderTextColor={steadTheme.note}
               value={draft.naira}

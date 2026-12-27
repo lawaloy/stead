@@ -5,6 +5,7 @@ import WhatIfScreen from '../../app/(app)/what-if';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
 import { getDashboardStability, getPlan } from '../lib/api';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 const mockPush = jest.fn();
 
@@ -146,17 +147,9 @@ describe('what-if screen', () => {
       screen.getByLabelText('Bill 1 amount in naira'),
       '70,000',
     );
-    expect(screen.getByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/later date/);
     await fireEvent.changeText(screen.getByLabelText('Bill 1 name'), 'Tuition');
-    await fireEvent.changeText(screen.getByLabelText('Bill 1 date day'), '15');
-    await fireEvent.changeText(
-      screen.getByLabelText('Bill 1 date month'),
-      '01',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Bill 1 date year'),
-      '2099',
-    );
+    await chooseDate('Bill 1 date', '2099-01-15');
     expect(screen.getByText(/₦20,000.00 short for Tuition/)).toBeOnTheScreen();
     expect(screen.getByText(/Largest gap/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Add income' }));
@@ -164,18 +157,7 @@ describe('what-if screen', () => {
       screen.getByLabelText('Income 2 amount in naira'),
       '100000',
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Income 2 date day'),
-      '14',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Income 2 date month'),
-      '01',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Income 2 date year'),
-      '2099',
-    );
+    await chooseDate('Income 2 date', '2099-01-14');
     expect(screen.getByText(/Everything listed still fits/)).toBeOnTheScreen();
     expect(screen.getByText(/Your saved plan is unchanged/)).toBeOnTheScreen();
     expect(
@@ -187,10 +169,7 @@ describe('what-if screen', () => {
       screen.getByText(/Reducing today’s purchase to ₦50,000.00/),
     ).toBeOnTheScreen();
     await fireEvent.changeText(price, '');
-    await fireEvent.changeText(
-      screen.getByLabelText('Income 2 date day'),
-      '16',
-    );
+    await chooseDate('Income 2 date', '2099-01-16');
     expect(screen.getByText(/₦20,000.00 short for Tuition/)).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', { name: 'Adjust Tuition' }),

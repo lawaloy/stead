@@ -130,7 +130,7 @@ describe('cash flow preview', () => {
     (date) => {
       expect(
         previewCashFlow({ ...plan, entries: [{ ...loan, date }] })?.error,
-      ).toMatch(/YYYY-MM-DD/);
+      ).toMatch(/later date/);
     },
   );
   it('rejects unsafe sums even when individual amounts are valid', () => {

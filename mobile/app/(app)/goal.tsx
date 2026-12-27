@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import type { Goal, GoalStatus } from '../../src/contracts/generated/types.gen';
 import { ScreenShell } from '../../src/components/screen-shell';
+import { DateEntry } from '../../src/components/date-entry';
+import { AMOUNT_KEYBOARD_ACCESSORY_ID } from '../../src/components/keyboard-done';
 import {
   ApiError,
   createGoal,
@@ -62,6 +64,7 @@ export default function GoalScreen() {
   const [mode, setMode] = useState<FormMode>('view');
   const [form, setForm] = useState<GoalFormFields>(emptyForm);
   const [success, setSuccess] = useState('');
+  const [attemptedSave, setAttemptedSave] = useState(false);
 
   const activeGoalQuery = useQuery({
     queryKey: sessionQueryKeys.activeGoal(token),
@@ -169,6 +172,8 @@ export default function GoalScreen() {
 
   const submit = () => {
     setSuccess('');
+    setAttemptedSave(true);
+    if (validation) return;
     if (effectiveMode !== 'replace') {
       saveMutation.mutate();
       return;
@@ -233,6 +238,7 @@ export default function GoalScreen() {
                   setForm(goalToFormFields(activeGoal));
                   setMode('edit');
                   setSuccess('');
+                  setAttemptedSave(false);
                 }}
               >
                 <Text style={styles.secondaryButtonText}>Edit goal</Text>
@@ -244,6 +250,7 @@ export default function GoalScreen() {
                   setForm(emptyForm());
                   setMode('replace');
                   setSuccess('');
+                  setAttemptedSave(false);
                 }}
               >
                 <Text style={styles.secondaryButtonText}>Replace goal</Text>
@@ -293,15 +300,13 @@ export default function GoalScreen() {
             style={styles.input}
             value={form.amountNaira}
             keyboardType="decimal-pad"
+            inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
             onChangeText={(value) => updateField('amountNaira', value)}
           />
-          <Text style={styles.label}>Due date (YYYY-MM-DD)</Text>
-          <TextInput
-            testID="goal-due-date"
-            accessibilityLabel="Goal due date"
-            style={styles.input}
+          <DateEntry
+            label="Goal due date"
             value={form.dueOn}
-            onChangeText={(value) => updateField('dueOn', value)}
+            onChange={(value) => updateField('dueOn', value)}
           />
           <Text style={styles.label}>Monthly income (naira, optional)</Text>
           <TextInput
@@ -309,9 +314,10 @@ export default function GoalScreen() {
             style={styles.input}
             value={form.monthlyIncomeNaira}
             keyboardType="decimal-pad"
+            inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
             onChangeText={(value) => updateField('monthlyIncomeNaira', value)}
           />
-          {validation ? (
+          {attemptedSave && validation ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {validation}
             </Text>
@@ -321,14 +327,13 @@ export default function GoalScreen() {
               testID="goal-save"
               accessibilityRole="button"
               accessibilityState={{
-                disabled: Boolean(validation) || saveMutation.isPending,
+                disabled: saveMutation.isPending,
               }}
               style={[
                 styles.button,
-                (Boolean(validation) || saveMutation.isPending) &&
-                  styles.buttonDisabled,
+                saveMutation.isPending && styles.buttonDisabled,
               ]}
-              disabled={Boolean(validation) || saveMutation.isPending}
+              disabled={saveMutation.isPending}
               onPress={submit}
             >
               <Text style={styles.buttonText}>
@@ -345,7 +350,10 @@ export default function GoalScreen() {
               <Pressable
                 accessibilityRole="button"
                 style={styles.secondaryButton}
-                onPress={() => setMode('view')}
+                onPress={() => {
+                  setMode('view');
+                  setAttemptedSave(false);
+                }}
               >
                 <Text style={styles.secondaryButtonText}>Close form</Text>
               </Pressable>

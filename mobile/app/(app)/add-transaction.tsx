@@ -15,6 +15,8 @@ import {
 } from '../../src/lib/transactions';
 import { sessionQueryKeys } from '../../src/lib/session-query-cache';
 import { ScreenShell } from '../../src/components/screen-shell';
+import { DateEntry } from '../../src/components/date-entry';
+import { AMOUNT_KEYBOARD_ACCESSORY_ID } from '../../src/components/keyboard-done';
 
 export default function AddTransactionScreen() {
   const [direction, setDirection] = useState<'in' | 'out'>('in');
@@ -43,7 +45,7 @@ export default function AddTransactionScreen() {
       return 'Enter an amount greater than zero with at most two decimal places.';
     }
     if (dateInputToIso(occurredOn) === null) {
-      return 'Enter a valid date in YYYY-MM-DD format.';
+      return 'Choose a valid date.';
     }
     if (note.length > 280) return 'Note must be 280 characters or fewer.';
     if (tagGoal && !activeGoalQuery.isPending && !activeGoalQuery.data) {
@@ -140,16 +142,14 @@ export default function AddTransactionScreen() {
         style={styles.input}
         value={amountNaira}
         keyboardType="decimal-pad"
+        inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
         onChangeText={setAmountNaira}
       />
 
-      <Text style={styles.label}>Date</Text>
-      <TextInput
-        accessibilityLabel="Transaction date"
-        style={styles.input}
+      <DateEntry
+        label="Transaction date"
         value={occurredOn}
-        placeholder="YYYY-MM-DD"
-        onChangeText={setOccurredOn}
+        onChange={setOccurredOn}
       />
 
       <Text style={styles.label}>Note</Text>

@@ -89,36 +89,18 @@ env:
       - hideKeyboard
 - scrollUntilVisible:
     element:
-      text: Plan entry date day
+      text: Plan entry date Today
     timeout: 40000
     visibilityPercentage: 50
     centerElement: true
-- tapOn:
-    text: Plan entry date day
-- eraseText
+- tapOn: Plan entry date Today
 - runFlow:
-    file: input-text.yaml
-    env:
-      TEXT: ${TODAY_DAY}
-- tapOn:
-    text: Plan entry date month
-- eraseText
-- runFlow:
-    file: input-text.yaml
-    env:
-      TEXT: ${TODAY_MONTH}
-- tapOn:
-    text: Plan entry date year
-- eraseText
-- runFlow:
-    file: input-text.yaml
-    env:
-      TEXT: ${TODAY_YEAR}
-- runFlow:
+    label: Re-tap Today after a dropped iOS simulator touch
     when:
       platform: iOS
+      visible: Choose a date
     commands:
-      - hideKeyboard
+      - tapOn: Plan entry date Today
 - scrollUntilVisible:
     element: Save entry
     timeout: 40000

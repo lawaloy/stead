@@ -21,6 +21,7 @@ import {
 } from '../lib/api';
 import { previewCashFlow } from '../lib/cash-flow-preview';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
@@ -222,10 +223,8 @@ describe('saved plan across sessions', () => {
     await fireEvent.press(
       screen.getByRole('button', { name: 'Adjust Salary' }),
     );
-    await fireEvent.changeText(
-      await screen.findByLabelText('Income 3 date day'),
-      '26',
-    );
+    await screen.findByLabelText('Income 3 date');
+    await chooseDate('Income 3 date', '2027-02-26');
     expect(
       await screen.findByText(/16 Feb 2027: ₦20,000.00 short/),
     ).toBeOnTheScreen();

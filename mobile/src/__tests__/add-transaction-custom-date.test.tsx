@@ -10,6 +10,7 @@ import AddTransactionScreen from '../../app/(app)/add-transaction';
 import { createTransaction, getActiveGoal } from '../lib/api';
 import { dateInputToIso } from '../lib/transactions';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -90,25 +91,16 @@ describe('add transaction custom date', () => {
 
   it('submits the customer-edited day instead of the seeded device-local default', async () => {
     await renderScreen();
-    expect(screen.getByLabelText('Transaction date')).toHaveProp(
-      'value',
-      '2011-11-11',
-    );
+    expect(screen.getByText('11 Nov 2011')).toBeOnTheScreen();
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Add Transaction' }),
       ).toBeEnabled(),
     );
 
-    await fireEvent.changeText(
-      screen.getByLabelText('Transaction date'),
-      customOccurredOn,
-    );
+    await chooseDate('Transaction date', customOccurredOn);
     await waitFor(() =>
-      expect(screen.getByLabelText('Transaction date')).toHaveProp(
-        'value',
-        customOccurredOn,
-      ),
+      expect(screen.getByText('1 Mar 2026')).toBeOnTheScreen(),
     );
     expect(
       screen.getByRole('button', { name: 'Add Transaction' }),

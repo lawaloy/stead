@@ -93,7 +93,7 @@ export function previewCashFlow({
     if (amount === null) return { error: `${name} needs a positive amount.` };
     if (!dateInputToIso(entry.date) || entry.date < today) {
       return {
-        error: `Enter today or a later date for ${name} using YYYY-MM-DD.`,
+        error: `Choose today or a later date for ${name}.`,
       };
     }
     const day = dayFor(entry.date);

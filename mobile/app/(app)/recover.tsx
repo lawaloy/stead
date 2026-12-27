@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../../src/lib/auth-state';
 import { sessionQueryKeys } from '../../src/lib/session-query-cache';
 import { ScreenShell } from '../../src/components/screen-shell';
+import { AMOUNT_KEYBOARD_ACCESSORY_ID } from '../../src/components/keyboard-done';
 import { planningIssues } from '../../src/lib/planning';
 import {
   formatKoboAsNaira,
@@ -230,6 +231,7 @@ export default function RecoverScreen() {
               <TextInput
                 accessibilityLabel="Reduced paycheck in naira"
                 keyboardType="decimal-pad"
+                inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
                 placeholder="Reduced amount (₦)"
                 placeholderTextColor={steadTheme.note}
                 value={reducedNaira}
@@ -240,6 +242,7 @@ export default function RecoverScreen() {
             <TextInput
               accessibilityLabel="Optional purchase in naira"
               keyboardType="decimal-pad"
+              inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
               placeholder="Optional purchase (₦)"
               placeholderTextColor={steadTheme.note}
               value={purchaseNaira}
@@ -333,7 +336,7 @@ export default function RecoverScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 12, paddingBottom: 112 },
+  content: { gap: 12, paddingBottom: 28 },
   lead: { color: steadTheme.ink, fontSize: 16, lineHeight: 24 },
   paused: {
     backgroundColor: steadTheme.navy,

@@ -23,7 +23,7 @@ export const goalFormValidationError = (fields: GoalFormFields): string => {
     return 'Enter a goal amount greater than zero';
   }
   if (dateInputToIso(fields.dueOn) === null) {
-    return 'Enter a valid due date as YYYY-MM-DD';
+    return 'Choose a valid due date.';
   }
   if (optionalNairaInputToKobo(fields.monthlyIncomeNaira) === null) {
     return 'Enter a valid monthly income or leave it blank';

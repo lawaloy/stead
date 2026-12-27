@@ -89,10 +89,7 @@ describe('add transaction default local date', () => {
 
   it('seeds the date field from the device-local day and submits that ISO timestamp', async () => {
     await renderScreen();
-    expect(screen.getByLabelText('Transaction date')).toHaveProp(
-      'value',
-      '2011-11-11',
-    );
+    expect(screen.getByText('11 Nov 2011')).toBeOnTheScreen();
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Add Transaction' }),

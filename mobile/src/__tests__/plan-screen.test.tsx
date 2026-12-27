@@ -19,6 +19,7 @@ import {
   updatePlanEntry,
 } from '../lib/api';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
@@ -146,18 +147,7 @@ describe('plan screen', () => {
       screen.getByLabelText('Plan entry amount in naira'),
       '100000',
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date day'),
-      '15',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date month'),
-      '01',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date year'),
-      '2099',
-    );
+    await chooseDate('Plan entry date', '2099-01-15');
     await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     await waitFor(() => expect(createPlanEntry).toHaveBeenCalled());

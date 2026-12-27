@@ -196,14 +196,7 @@ export default function AppLayout() {
           }}
         >
           <Stack.Screen name="dashboard" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="plan"
-            options={{
-              title: '',
-              headerBackVisible: false,
-              headerLeft: () => <HeaderBack />,
-            }}
-          />
+          <Stack.Screen name="plan" options={{ headerShown: false }} />
           <Stack.Screen
             name="what-if"
             options={{
@@ -220,8 +213,8 @@ export default function AppLayout() {
               headerLeft: () => <HeaderBack />,
             }}
           />
-          <Stack.Screen name="goal" options={{ title: 'Goal' }} />
-          <Stack.Screen name="transactions" options={{ title: 'Activity' }} />
+          <Stack.Screen name="goal" options={{ headerShown: false }} />
+          <Stack.Screen name="transactions" options={{ headerShown: false }} />
           <Stack.Screen name="balances" options={{ title: 'Balances' }} />
           <Stack.Screen
             name="add-transaction"
@@ -231,7 +224,7 @@ export default function AppLayout() {
             name="import-transactions"
             options={{ title: 'Import activity' }}
           />
-          <Stack.Screen name="alerts" options={{ title: 'Alerts' }} />
+          <Stack.Screen name="alerts" options={{ headerShown: false }} />
           <Stack.Screen name="account" options={{ title: 'Account' }} />
         </Stack>
       </View>

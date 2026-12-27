@@ -19,6 +19,7 @@ import {
 } from '../lib/api';
 import { dateInputToIso } from '../lib/transactions';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -129,10 +130,7 @@ describe('goal screen mutations', () => {
       screen.getByLabelText('Goal target amount in naira'),
       '750000',
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Goal due date'),
-      '2027-09-01',
-    );
+    await chooseDate('Goal due date', '2027-09-01');
     mockGetActiveGoal.mockResolvedValue(createdGoal);
     await fireEvent.press(screen.getByRole('button', { name: 'Create goal' }));
     await settle();
@@ -177,10 +175,7 @@ describe('goal screen mutations', () => {
       screen.getByLabelText('Goal target amount in naira'),
       '750000',
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Goal due date'),
-      '2027-09-01',
-    );
+    await chooseDate('Goal due date', '2027-09-01');
     await fireEvent.press(
       screen.getByRole('button', { name: 'Create replacement' }),
     );
