@@ -107,6 +107,7 @@ export function buildRecoveryPreview(input: {
   horizonEnd: string;
   occurrences: PlanOccurrence[];
   scenario: RecoveryScenario;
+  cadences?: { id: string; cadence: 'one_off' | 'biweekly' | 'monthly' }[];
 }):
   | {
       baseline: PlanForecast;
@@ -151,15 +152,22 @@ export function buildRecoveryPreview(input: {
   const adjustable = modeled.filter((occurrence) =>
     isAdjustable(occurrence.kind),
   );
+  const cadenceByEntryId = new Map(
+    (input.cadences ?? []).map((entry) => [entry.id, entry.cadence]),
+  );
+  const trimmedEntries = new Set<string>();
   for (const occurrence of adjustable) {
     const trimmedAmount = Math.max(
       1,
       occurrence.amountKobo - (gap?.amountKobo ?? occurrence.amountKobo),
     );
-    if (trimmedAmount < occurrence.amountKobo) {
+    if (
+      trimmedAmount < occurrence.amountKobo &&
+      !trimmedEntries.has(occurrence.entryId)
+    ) {
+      trimmedEntries.add(occurrence.entryId);
       const next = modeled.map((item) =>
-        item.entryId === occurrence.entryId &&
-        item.occurrenceOn === occurrence.occurrenceOn
+        item.entryId === occurrence.entryId
           ? { ...item, amountKobo: trimmedAmount }
           : item,
       );
@@ -184,7 +192,7 @@ export function buildRecoveryPreview(input: {
       (item) =>
         !(
           item.entryId === occurrence.entryId &&
-          item.occurrenceOn === occurrence.occurrenceOn
+          item.occurrenceOn >= occurrence.occurrenceOn
         ),
     );
     const pausedForecast = optionForecast(base, paused);
@@ -193,7 +201,7 @@ export function buildRecoveryPreview(input: {
         id: `pause:${occurrence.entryId}:${occurrence.occurrenceOn}`,
         kind: 'pause',
         title: `Pause ${occurrence.name}`,
-        detail: 'Skip this upcoming commitment in the saved plan.',
+        detail: 'Stop this commitment from this date onward in the saved plan.',
         planEntryId: occurrence.entryId,
         amountKobo: null,
         dueOn: null,
@@ -204,26 +212,34 @@ export function buildRecoveryPreview(input: {
     }
 
     const later = addUtcDays(occurrence.date, 7);
-    const rescheduled = modeled.map((item) =>
-      item.entryId === occurrence.entryId &&
-      item.occurrenceOn === occurrence.occurrenceOn
-        ? { ...item, date: later, occurrenceOn: later }
-        : item,
-    );
-    const rescheduledForecast = optionForecast(base, rescheduled);
-    if (!('error' in rescheduledForecast)) {
-      options.push({
-        id: `reschedule:${occurrence.entryId}:${occurrence.occurrenceOn}`,
-        kind: 'reschedule',
-        title: `Reschedule ${occurrence.name}`,
-        detail: `Move this commitment to ${later}.`,
-        planEntryId: occurrence.entryId,
-        amountKobo: null,
-        dueOn: later,
-        goalDueOn: null,
-        purchaseLimitKobo: null,
-        projectedGap: rescheduledForecast.firstGap ?? null,
-      });
+    const cadence = cadenceByEntryId.get(occurrence.entryId);
+    const seriesCount = modeled.filter(
+      (item) => item.entryId === occurrence.entryId,
+    ).length;
+    const canReschedule =
+      cadence === 'one_off' || (cadence === undefined && seriesCount === 1);
+    if (canReschedule) {
+      const rescheduled = modeled.map((item) =>
+        item.entryId === occurrence.entryId &&
+        item.occurrenceOn === occurrence.occurrenceOn
+          ? { ...item, date: later, occurrenceOn: later }
+          : item,
+      );
+      const rescheduledForecast = optionForecast(base, rescheduled);
+      if (!('error' in rescheduledForecast)) {
+        options.push({
+          id: `reschedule:${occurrence.entryId}:${occurrence.occurrenceOn}`,
+          kind: 'reschedule',
+          title: `Reschedule ${occurrence.name}`,
+          detail: `Move this commitment to ${later}.`,
+          planEntryId: occurrence.entryId,
+          amountKobo: null,
+          dueOn: later,
+          goalDueOn: null,
+          purchaseLimitKobo: null,
+          projectedGap: rescheduledForecast.firstGap ?? null,
+        });
+      }
     }
   }
 

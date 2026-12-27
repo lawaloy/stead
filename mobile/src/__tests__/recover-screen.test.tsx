@@ -125,7 +125,8 @@ describe('recover screen', () => {
           id: 'pause:food:2027-02-04',
           kind: 'pause',
           title: 'Pause Essentials',
-          detail: 'Skip this upcoming commitment in the saved plan.',
+          detail:
+            'Stop this commitment from this date onward in the saved plan.',
           planEntryId: 'food',
           amountKobo: null,
           dueOn: null,
