@@ -105,8 +105,23 @@ appId: com.lawaloy.stead
           enabled: true
           point: 50%,25%
       - waitForAnimationToEnd
-      # iOS simulator touches can complete without Files opening the tile.
-      # Give the picker a moment to dismiss before treating the tap as dropped.
+      # A tap can select the tile and show Open instead of dismissing Files.
+      # Wait for that confirm control before treating a visible tile as dropped.
+      - extendedWaitUntil:
+          visible: Open
+          timeout: 8000
+          optional: true
+- runFlow:
+    when:
+      platform: iOS
+      visible: Open
+    commands:
+      - tapOn: Open
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      platform: iOS
+    commands:
       - extendedWaitUntil:
           notVisible:
             id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
@@ -118,12 +133,23 @@ appId: com.lawaloy.stead
       platform: iOS
       visible:
         id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
+      notVisible: Open
     commands:
       - tapOn:
           id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           enabled: true
           point: 50%,25%
       - waitForAnimationToEnd
+      - extendedWaitUntil:
+          visible: Open
+          timeout: 8000
+          optional: true
+      - runFlow:
+          when:
+            visible: Open
+          commands:
+            - tapOn: Open
+            - waitForAnimationToEnd
 - runFlow:
     when:
       platform: iOS
