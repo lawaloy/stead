@@ -147,24 +147,26 @@ env:
 - extendedWaitUntil:
     visible: Your plan
     timeout: 60000
-- scrollUntilVisible:
-    element: Possible payment matches
-    timeout: 60000
-    visibilityPercentage: 50
-- scrollUntilVisible:
-    element: Match Journey groceries
-    timeout: 40000
-    visibilityPercentage: 50
-    centerElement: true
-- tapOn: Match Journey groceries
+# A unique groceries payment auto-matches. Ambiguous pairs stay as suggestions
+# until Match is tapped.
 - runFlow:
-    label: Re-tap Match after a dropped iOS simulator touch
     when:
-      platform: iOS
-      visible: Match Journey groceries
-      notVisible: Matched payments
+      visible: Possible payment matches
     commands:
+      - scrollUntilVisible:
+          element: Match Journey groceries
+          timeout: 40000
+          visibilityPercentage: 50
+          centerElement: true
       - tapOn: Match Journey groceries
+      - runFlow:
+          label: Re-tap Match after a dropped iOS simulator touch
+          when:
+            platform: iOS
+            visible: Match Journey groceries
+            notVisible: Matched payments
+          commands:
+            - tapOn: Match Journey groceries
 - scrollUntilVisible:
     element: Matched payments
     timeout: 60000
