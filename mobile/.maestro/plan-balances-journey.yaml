@@ -81,18 +81,21 @@ env:
     centerElement: true
 - tapOn:
     text: Plan entry date day
+- eraseText
 - runFlow:
     file: input-text.yaml
     env:
       TEXT: ${TODAY_DAY}
 - tapOn:
     text: Plan entry date month
+- eraseText
 - runFlow:
     file: input-text.yaml
     env:
       TEXT: ${TODAY_MONTH}
 - tapOn:
     text: Plan entry date year
+- eraseText
 - runFlow:
     file: input-text.yaml
     env:
@@ -103,10 +106,11 @@ env:
     visibilityPercentage: 100
     centerElement: true
 - tapOn: Save entry
-- scrollUntilVisible:
-    element: Journey groceries
+# Save is async. Scrolling down from the form immediately races the list
+# render and misses Journey groceries after the editor closes.
+- extendedWaitUntil:
+    notVisible: New entry
     timeout: 60000
-    visibilityPercentage: 50
 - extendedWaitUntil:
     visible: Journey groceries
     timeout: 60000
@@ -147,17 +151,13 @@ env:
 - extendedWaitUntil:
     visible: Your plan
     timeout: 60000
-# A unique groceries payment auto-matches. Ambiguous pairs stay as suggestions
-# until Match is tapped.
+# Unique pairs auto-match on plan refetch. Wait in place so a downward
+# scroll cannot race past Matched payments while the snapshot is still
+# catching up. Ambiguous pairs stay as suggestions until Match is tapped.
 - runFlow:
     when:
       visible: Possible payment matches
     commands:
-      - scrollUntilVisible:
-          element: Match Journey groceries
-          timeout: 40000
-          visibilityPercentage: 50
-          centerElement: true
       - tapOn: Match Journey groceries
       - runFlow:
           label: Re-tap Match after a dropped iOS simulator touch
@@ -167,10 +167,6 @@ env:
             notVisible: Matched payments
           commands:
             - tapOn: Match Journey groceries
-- scrollUntilVisible:
-    element: Matched payments
-    timeout: 60000
-    visibilityPercentage: 50
 - extendedWaitUntil:
     visible: Matched payments
     timeout: 60000
