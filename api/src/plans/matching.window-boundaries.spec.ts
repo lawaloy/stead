@@ -61,13 +61,24 @@ describe('plan payment match window inclusive bounds', () => {
       },
     ]);
 
+    expect(
+      proposeMatches({
+        occurrences: [loan],
+        transactions: [paymentOn(latest)],
+        matchedTransactionIds: new Set(),
+        matchedOccurrenceKeys: new Set(),
+        skipped: new Set(),
+        today: '2027-02-16',
+      }).auto,
+    ).toEqual([]);
+
     const late = proposeMatches({
       occurrences: [loan],
       transactions: [paymentOn(latest)],
       matchedTransactionIds: new Set(),
       matchedOccurrenceKeys: new Set(),
       skipped: new Set(),
-      today: '2027-02-16',
+      today: latest,
     });
     expect(late.auto).toEqual([
       {
@@ -83,7 +94,7 @@ describe('plan payment match window inclusive bounds', () => {
       matchedTransactionIds: new Set(),
       matchedOccurrenceKeys: new Set(),
       skipped: new Set(),
-      today: '2027-02-16',
+      today: afterWindow,
     });
     expect(tooLate).toEqual({ auto: [], suggestions: [] });
   });
