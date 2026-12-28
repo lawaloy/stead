@@ -207,13 +207,10 @@ env:
     when:
       platform: iOS
     commands:
-      # The numeric keyboard has no return key. Tap the visible Activity title
-      # above the bottom tab, not the Activity navigation tab itself.
-      - tapOn:
-          text: Activity
-          above:
-            id: nav-activity
-          index: 0
+      # The numeric keyboard has no return key. Tab screens no longer show a
+      # stack-header title, so dismiss with the editor heading that stays on
+      # screen above the keypad.
+      - tapOn: Edit transaction
 # Android's IME can obscure the editor in the accessibility tree. Check the
 # entered value only after dismissing the keyboard and exposing the field.
 - scrollUntilVisible:
