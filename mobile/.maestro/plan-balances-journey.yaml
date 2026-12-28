@@ -174,7 +174,8 @@ env:
     label: Re-tap the Activity back button after a dropped iOS touch
     when:
       platform: iOS
-      visible: Add Transaction
+      visible:
+        id: transaction-create
     commands:
       - tapOn:
           text: Activity
