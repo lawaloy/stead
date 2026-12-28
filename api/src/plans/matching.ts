@@ -54,15 +54,35 @@ export function datesAlign(
   return occurredOn >= earliest && occurredOn <= latest;
 }
 
+export function inTrackedBalance(
+  transaction: Pick<MatchableTransaction, 'occurredAt' | 'transferRef'>,
+  today: string,
+) {
+  if (transaction.transferRef) return false;
+  return utcDay(transaction.occurredAt) <= today;
+}
+
 export function transactionMatchesOccurrence(
   transaction: MatchableTransaction,
   occurrence: PlanOccurrence,
   today: string,
 ) {
-  if (transaction.transferRef) return false;
+  if (!inTrackedBalance(transaction, today)) return false;
   if (transaction.direction !== directionForKind(occurrence.kind)) return false;
   if (transaction.amountKobo !== occurrence.amountKobo) return false;
   return datesAlign(occurrence, utcDay(transaction.occurredAt), today);
+}
+
+export function liveMatch(
+  occurrence: PlanOccurrence | undefined,
+  transaction: MatchableTransaction | undefined,
+  today: string,
+) {
+  return Boolean(
+    occurrence &&
+    transaction &&
+    transactionMatchesOccurrence(transaction, occurrence, today),
+  );
 }
 
 export function skipKey(

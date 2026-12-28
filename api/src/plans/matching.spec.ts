@@ -1,6 +1,7 @@
 import {
   datesAlign,
   directionForKind,
+  liveMatch,
   proposeMatches,
   reservedCommitmentKobo,
   skipKey,
@@ -68,6 +69,27 @@ describe('plan payment matching', () => {
     });
     expect(ambiguous.auto).toEqual([]);
     expect(ambiguous.suggestions).toHaveLength(2);
+  });
+
+  it('does not auto-match a payment dated after today even inside the due-date window', () => {
+    expect(
+      proposeMatches({
+        occurrences: [loan],
+        transactions: [
+          {
+            id: 'txn_future',
+            amountKobo: 5_000_000,
+            direction: 'out',
+            occurredAt: new Date('2027-02-20T12:00:00.000Z'),
+            transferRef: null,
+          },
+        ],
+        matchedTransactionIds: new Set(),
+        matchedOccurrenceKeys: new Set(),
+        skipped: new Set(),
+        today: '2027-02-16',
+      }),
+    ).toEqual({ auto: [], suggestions: [] });
   });
 
   it('ignores transfers, skipped pairs, and payments outside the date window', () => {
@@ -188,6 +210,21 @@ describe('plan payment matching', () => {
         loan,
         '2027-02-16',
       ),
+    ).toBe(false);
+    expect(
+      transactionMatchesOccurrence(
+        {
+          ...payment,
+          occurredAt: new Date('2027-02-20T12:00:00.000Z'),
+        },
+        loan,
+        '2027-02-16',
+      ),
+    ).toBe(false);
+    expect(liveMatch(loan, payment, '2027-02-16')).toBe(true);
+    expect(liveMatch(undefined, payment, '2027-02-16')).toBe(false);
+    expect(
+      liveMatch(loan, { ...payment, amountKobo: 4_000_000 }, '2027-02-16'),
     ).toBe(false);
     expect(datesAlign(loan, '2027-02-08', '2027-02-16')).toBe(false);
     expect(datesAlign(loan, '2027-03-10', '2027-02-16')).toBe(false);

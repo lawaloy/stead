@@ -269,4 +269,73 @@ describe('Saved plans (e2e)', () => {
         .safeToSpendKobo,
     ).toBe(3_000_000);
   });
+
+  it('keeps a commitment reserved when the matching payment is dated after today', async () => {
+    const owner = await createAuthedUser();
+    const today = new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    await authed('post', '/goals', owner.token)
+      .send({
+        name: 'School fees',
+        amountTotalKobo: 9_000_000,
+        dueDate: '2027-02-08T00:00:00.000Z',
+      })
+      .expect(201);
+    await authed('post', '/balances', owner.token)
+      .send({
+        name: 'Bank',
+        openingKobo: 24_000_000,
+        openingOn: today,
+        closingKobo: 24_000_000,
+        checkedOn: today,
+        currency: 'NGN',
+        coverage: 'complete',
+      })
+      .expect(201);
+    const balances = await authed('get', '/balances', owner.token).expect(200);
+    const accountId = (balances.body as { accounts: { id: string }[] })
+      .accounts[0].id;
+
+    await authed('post', '/plan/entries', owner.token)
+      .send({
+        kind: 'essential',
+        name: 'Essentials',
+        amountKobo: 7_000_000,
+        dueOn: today,
+        cadence: 'one_off',
+      })
+      .expect(201);
+    await authed('post', '/plan/entries', owner.token)
+      .send({
+        kind: 'repayment',
+        name: 'Loan',
+        amountKobo: 5_000_000,
+        dueOn: today,
+        cadence: 'one_off',
+      })
+      .expect(201);
+    await authed('post', '/transactions', owner.token)
+      .send({
+        amountKobo: 5_000_000,
+        direction: 'out',
+        occurredAt: `${tomorrow}T12:00:00.000Z`,
+        note: 'Loan',
+        cashAccountId: accountId,
+      })
+      .expect(201);
+
+    const spendable = await authed(
+      'get',
+      '/dashboard/stability',
+      owner.token,
+    ).expect(200);
+    expect(
+      (spendable.body as { metrics: { safeToSpendKobo: number } }).metrics
+        .safeToSpendKobo,
+    ).toBe(3_000_000);
+    const plan = await authed('get', '/plan', owner.token).expect(200);
+    expect((plan.body as { matches: unknown[] }).matches).toEqual([]);
+  });
 });

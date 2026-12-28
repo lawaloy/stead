@@ -8,6 +8,7 @@ import { exactKobo } from '../balances/ledger';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseUtcDate, utcDate } from './dates';
 import {
+  liveMatch,
   occurrenceKey,
   proposeMatches,
   reservedCommitmentKobo,
@@ -55,12 +56,35 @@ export class PlanCashService {
         },
       }),
     ]);
+    const matchable = transactions.map((row) => this.toMatchable(row));
+    const transactionById = new Map(matchable.map((row) => [row.id, row]));
+    const occurrenceByKey = new Map(
+      occurrences.map((row) => [
+        occurrenceKey(row.entryId, row.occurrenceOn),
+        row,
+      ]),
+    );
+    const liveMatches: typeof matches = [];
+    for (const row of matches) {
+      const occurrence = occurrenceByKey.get(
+        occurrenceKey(row.planEntryId, utcDate(row.occurrenceOn)),
+      );
+      if (
+        !liveMatch(occurrence, transactionById.get(row.transactionId), todayOn)
+      ) {
+        await db.planPaymentMatch.delete({ where: { id: row.id } });
+        continue;
+      }
+      liveMatches.push(row);
+    }
     const proposal = proposeMatches({
       occurrences,
-      transactions: transactions.map((row) => this.toMatchable(row)),
-      matchedTransactionIds: new Set(matches.map((row) => row.transactionId)),
+      transactions: matchable,
+      matchedTransactionIds: new Set(
+        liveMatches.map((row) => row.transactionId),
+      ),
       matchedOccurrenceKeys: new Set(
-        matches.map((row) =>
+        liveMatches.map((row) =>
           occurrenceKey(row.planEntryId, utcDate(row.occurrenceOn)),
         ),
       ),
