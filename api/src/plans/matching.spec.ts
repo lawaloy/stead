@@ -189,6 +189,7 @@ describe('plan payment matching', () => {
         '2027-02-16',
       ),
     ).toBe(false);
+    expect(datesAlign(loan, '2027-02-17', '2027-02-16')).toBe(false);
     expect(datesAlign(loan, '2027-02-08', '2027-02-16')).toBe(false);
     expect(datesAlign(loan, '2027-03-10', '2027-02-16')).toBe(false);
     expect(

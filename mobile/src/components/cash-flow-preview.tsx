@@ -1,12 +1,17 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import type {
-  DashboardStabilityOkResponse,
-  PlanForecast,
-} from '../contracts/generated/types.gen';
-import { type PlanEntry, previewCashFlow } from '../lib/cash-flow-preview';
+import type { PlanForecast } from '../contracts/generated/types.gen';
+import {
+  type PlanEntry,
+  type PreviewBalance,
+  previewCashFlow,
+  comparePurchase,
+} from '../lib/cash-flow-preview';
 import {
   formatKoboAsNaira,
+  koboToNairaInput,
+  dateInputToIso,
+  shiftDateInput,
   formatTransactionDate,
   nairaInputToKobo,
 } from '../lib/transactions';
@@ -66,16 +71,36 @@ const signedPreviewAmount = (entry: PlanEntry) => {
   return `${entry.kind === 'income' ? '+' : '-'}${formatted}`;
 };
 
+function ComparisonButton({
+  title,
+  onPress,
+}: {
+  title: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.option}
+    >
+      <Text style={styles.optionText}>{title}</Text>
+    </Pressable>
+  );
+}
+
 export function CashFlowPreview({
   snapshot,
   today,
   initialEntries = [],
   savedForecast,
+  initialPurchase = '',
 }: {
-  snapshot: DashboardStabilityOkResponse;
+  snapshot: PreviewBalance;
   today: string;
   initialEntries?: PlanEntry[];
   savedForecast?: PlanForecast | null;
+  initialPurchase?: string;
 }) {
   const seed = () =>
     initialEntries.map((entry, index) => ({
@@ -83,7 +108,7 @@ export function CashFlowPreview({
       id: index,
       slot: index + 1,
     }));
-  const [purchase, setPurchase] = useState('');
+  const [purchase, setPurchase] = useState(initialPurchase);
   const [bills, setBills] = useState('');
   const [entries, setEntries] = useState<Draft[]>(seed);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -101,16 +126,22 @@ export function CashFlowPreview({
       rows.map((row) => (row.id === id ? { ...row, ...change } : row)),
     );
   const reset = () => {
-    setPurchase('');
+    setPurchase(initialPurchase);
     setBills('');
     setEntries(seed());
     setEditingId(null);
     nextId.current = initialEntries.length;
   };
-  const result = describePlan(
-    previewCashFlow({ snapshot, today, purchase, bills, entries }),
-    entries.length > 0,
-  );
+  const plan = { snapshot, today, purchase, bills, entries };
+  const projection = previewCashFlow(plan);
+  const result = describePlan(projection, entries.length > 0);
+  const recovery = comparePurchase(plan, projection);
+  const later = recovery?.laterDate;
+  const payday = entries
+    .filter(
+      (e) => e.kind === 'income' && e.date >= today && dateInputToIso(e.date),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
 
   return (
     <View style={styles.card}>
@@ -149,6 +180,72 @@ export function CashFlowPreview({
           </Text>
         </View>
       ) : null}
+      {recovery && projection?.firstGap ? (
+        <View style={styles.actionsBox}>
+          <Text style={styles.label}>Ways to close the gap</Text>
+          {recovery.remainingGap > 0 ? (
+            <Text style={styles.subtitle}>
+              Even without this purchase, the plan is short by{' '}
+              {formatKoboAsNaira(recovery.remainingGap)} at its lowest point.
+            </Text>
+          ) : null}
+          {projection.purchaseLimit > 0 ? (
+            <ComparisonButton
+              title={
+                'Try ' + formatKoboAsNaira(projection.purchaseLimit) + ' today'
+              }
+              onPress={() =>
+                setPurchase(koboToNairaInput(projection.purchaseLimit))
+              }
+            />
+          ) : null}
+          {later ? (
+            <ComparisonButton
+              title={'Move purchase to ' + formatTransactionDate(later)}
+              onPress={() => {
+                const id = nextId.current++;
+                setEntries((rows) => [
+                  ...rows,
+                  {
+                    id,
+                    slot: id + 1,
+                    kind: 'bill',
+                    name: 'Purchase',
+                    date: later,
+                    naira: purchase,
+                  },
+                ]);
+                setPurchase('');
+              }}
+            />
+          ) : null}
+          <ComparisonButton
+            title="Compare without this purchase"
+            onPress={() => setPurchase('')}
+          />
+        </View>
+      ) : null}
+      {payday ? (
+        <View style={styles.actionsBox}>
+          <Text style={styles.label}>
+            What if {payday.name.trim() || 'income'} changes?
+          </Text>
+          {payday.date < '9999-12-25' ? (
+            <ComparisonButton
+              title="Delay by one week"
+              onPress={() =>
+                update(payday.id, { date: shiftDateInput(payday.date, 7) })
+              }
+            />
+          ) : null}
+          <ComparisonButton
+            title="Miss this payment"
+            onPress={() =>
+              setEntries((rows) => rows.filter((row) => row.id !== payday.id))
+            }
+          />
+        </View>
+      ) : null}
       {savedForecast && result && !('error' in result) ? (
         <Text style={styles.subtitle}>
           Saved plan lowest balance before payday:{' '}
@@ -160,6 +257,7 @@ export function CashFlowPreview({
           <View style={styles.quickField}>
             <Text style={styles.label}>Buy today</Text>
             <TextInput
+              testID="preview-purchase"
               accessibilityLabel="Purchase price in naira"
               keyboardType="decimal-pad"
               inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
@@ -319,6 +417,15 @@ export function CashFlowPreview({
 }
 
 const styles = StyleSheet.create({
+  actionsBox: { gap: 6 },
+  option: {
+    minHeight: 44,
+    borderRadius: 12,
+    padding: 12,
+    backgroundColor: '#e3f4ef',
+    justifyContent: 'center',
+  },
+  optionText: { color: '#124f48', fontWeight: '700' },
   card: {
     backgroundColor: steadTheme.surface,
     borderWidth: 1,

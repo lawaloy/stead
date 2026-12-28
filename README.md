@@ -13,6 +13,10 @@ Set a goal and try different pay dates, bills or purchase amounts to see
 which payment could fall short first. Stead works from the records you
 provide. Your money stays in your accounts and there is no live bank connection.
 
+Choose **Try a sample plan** on the login screen to compare a purchase
+with a late or smaller payday. It uses [fictional figures](docs/product-research.md#facilitator-example--the-salary-changes)
+and needs no phone number or bank details.
+
 The first pilot is for Nigeria and uses naira. The United States is the
 next planned market, with other countries to follow. Each expansion will
 adapt to local payment schedules, financial institutions and customer needs.

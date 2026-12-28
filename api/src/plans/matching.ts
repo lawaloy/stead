@@ -1,5 +1,5 @@
 import type { PlanEntryKind } from '@prisma/client';
-import { addUtcDays } from './dates';
+import { addUtcDays, utcDate } from './dates';
 import type { PlanOccurrence } from './recurrence';
 
 export const MATCH_WINDOW_BEFORE_DAYS = 7;
@@ -30,8 +30,6 @@ export type PlanMatchSuggestion = {
   date: string;
 };
 
-const utcDay = (value: Date) => value.toISOString().slice(0, 10);
-
 export const occurrenceKey = (entryId: string, occurrenceOn: string) =>
   `${entryId}:${occurrenceOn}`;
 
@@ -44,6 +42,7 @@ export function datesAlign(
   occurredOn: string,
   today: string,
 ) {
+  if (occurredOn > today) return false;
   const earliest = addUtcDays(
     occurrence.occurrenceOn,
     -MATCH_WINDOW_BEFORE_DAYS,
@@ -62,7 +61,7 @@ export function transactionMatchesOccurrence(
   if (transaction.transferRef) return false;
   if (transaction.direction !== directionForKind(occurrence.kind)) return false;
   if (transaction.amountKobo !== occurrence.amountKobo) return false;
-  return datesAlign(occurrence, utcDay(transaction.occurredAt), today);
+  return datesAlign(occurrence, utcDate(transaction.occurredAt), today);
 }
 
 export function skipKey(
@@ -179,7 +178,7 @@ export function proposeMatches({
       occurrenceOn: candidate.occurrence.occurrenceOn,
       name: candidate.occurrence.name,
       amountKobo: candidate.occurrence.amountKobo,
-      date: utcDay(candidate.transaction.occurredAt),
+      date: utcDate(candidate.transaction.occurredAt),
     }));
 
   return { auto, suggestions };

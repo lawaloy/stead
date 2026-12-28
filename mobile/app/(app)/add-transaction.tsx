@@ -171,6 +171,7 @@ export default function AddTransactionScreen() {
       />
 
       <Pressable
+        testID="transaction-goal-tag"
         accessibilityRole="checkbox"
         accessibilityState={{ checked: tagGoal }}
         onPress={() => setTagGoal((v) => !v)}

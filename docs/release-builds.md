@@ -22,9 +22,13 @@ gh workflow run release-build.yml --ref main \
 - `app_env`: embedded as `EXPO_PUBLIC_APP_ENV` (`staging` or `production`).
 - `api_url`: embedded as `EXPO_PUBLIC_API_URL`; use the deployed HTTPS API.
 
-The repository variables `EXPO_PUBLIC_SENTRY_DSN` and
-`EXPO_PUBLIC_SUPPORT_EMAIL` are embedded when set. Mobile error reporting stays
-disabled while the DSN is empty.
+The configuration job checks the release settings before allocating
+platform runners. Both environments require an HTTPS API base with a
+DNS hostname and no credentials, query or fragment. Production also
+requires the repository variables `EXPO_PUBLIC_SUPPORT_EMAIL` and
+`EXPO_PUBLIC_SENTRY_DSN`. Staging can omit both. A syntax check cannot
+confirm that the API is reachable, support receives mail or Sentry
+receives events. Verify each with the intended pilot build.
 
 ## Outputs
 
@@ -40,7 +44,7 @@ is set for both platforms, and the maps are kept as artifacts.
 
 ## Signing
 
-Android upload signing is optional. Add these repository secrets to enable it:
+Production Android builds require all four repository secrets.
 
 - `ANDROID_KEYSTORE_BASE64`: the upload keystore, base64-encoded
 - `ANDROID_KEYSTORE_PASSWORD`
@@ -48,10 +52,9 @@ Android upload signing is optional. Add these repository secrets to enable it:
 - `ANDROID_KEY_PASSWORD`
 
 The build script passes them to Gradle as Android Gradle Plugin injected
-signing properties, so the generated project is not edited. A keystore without
-the other three values fails the build with a named error. With no keystore,
-the Expo template signs release outputs with its debug key. Those builds
-install for testing but cannot be uploaded to Google Play.
+signing properties, so the generated project is not edited. An incomplete set fails before Gradle runs.
+Only staging builds with all four secrets absent may use the generated
+debug key for testing. Do not distribute those builds to pilot customers.
 
 The iOS archive is built with code signing disabled. It proves the Release
 configuration and JavaScript bundle compile, but it cannot be installed or

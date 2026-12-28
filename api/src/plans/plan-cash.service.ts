@@ -3,13 +3,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, type PlanEntry } from '@prisma/client';
-import { exactKobo } from '../balances/ledger';
+import type { Prisma, PlanEntry } from '@prisma/client';
+import { exactKobo, nextDay } from '../balances/ledger';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseUtcDate, utcDate } from './dates';
 import {
   occurrenceKey,
   proposeMatches,
+  transactionMatchesOccurrence,
   reservedCommitmentKobo,
   skipKey,
   unmatchedOccurrences,
@@ -24,6 +25,10 @@ import {
   type RecurringPlanEntry,
 } from './recurrence';
 
+type MatchInput = Pick<
+  PlanMatchSuggestion,
+  'transactionId' | 'planEntryId' | 'occurrenceOn'
+>;
 type Db = Prisma.TransactionClient | PrismaService;
 
 const KINDS = new Set(['income', 'essential', 'repayment', 'goal']);
@@ -33,19 +38,19 @@ const CADENCES = new Set(['one_off', 'biweekly', 'monthly']);
 export class PlanCashService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async reconcile(userId: string, today: Date, db: Db = this.prisma) {
+  private async reconcile(
+    userId: string,
+    today: Date,
+    db: Db,
+    entries: PlanEntry[],
+    occurrences: PlanOccurrence[],
+  ) {
     const todayOn = utcDate(today);
-    const { occurrences } = await this.loadOccurrences(
-      userId,
-      todayOn,
-      null,
-      db,
-    );
-    const [matches, skips, transactions] = await Promise.all([
+    const [stored, skips, transactions] = await Promise.all([
       db.planPaymentMatch.findMany({ where: { userId } }),
       db.planMatchSkip.findMany({ where: { userId } }),
       db.transaction.findMany({
-        where: { userId },
+        where: { userId, occurredAt: { lt: nextDay(today) } },
         select: {
           id: true,
           amountKobo: true,
@@ -55,9 +60,45 @@ export class PlanCashService {
         },
       }),
     ]);
+    const payments = transactions.map((row) => this.toMatchable(row));
+    const byId = new Map(payments.map((row) => [row.id, row]));
+    const byKey = new Map(
+      occurrences.map((item) => [
+        occurrenceKey(item.entryId, item.occurrenceOn),
+        item,
+      ]),
+    );
+    const incomeEntries = new Map(
+      entries
+        .filter((entry) => entry.kind === 'income')
+        .map((entry) => [entry.id, entry]),
+    );
+    // Recheck persisted matches after either side is edited. This also repairs
+    // matches saved by older versions before the UTC posting cutoff was enforced.
+    const staleIds: string[] = [];
+    const matches = stored.filter((match) => {
+      const row = byId.get(match.transactionId);
+      const date = utcDate(match.occurrenceOn);
+      let item = byKey.get(occurrenceKey(match.planEntryId, date));
+      // A settled payday leaves the forecast, but the recorded receipt must
+      // remain linked to it. Verify against the schedule on that day.
+      const income = incomeEntries.get(match.planEntryId);
+      if (!item && income && date < todayOn) {
+        item = expandOccurrences(this.toRecurring(income), date, date)[0];
+      }
+      if (row && item && transactionMatchesOccurrence(row, item, todayOn))
+        return true;
+      staleIds.push(match.id);
+      return false;
+    });
+    if (staleIds.length) {
+      await db.planPaymentMatch.deleteMany({
+        where: { userId, id: { in: staleIds } },
+      });
+    }
     const proposal = proposeMatches({
       occurrences,
-      transactions: transactions.map((row) => this.toMatchable(row)),
+      transactions: payments,
       matchedTransactionIds: new Set(matches.map((row) => row.transactionId)),
       matchedOccurrenceKeys: new Set(
         matches.map((row) =>
@@ -75,25 +116,18 @@ export class PlanCashService {
       ),
       today: todayOn,
     });
-    for (const match of proposal.auto) {
-      try {
-        await db.planPaymentMatch.create({
-          data: {
-            userId,
-            transactionId: match.transactionId,
-            planEntryId: match.planEntryId,
-            occurrenceOn: parseUtcDate(match.occurrenceOn) as Date,
-            source: 'auto',
-          },
-        });
-      } catch (error: unknown) {
-        if (!(
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002'
-        )) {
-          throw error;
-        }
-      }
+    if (proposal.auto.length) {
+      // A unique conflict must not abort the dashboard's PostgreSQL transaction.
+      await db.planPaymentMatch.createMany({
+        data: proposal.auto.map((match) => ({
+          userId,
+          transactionId: match.transactionId,
+          planEntryId: match.planEntryId,
+          occurrenceOn: parseUtcDate(match.occurrenceOn) as Date,
+          source: 'auto',
+        })),
+        skipDuplicates: true,
+      });
     }
     return proposal.suggestions;
   }
@@ -105,12 +139,18 @@ export class PlanCashService {
     db: Db = this.prisma,
   ) {
     const todayOn = utcDate(today);
-    const suggestions = await this.reconcile(userId, today, db);
     const { entries, occurrences, horizonEnd } = await this.loadOccurrences(
       userId,
       todayOn,
       goalDueOn,
       db,
+    );
+    const suggestions = await this.reconcile(
+      userId,
+      today,
+      db,
+      entries,
+      occurrences,
     );
     const matches = await db.planPaymentMatch.findMany({
       where: { userId },
@@ -139,14 +179,7 @@ export class PlanCashService {
     };
   }
 
-  async confirmMatch(
-    userId: string,
-    input: {
-      transactionId: string;
-      planEntryId: string;
-      occurrenceOn: string;
-    },
-  ) {
+  private async validatePair(userId: string, input: MatchInput) {
     const occurrenceOn = parseUtcDate(input.occurrenceOn);
     if (!occurrenceOn) {
       throw new BadRequestException('Enter a valid UTC date as YYYY-MM-DD.');
@@ -161,6 +194,28 @@ export class PlanCashService {
     ]);
     if (!transaction) throw new NotFoundException('Transaction not found');
     if (!entry) throw new NotFoundException('Plan entry not found');
+    const today = utcDate(new Date());
+    const item = expandOccurrences(
+      this.toRecurring(entry),
+      today,
+      forecastHorizonEnd(today),
+    ).find((candidate) => candidate.occurrenceOn === input.occurrenceOn);
+    if (
+      !item ||
+      !transactionMatchesOccurrence(this.toMatchable(transaction), item, today)
+    ) {
+      throw new BadRequestException(
+        'The payment no longer matches this planned amount, direction or date. Refresh your plan.',
+      );
+    }
+    return { transaction, entry, occurrenceOn };
+  }
+
+  async confirmMatch(userId: string, input: MatchInput) {
+    const { transaction, entry, occurrenceOn } = await this.validatePair(
+      userId,
+      input,
+    );
     const existing = await this.prisma.planPaymentMatch.findFirst({
       where: {
         userId,
@@ -195,18 +250,8 @@ export class PlanCashService {
     return this.serializeMatch(created);
   }
 
-  async skipMatch(
-    userId: string,
-    input: {
-      transactionId: string;
-      planEntryId: string;
-      occurrenceOn: string;
-    },
-  ) {
-    const occurrenceOn = parseUtcDate(input.occurrenceOn);
-    if (!occurrenceOn) {
-      throw new BadRequestException('Enter a valid UTC date as YYYY-MM-DD.');
-    }
+  async skipMatch(userId: string, input: MatchInput) {
+    const { occurrenceOn } = await this.validatePair(userId, input);
     const match = await this.prisma.planPaymentMatch.findFirst({
       where: {
         userId,

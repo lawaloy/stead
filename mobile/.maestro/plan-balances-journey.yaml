@@ -8,6 +8,7 @@ env:
 - launchApp:
     clearState: false
     clearKeychain: false
+    permissions: {}
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000

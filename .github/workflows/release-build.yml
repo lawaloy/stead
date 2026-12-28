@@ -5,8 +5,7 @@ run-name: release-build / ${{ inputs.platform }} / ${{ inputs.app_env }} / ${{ g
 # iOS produces an unsigned device archive. Both upload the JavaScript source
 # map as an artifact. Android upload signing is applied only when the
 # ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and
-# ANDROID_KEY_PASSWORD secrets exist; otherwise the outputs carry the Expo
-# template's debug key and are for testing only. iOS signing, store upload,
+# ANDROID_KEY_PASSWORD secrets exist. Only staging can use the Expo template's debug key. iOS signing, store upload,
 # and Sentry source-map upload are documented follow-ups in
 # docs/release-builds.md. Pick one platform to avoid spending a scarce macOS
 # runner when only Android is needed.
@@ -27,7 +26,7 @@ on:
       api_url:
         description: EXPO_PUBLIC_API_URL embedded in the build (HTTPS API base URL)
         type: string
-        required: false
+        required: true
 
 concurrency:
   group: release-build-${{ github.ref }}-${{ inputs.platform }}
@@ -35,6 +34,12 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+  EXPO_PUBLIC_APP_ENV: ${{ inputs.app_env }}
+  EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+  EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL }}
 
 jobs:
   config:
@@ -51,6 +56,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Validate mobile release settings
+        run: node scripts/release-preflight.mjs
       - id: versions
         run: |
           set -eu
@@ -70,11 +77,6 @@ jobs:
     if: inputs.platform != 'ios'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
-      EXPO_PUBLIC_APP_ENV: ${{ inputs.app_env }}
-      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
-      EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -129,11 +131,6 @@ jobs:
     if: inputs.platform != 'android'
     runs-on: ${{ needs.config.outputs.ios_runner }}
     timeout-minutes: 60
-    env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
-      EXPO_PUBLIC_APP_ENV: ${{ inputs.app_env }}
-      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
-      EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

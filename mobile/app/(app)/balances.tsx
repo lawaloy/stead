@@ -69,6 +69,7 @@ export default function BalancesScreen() {
   const { token } = useAuth();
   const query = useBalances();
   const [form, setForm] = useState<ReturnType<typeof formFor> | null>(null);
+  const [daily, setDaily] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const mutation = useMutation({
@@ -80,6 +81,7 @@ export default function BalancesScreen() {
       await Promise.all(
         [
           sessionQueryKeys.dashboard(token),
+          sessionQueryKeys.plan(token),
           sessionQueryKeys.transactions(token),
         ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
@@ -88,8 +90,19 @@ export default function BalancesScreen() {
   });
   const sheet = query.data;
   const busy = mutation.isPending || query.isFetching;
-  const open = (account?: BalanceAccount) => {
-    setForm(formFor(sheet!.asOf, account));
+  const open = (account?: BalanceAccount, todayOnly = false) => {
+    const draft = formFor(sheet!.asOf, account);
+    setDaily(todayOnly);
+    setForm(
+      todayOnly
+        ? {
+            ...draft,
+            checkedOn: sheet!.asOf,
+            closing: '',
+            coverage: 'incomplete',
+          }
+        : draft,
+    );
     setNotice('');
     setError('');
     mutation.reset();
@@ -151,64 +164,81 @@ export default function BalancesScreen() {
           {form ? (
             <View style={styles.card}>
               <Text style={styles.title}>
-                {form.id ? 'Check account' : 'Add account'} · {sheet.currency}
+                {daily
+                  ? 'Check ' + form.name + ' today'
+                  : form.id
+                    ? 'Check account'
+                    : 'Add account'}{' '}
+                · {sheet.currency}
               </Text>
-              <View>
-                <Text style={styles.fieldLabel}>Account name</Text>
-                <TextInput
-                  accessibilityLabel="Account name"
-                  style={styles.input}
-                  value={form.name}
-                  editable={!busy}
-                  maxLength={60}
-                  onChangeText={(name) => setForm({ ...form, name })}
-                />
-              </View>
-              <DateEntry
-                label="Opening date"
-                value={form.openingOn}
-                onChange={(openingOn) => setForm({ ...form, openingOn })}
-              />
-              <View>
-                <Text style={styles.fieldLabel}>
-                  Balance before the first entry on that date (₦)
+              {daily ? (
+                <Text style={styles.help}>
+                  Enter the current balance from your own records for{' '}
+                  {form.checkedOn} (UTC). The opening balance stays unchanged.
                 </Text>
-                <TextInput
-                  accessibilityLabel="Balance before the first entry on that date (₦)"
-                  style={styles.input}
-                  value={form.opening}
-                  editable={!busy}
-                  maxLength={24}
-                  keyboardType="decimal-pad"
-                  inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
-                  onChangeText={(opening) => setForm({ ...form, opening })}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Toggle negative opening balance"
-                  disabled={busy}
-                  onPress={() =>
-                    setForm({ ...form, opening: toggleSign(form.opening) })
-                  }
-                  style={styles.signToggle}
-                >
-                  <Text style={styles.signToggleText}>
-                    {form.opening.startsWith('-')
-                      ? 'Use a positive opening balance'
-                      : 'Use a negative opening balance'}
-                  </Text>
-                </Pressable>
-              </View>
-              <DateEntry
-                label="Checked through"
-                value={form.checkedOn}
-                onChange={(checkedOn) => setForm({ ...form, checkedOn })}
-              />
+              ) : (
+                <>
+                  <View>
+                    <Text style={styles.fieldLabel}>Account name</Text>
+                    <TextInput
+                      testID="balance-name"
+                      accessibilityLabel="Account name"
+                      style={styles.input}
+                      value={form.name}
+                      editable={!busy}
+                      maxLength={60}
+                      onChangeText={(name) => setForm({ ...form, name })}
+                    />
+                  </View>
+                  <DateEntry
+                    label="Opening date"
+                    value={form.openingOn}
+                    onChange={(openingOn) => setForm({ ...form, openingOn })}
+                  />
+                  <View>
+                    <Text style={styles.fieldLabel}>
+                      Balance before the first entry on that date (₦)
+                    </Text>
+                    <TextInput
+                      testID="balance-opening"
+                      accessibilityLabel="Balance before the first entry on that date (₦)"
+                      style={styles.input}
+                      value={form.opening}
+                      editable={!busy}
+                      maxLength={24}
+                      keyboardType="decimal-pad"
+                      inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
+                      onChangeText={(opening) => setForm({ ...form, opening })}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Toggle negative opening balance"
+                      disabled={busy}
+                      onPress={() =>
+                        setForm({ ...form, opening: toggleSign(form.opening) })
+                      }
+                      style={styles.signToggle}
+                    >
+                      <Text style={styles.signToggleText}>
+                        {form.opening.startsWith('-')
+                          ? 'Use a positive opening balance'
+                          : 'Use a negative opening balance'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <DateEntry
+                    label="Checked through"
+                    value={form.checkedOn}
+                    onChange={(checkedOn) => setForm({ ...form, checkedOn })}
+                  />
+                </>
+              )}
               <View>
                 <Text style={styles.fieldLabel}>
                   Balance in your account at that cutoff (₦)
                 </Text>
                 <TextInput
+                  testID="balance-closing"
                   accessibilityLabel="Balance in your account at that cutoff (₦)"
                   style={styles.input}
                   value={form.closing}
@@ -235,6 +265,7 @@ export default function BalancesScreen() {
                 </Pressable>
               </View>
               <Pressable
+                testID="balance-complete"
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: form.coverage === 'complete' }}
                 disabled={busy}
@@ -315,6 +346,15 @@ export default function BalancesScreen() {
                       Difference on {account.checkedOn} ·{' '}
                       {formatKoboAsNaira(account.differenceKobo)}
                     </Text>
+                  ) : null}
+                  {account.checkedOn !== sheet.asOf ||
+                  account.differenceKobo !== 0 ||
+                  account.coverage === 'incomplete' ? (
+                    <Action
+                      title={'Check ' + account.name + ' today'}
+                      press={() => open(account, true)}
+                      disabled={busy}
+                    />
                   ) : null}
                   <Action
                     title={'Check ' + account.name}

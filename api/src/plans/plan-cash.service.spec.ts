@@ -1,5 +1,4 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanCashService } from './plan-cash.service';
 
@@ -35,6 +34,8 @@ describe('PlanCashService', () => {
       findMany: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
+      createMany: jest.fn(),
+      deleteMany: jest.fn(),
       delete: jest.fn(),
     },
     planMatchSkip: {
@@ -46,8 +47,14 @@ describe('PlanCashService', () => {
   };
   let service: PlanCashService;
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    jest.useFakeTimers({ now: today });
+    prisma.transaction.findFirst.mockResolvedValue(payment);
+    prisma.planEntry.findFirst.mockResolvedValue(loan);
     service = new PlanCashService(prisma as unknown as PrismaService);
     prisma.planEntry.findMany.mockResolvedValue([loan]);
     prisma.planPaymentMatch.findMany.mockResolvedValue([]);
@@ -70,15 +77,17 @@ describe('PlanCashService', () => {
       ]);
 
     const snapshot = await service.snapshot('user_1', today, '2027-02-16');
-    const createMatch = prisma.planPaymentMatch.create as jest.MockedFunction<
-      (input: {
-        data: { transactionId: string; planEntryId: string; source: string };
-      }) => Promise<unknown>
-    >;
-    expect(createMatch.mock.calls[0]?.[0].data).toMatchObject({
-      transactionId: 'txn_1',
-      planEntryId: 'loan',
-      source: 'auto',
+    expect(prisma.planPaymentMatch.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          userId: 'user_1',
+          transactionId: 'txn_1',
+          planEntryId: 'loan',
+          occurrenceOn,
+          source: 'auto',
+        },
+      ],
+      skipDuplicates: true,
     });
     expect(snapshot.matches).toEqual([
       expect.objectContaining({ id: 'match_1', source: 'auto' }),
@@ -86,25 +95,70 @@ describe('PlanCashService', () => {
     expect(snapshot.reservedCommitmentKobo).toBe(0);
   });
 
-  it('ignores a duplicate auto-match and rethrows other write failures', async () => {
-    prisma.planPaymentMatch.create.mockRejectedValueOnce(
-      new Prisma.PrismaClientKnownRequestError('duplicate', {
-        code: 'P2002',
-        clientVersion: 'test',
-      }),
+  it('keeps the bill reserved when a competing match wins, and surfaces failed writes', async () => {
+    prisma.planPaymentMatch.createMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockRejectedValueOnce(new Error('write'));
+    expect(
+      (await service.snapshot('user_1', today, null)).reservedCommitmentKobo,
+    ).toBe(5_000_000);
+    await expect(service.snapshot('user_1', today, null)).rejects.toThrow(
+      'write',
     );
-    await expect(service.reconcile('user_1', today)).resolves.toEqual([]);
-
-    prisma.planPaymentMatch.create.mockRejectedValueOnce(
-      new Prisma.PrismaClientKnownRequestError('fk', {
-        code: 'P2003',
-        clientVersion: 'test',
-      }),
+  });
+  it('keeps a settled payday matched after it leaves the forecast', async () => {
+    const match = {
+      id: 'settled',
+      transactionId: payment.id,
+      planEntryId: loan.id,
+      occurrenceOn,
+      source: 'manual',
+    };
+    prisma.planPaymentMatch.findMany.mockResolvedValue([match]);
+    prisma.planEntry.findMany.mockResolvedValue([{ ...loan, kind: 'income' }]);
+    prisma.transaction.findMany.mockResolvedValue([
+      { ...payment, direction: 'in' },
+    ]);
+    const snapshot = await service.snapshot(
+      'user_1',
+      new Date('2027-02-17T12:00:00Z'),
+      null,
     );
-    await expect(service.reconcile('user_1', today)).rejects.toThrow('fk');
-
-    prisma.planPaymentMatch.create.mockRejectedValueOnce(new Error('write'));
-    await expect(service.reconcile('user_1', today)).rejects.toThrow('write');
+    expect(snapshot.unmatchedOccurrences).toEqual([]);
+    expect(snapshot.matches).toHaveLength(1);
+    expect(prisma.planPaymentMatch.deleteMany).not.toHaveBeenCalled();
+  });
+  it('repairs existing mismatches after a payment correction', async () => {
+    prisma.planPaymentMatch.findMany.mockResolvedValueOnce([
+      { id: 'old', transactionId: 'txn_1', planEntryId: 'loan', occurrenceOn },
+    ]);
+    prisma.transaction.findMany.mockResolvedValue([
+      { ...payment, amountKobo: 1_000_000n },
+    ]);
+    expect(
+      (await service.snapshot('user_1', today, null)).reservedCommitmentKobo,
+    ).toBe(5_000_000);
+    expect(prisma.planPaymentMatch.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user_1', id: { in: ['old'] } },
+    });
+  });
+  it('refuses a future payment and an invented occurrence even on manual confirmation', async () => {
+    const pair = {
+      transactionId: payment.id,
+      planEntryId: loan.id,
+      occurrenceOn: '2027-02-16',
+    };
+    prisma.transaction.findFirst.mockResolvedValueOnce({
+      ...payment,
+      occurredAt: new Date('2027-02-17'),
+    });
+    await expect(service.confirmMatch('user_1', pair)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(
+      service.confirmMatch('user_1', { ...pair, occurrenceOn: '2027-02-17' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.planPaymentMatch.create).not.toHaveBeenCalled();
   });
 
   it('confirms a manual match and rejects invalid or already matched pairs', async () => {

@@ -1,0 +1,160 @@
+appId: com.lawaloy.stead
+---
+- runFlow: fill-goal.yaml
+- scrollUntilVisible:
+    element:
+      id: goal-save
+- tapOn:
+    id: goal-save
+- extendedWaitUntil:
+    visible: Goal created
+    timeout: 60000
+
+- tapOn:
+    id: nav-activity
+- scrollUntilVisible:
+    element: Check balances
+- tapOn: Check balances
+- extendedWaitUntil:
+    visible: Add account
+    timeout: 60000
+- tapOn: Add account
+- runFlow:
+    file: fill-empty-field.yaml
+    env:
+      FIELD: balance-name
+      VALUE: Bank
+- runFlow:
+    file: fill-empty-field.yaml
+    env:
+      FIELD: balance-opening
+      VALUE: '1400000'
+- runFlow:
+    file: fill-empty-field.yaml
+    env:
+      FIELD: balance-closing
+      VALUE: '1400000'
+- scrollUntilVisible:
+    element:
+      id: balance-complete
+- tapOn:
+    id: balance-complete
+- scrollUntilVisible:
+    element: Save and check
+- tapOn: Save and check
+- extendedWaitUntil:
+    visible: 'Combined balance ₦1,400,000\.00'
+    timeout: 60000
+
+# Reserve a payment and establish the spending amount before it clears.
+- tapOn:
+    id: nav-plan
+- extendedWaitUntil:
+    visible: Add plan entry
+    timeout: 60000
+- tapOn: Add plan entry
+- runFlow:
+    file: fill-empty-field.yaml
+    env:
+      FIELD: plan-name
+      VALUE: Loan
+- runFlow:
+    file: fill-empty-field.yaml
+    env:
+      FIELD: plan-amount
+      VALUE: '5000'
+- scrollUntilVisible:
+    element: Plan entry date Today
+- tapOn: Plan entry date Today
+- scrollUntilVisible:
+    element:
+      id: plan-save
+- tapOn:
+    id: plan-save
+- extendedWaitUntil:
+    notVisible: New entry
+    timeout: 60000
+- tapOn:
+    id: nav-dashboard
+- extendedWaitUntil:
+    visible: '₦195,000\.00'
+    timeout: 60000
+- scrollUntilVisible:
+    element: See what happens if payday is late
+- tapOn: See what happens if payday is late
+- extendedWaitUntil:
+    visible:
+      id: preview-purchase
+    timeout: 60000
+- runFlow:
+    file: fill-empty-field.yaml
+    env:
+      FIELD: preview-purchase
+      VALUE: '200000'
+- scrollUntilVisible:
+    element: 'Try ₦195,000\.00 today'
+    direction: UP
+- tapOn: 'Try ₦195,000\.00 today'
+- assertVisible: Everything listed still fits.
+
+# The preview has not changed the plan. Record the payment just once.
+- tapOn:
+    id: nav-activity
+- tapOn:
+    id: transaction-add
+- tapOn: Expense
+- extendedWaitUntil:
+    visible: Bank
+    timeout: 60000
+- tapOn: Bank
+- assertVisible:
+    id: transaction-amount
+    text: '5000'
+- scrollUntilVisible:
+    element:
+      id: transaction-goal-tag
+- tapOn:
+    id: transaction-goal-tag
+- scrollUntilVisible:
+    element:
+      id: transaction-create
+- tapOn:
+    id: transaction-create
+- extendedWaitUntil:
+    visible: Transaction added
+    timeout: 60000
+- tapOn:
+    id: nav-dashboard
+- extendedWaitUntil:
+    visible: Spending estimate paused
+    timeout: 60000
+- tapOn: Check balances
+- scrollUntilVisible:
+    element: Check Bank today
+- tapOn: Check Bank today
+- runFlow:
+    file: fill-empty-field.yaml
+    env:
+      FIELD: balance-closing
+      VALUE: '1395000'
+- scrollUntilVisible:
+    element:
+      id: balance-complete
+- tapOn:
+    id: balance-complete
+- scrollUntilVisible:
+    element: Save and check
+- tapOn: Save and check
+- extendedWaitUntil:
+    visible: 'Combined balance ₦1,395,000\.00'
+    timeout: 60000
+- tapOn:
+    id: nav-plan
+- extendedWaitUntil:
+    visible: Loan matched once
+    timeout: 60000
+- tapOn:
+    id: nav-dashboard
+- extendedWaitUntil:
+    visible: '₦195,000\.00'
+    timeout: 60000
