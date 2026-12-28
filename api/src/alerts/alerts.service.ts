@@ -255,11 +255,6 @@ export class AlertsService {
     if ('error' in forecast) return;
 
     const currentGap = forecast.firstGap;
-    stateUpdate.lastForecastGapOn = currentGap
-      ? new Date(`${currentGap.date}T00:00:00.000Z`)
-      : null;
-    stateUpdate.lastForecastGapKobo = currentGap?.amountKobo ?? null;
-
     const hadGap = (state?.lastForecastGapKobo ?? 0) > 0;
     const hasGap = Boolean(currentGap);
     if (hasGap && !hadGap) {
@@ -267,19 +262,23 @@ export class AlertsService {
         state?.lastForecastShortfallAlertAt != null &&
         now.getTime() - state.lastForecastShortfallAlertAt.getTime() <
           24 * 60 * 60 * 1000;
-      if (!cooldownActive) {
-        await this.notifications.publishReadinessAlert({
-          type: 'forecast.shortfall',
-          userId,
-          goalId,
-          dedupeKey: `forecast.shortfall:${userId}:${goalId}:${currentGap?.date}:${currentGap?.amountKobo}:${state?.lastForecastRecoveryAlertAt?.toISOString() ?? 'initial'}`,
-          payload: {
-            phone,
-            body: `Stead alert: your plan is ${this.naira(currentGap?.amountKobo ?? 0)} short on ${currentGap?.date}. ${currentGap?.names.join(', ')} may not be covered.`,
-          },
-        });
-        stateUpdate.lastForecastShortfallAlertAt = now;
+      if (cooldownActive) {
+        // Leave lastForecastGapKobo unchanged. Persisting the gap here would
+        // make later scheduler ticks treat it as already known, so the
+        // rising-edge alert after cooldown would never fire.
+        return;
       }
+      await this.notifications.publishReadinessAlert({
+        type: 'forecast.shortfall',
+        userId,
+        goalId,
+        dedupeKey: `forecast.shortfall:${userId}:${goalId}:${currentGap?.date}:${currentGap?.amountKobo}:${state?.lastForecastRecoveryAlertAt?.toISOString() ?? 'initial'}`,
+        payload: {
+          phone,
+          body: `Stead alert: your plan is ${this.naira(currentGap?.amountKobo ?? 0)} short on ${currentGap?.date}. ${currentGap?.names.join(', ')} may not be covered.`,
+        },
+      });
+      stateUpdate.lastForecastShortfallAlertAt = now;
     } else if (!hasGap && hadGap) {
       await this.notifications.publishReadinessAlert({
         type: 'forecast.recovery',
@@ -293,6 +292,11 @@ export class AlertsService {
       });
       stateUpdate.lastForecastRecoveryAlertAt = now;
     }
+
+    stateUpdate.lastForecastGapOn = currentGap
+      ? new Date(`${currentGap.date}T00:00:00.000Z`)
+      : null;
+    stateUpdate.lastForecastGapKobo = currentGap?.amountKobo ?? null;
   }
 
   private toPreferences(row: {
