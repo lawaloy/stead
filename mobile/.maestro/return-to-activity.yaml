@@ -1,0 +1,12 @@
+appId: com.lawaloy.stead
+---
+# Saving dismisses the keyboard. On iOS a generic back gesture can leave
+# the form open even when the driver reports success. Target the app tab.
+- waitForAnimationToEnd
+- tapOn:
+    id: nav-activity
+- extendedWaitUntil:
+    visible:
+      id: transaction-add
+    timeout: 60000
+- assertVisible: Check balances
