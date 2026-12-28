@@ -4,14 +4,8 @@ import {
 } from '../../src/components/balance-inputs';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  Keyboard,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import { ApiError, createTransaction, getActiveGoal } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { queryClient } from '../../src/lib/query-client';
@@ -144,7 +138,7 @@ export default function AddTransactionScreen() {
         disabled={mutation.isPending}
       />
       <Text style={styles.label}>Amount (naira)</Text>
-      <TextInput
+      <StableTextInput
         testID="transaction-amount"
         accessibilityLabel="Transaction amount in naira"
         style={styles.input}
@@ -161,7 +155,7 @@ export default function AddTransactionScreen() {
       />
 
       <Text style={styles.label}>Note</Text>
-      <TextInput
+      <StableTextInput
         testID="transaction-note"
         accessibilityLabel="Transaction note"
         style={styles.input}

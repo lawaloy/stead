@@ -1,14 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import {
   applyPlanRecovery,
   getDashboardStability,
@@ -228,7 +222,7 @@ export default function RecoverScreen() {
               </View>
             ) : null}
             {kind === 'reduced_income' ? (
-              <TextInput
+              <StableTextInput
                 accessibilityLabel="Reduced paycheck in naira"
                 keyboardType="decimal-pad"
                 inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
@@ -239,7 +233,7 @@ export default function RecoverScreen() {
                 style={styles.input}
               />
             ) : null}
-            <TextInput
+            <StableTextInput
               accessibilityLabel="Optional purchase in naira"
               keyboardType="decimal-pad"
               inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}

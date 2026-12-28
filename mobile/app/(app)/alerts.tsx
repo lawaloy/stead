@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import { ScreenShell } from '../../src/components/screen-shell';
 import { getAlertPreferences, updateAlertPreferences } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
@@ -161,7 +162,7 @@ export default function AlertsScreen() {
           ))}
         </View>
         <Text style={styles.label}>Local delivery hour (0–23)</Text>
-        <TextInput
+        <StableTextInput
           accessibilityLabel="Weekly delivery hour"
           keyboardType="number-pad"
           value={weeklyHourLocal}
@@ -174,7 +175,7 @@ export default function AlertsScreen() {
           style={styles.input}
         />
         <Text style={styles.label}>Time zone</Text>
-        <TextInput
+        <StableTextInput
           accessibilityLabel="IANA time zone"
           autoCapitalize="none"
           value={timeZone}

@@ -11,9 +11,9 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import type {
   Transaction,
   UpdateTransactionRequest,
@@ -311,7 +311,7 @@ export default function TransactionsScreen() {
             disabled={editorLocked}
           />
           <Text style={styles.label}>Amount (naira)</Text>
-          <TextInput
+          <StableTextInput
             testID="transaction-edit-amount"
             accessibilityLabel="Transaction amount in naira"
             style={styles.input}
@@ -328,7 +328,7 @@ export default function TransactionsScreen() {
           />
 
           <Text style={styles.label}>Note</Text>
-          <TextInput
+          <StableTextInput
             testID="transaction-edit-note"
             accessibilityLabel="Transaction note"
             style={styles.input}

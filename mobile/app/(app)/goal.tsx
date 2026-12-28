@@ -1,13 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import type { Goal, GoalStatus } from '../../src/contracts/generated/types.gen';
 import { ScreenShell } from '../../src/components/screen-shell';
 import { DateEntry } from '../../src/components/date-entry';
@@ -286,7 +280,7 @@ export default function GoalScreen() {
                 : 'Create a goal'}
           </Text>
           <Text style={styles.label}>Name</Text>
-          <TextInput
+          <StableTextInput
             testID="goal-name"
             accessibilityLabel="Goal name"
             style={styles.input}
@@ -294,7 +288,7 @@ export default function GoalScreen() {
             onChangeText={(value) => updateField('name', value)}
           />
           <Text style={styles.label}>Target amount (naira)</Text>
-          <TextInput
+          <StableTextInput
             testID="goal-target"
             accessibilityLabel="Goal target amount in naira"
             style={styles.input}
@@ -309,7 +303,7 @@ export default function GoalScreen() {
             onChange={(value) => updateField('dueOn', value)}
           />
           <Text style={styles.label}>Monthly income (naira, optional)</Text>
-          <TextInput
+          <StableTextInput
             accessibilityLabel="Monthly income in naira"
             style={styles.input}
             value={form.monthlyIncomeNaira}

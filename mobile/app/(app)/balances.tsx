@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import { useMutation } from '@tanstack/react-query';
 import { Stack, Link } from 'expo-router';
 import type {
@@ -155,7 +156,7 @@ export default function BalancesScreen() {
               </Text>
               <View>
                 <Text style={styles.fieldLabel}>Account name</Text>
-                <TextInput
+                <StableTextInput
                   accessibilityLabel="Account name"
                   style={styles.input}
                   value={form.name}
@@ -173,7 +174,7 @@ export default function BalancesScreen() {
                 <Text style={styles.fieldLabel}>
                   Balance before the first entry on that date (₦)
                 </Text>
-                <TextInput
+                <StableTextInput
                   accessibilityLabel="Balance before the first entry on that date (₦)"
                   style={styles.input}
                   value={form.opening}
@@ -208,7 +209,7 @@ export default function BalancesScreen() {
                 <Text style={styles.fieldLabel}>
                   Balance in your account at that cutoff (₦)
                 </Text>
-                <TextInput
+                <StableTextInput
                   accessibilityLabel="Balance in your account at that cutoff (₦)"
                   style={styles.input}
                   value={form.closing}

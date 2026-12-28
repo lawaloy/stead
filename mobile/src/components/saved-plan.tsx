@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from './stable-text-input';
 import type {
   PlanCadence,
   PlanEntry,
@@ -365,7 +366,7 @@ export function SavedPlan({
               color={steadTheme.blue}
               strokeWidth={1.8}
             />
-            <TextInput
+            <StableTextInput
               accessibilityLabel="Plan entry name"
               placeholder="Name"
               placeholderTextColor={steadTheme.note}
@@ -378,7 +379,7 @@ export function SavedPlan({
           </View>
           <View style={styles.field}>
             <Text style={styles.nairaMark}>₦</Text>
-            <TextInput
+            <StableTextInput
               accessibilityLabel="Plan entry amount in naira"
               keyboardType="decimal-pad"
               inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}

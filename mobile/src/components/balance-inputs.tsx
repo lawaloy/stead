@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Pressable, Text, View, TextInput, StyleSheet } from 'react-native';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
+import { StableTextInput } from './stable-text-input';
 import { getBalances } from '../lib/api';
 import { useAuth } from '../lib/auth-state';
 import { sessionQueryKeys } from '../lib/session-query-cache';
@@ -65,7 +66,7 @@ export function BalanceInputs({
             For transfers between your accounts, use the same unique reference
             on both entries. Leave goal linking off.
           </Text>
-          <TextInput
+          <StableTextInput
             accessibilityLabel="Internal transfer reference"
             style={styles.field}
             value={reference}
