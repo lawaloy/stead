@@ -140,13 +140,56 @@ env:
     file: input-text.yaml
     env:
       TEXT: '5000'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # The decimal keypad covers the note. Its accessibility bounds can stay
+      # on screen, so a tap meant for the note lands on a key and the next
+      # input replaces the amount.
+      - tapOn: Add Transaction
+- scrollUntilVisible:
+    element:
+      id: transaction-amount
+    direction: UP
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible:
+    id: transaction-amount
+    text: '5000'
+- scrollUntilVisible:
+    element:
+      id: transaction-note
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn:
     id: transaction-note
+    point: '95%,50%'
+    retryTapIfNoChange: false
+# Switching from the numeric pad to the text keyboard can leave XCTest
+# dispatching backspaces while iOS is still animating the new keyboard.
+- waitForAnimationToEnd
 - eraseText
 - runFlow:
     file: input-text.yaml
     env:
       TEXT: Journey groceries
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Add Transaction
+- scrollUntilVisible:
+    element:
+      id: transaction-note
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible:
+    id: transaction-note
+    text: Journey groceries
 - scrollUntilVisible:
     element:
       id: transaction-create
