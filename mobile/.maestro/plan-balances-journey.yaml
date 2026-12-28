@@ -156,9 +156,30 @@ env:
     visible: Transaction added
     timeout: 60000
 
-# Leave Add Transaction with the header back button. The note keyboard can
-# cover the bottom tabs after save.
-- back
+# Android back pops the stack. iOS Maestro back does not tap the header.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: Activity
+          above:
+            text: Add activity
+- runFlow:
+    label: Re-tap the Activity back button after a dropped iOS touch
+    when:
+      platform: iOS
+      visible: Add Transaction
+    commands:
+      - tapOn:
+          text: Activity
+          above:
+            text: Add activity
 - tapOn:
     id: nav-plan
 - extendedWaitUntil:

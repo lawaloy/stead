@@ -98,9 +98,31 @@ env:
 - extendedWaitUntil:
     visible: Transaction added
     timeout: 60000
-# The note keyboard can stay open after save and cover the tab bar, so leave
-# the form with the header back button instead of the Activity tab.
-- back
+# Android back pops the stack. iOS Maestro back does not tap the header, so
+# use the visible Activity back button after the keyboard has dismissed.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: Activity
+          above:
+            text: Add activity
+- runFlow:
+    label: Re-tap the Activity back button after a dropped iOS touch
+    when:
+      platform: iOS
+      visible: Add Transaction
+    commands:
+      - tapOn:
+          text: Activity
+          above:
+            text: Add activity
 - extendedWaitUntil:
     visible: Check balances
     timeout: 60000
