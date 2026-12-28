@@ -119,12 +119,13 @@ env:
 - extendedWaitUntil:
     notVisible: New entry
     timeout: 60000
+# iOS exposes the saved row as "Journey groceries, -₦5,000.00".
 - scrollUntilVisible:
-    element: Journey groceries
+    element: 'Journey groceries(, .*)?'
     timeout: 60000
     visibilityPercentage: 50
 - extendedWaitUntil:
-    visible: Journey groceries
+    visible: 'Journey groceries(, .*)?'
     timeout: 60000
 
 - tapOn:
@@ -217,10 +218,10 @@ env:
     timeout: 60000
 - assertVisible: Journey groceries matched once
 - scrollUntilVisible:
-    element: Journey groceries
+    element: 'Journey groceries(, .*)?'
     timeout: 40000
     visibilityPercentage: 50
-- assertVisible: Journey groceries
+- assertVisible: 'Journey groceries(, .*)?'
 
 - tapOn:
     id: nav-dashboard
