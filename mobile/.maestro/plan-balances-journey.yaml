@@ -67,7 +67,8 @@ env:
     when:
       platform: iOS
     commands:
-      - hideKeyboard
+      # hideKeyboard cannot dismiss this keyboard. Tap the form heading instead.
+      - tapOn: New entry
 - assertVisible: Journey groceries
 - tapOn:
     text: Plan entry amount in naira
@@ -86,7 +87,8 @@ env:
     when:
       platform: iOS
     commands:
-      - hideKeyboard
+      # The decimal keypad has no return key, and Done is not exposed here.
+      - tapOn: New entry
 - scrollUntilVisible:
     element:
       text: Plan entry date Today
