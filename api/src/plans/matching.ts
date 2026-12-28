@@ -73,16 +73,14 @@ export function transactionMatchesOccurrence(
   return datesAlign(occurrence, utcDay(transaction.occurredAt), today);
 }
 
-export function liveMatch(
+export function keepStoredMatch(
   occurrence: PlanOccurrence | undefined,
   transaction: MatchableTransaction | undefined,
   today: string,
 ) {
-  return Boolean(
-    occurrence &&
-    transaction &&
-    transactionMatchesOccurrence(transaction, occurrence, today),
-  );
+  if (!transaction || !inTrackedBalance(transaction, today)) return false;
+  if (!occurrence) return true;
+  return transactionMatchesOccurrence(transaction, occurrence, today);
 }
 
 export function skipKey(

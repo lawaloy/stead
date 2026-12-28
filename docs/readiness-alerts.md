@@ -82,8 +82,11 @@ date is linked automatically. Ambiguous pairs wait for the customer to
 match or keep separate. Payments dated after today, transfers, and pairs
 whose amount or direction no longer match are not linked, and a stale
 link is dropped, so a commitment stays reserved until that payment is in
-the tracked balance. A matched occurrence leaves the forecast so the
-same payment is not counted twice, and the plan explains when that match
+the tracked balance. A match for an occurrence that has left the current
+horizon stays if that payment is still in today's tracked balance, so
+the same outflow cannot attach to the next cycle. A matched occurrence
+leaves the forecast so the same payment is not counted twice, and the
+plan explains when that match
 changes the first gap. Forecast and shortfall output pause when balances
 need attention; saved entries remain visible and editable. A failed
 refresh hides the spending estimate and preview until a successful

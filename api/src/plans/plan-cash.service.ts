@@ -8,7 +8,7 @@ import { exactKobo } from '../balances/ledger';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseUtcDate, utcDate } from './dates';
 import {
-  liveMatch,
+  keepStoredMatch,
   occurrenceKey,
   proposeMatches,
   reservedCommitmentKobo,
@@ -70,7 +70,11 @@ export class PlanCashService {
         occurrenceKey(row.planEntryId, utcDate(row.occurrenceOn)),
       );
       if (
-        !liveMatch(occurrence, transactionById.get(row.transactionId), todayOn)
+        !keepStoredMatch(
+          occurrence,
+          transactionById.get(row.transactionId),
+          todayOn,
+        )
       ) {
         await db.planPaymentMatch.delete({ where: { id: row.id } });
         continue;

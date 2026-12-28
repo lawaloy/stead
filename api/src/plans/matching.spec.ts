@@ -1,7 +1,7 @@
 import {
   datesAlign,
   directionForKind,
-  liveMatch,
+  keepStoredMatch,
   proposeMatches,
   reservedCommitmentKobo,
   skipKey,
@@ -221,10 +221,25 @@ describe('plan payment matching', () => {
         '2027-02-16',
       ),
     ).toBe(false);
-    expect(liveMatch(loan, payment, '2027-02-16')).toBe(true);
-    expect(liveMatch(undefined, payment, '2027-02-16')).toBe(false);
+    expect(keepStoredMatch(loan, payment, '2027-02-16')).toBe(true);
+    expect(keepStoredMatch(undefined, payment, '2027-02-16')).toBe(true);
     expect(
-      liveMatch(loan, { ...payment, amountKobo: 4_000_000 }, '2027-02-16'),
+      keepStoredMatch(
+        undefined,
+        {
+          ...payment,
+          occurredAt: new Date('2027-02-20T12:00:00.000Z'),
+        },
+        '2027-02-16',
+      ),
+    ).toBe(false);
+    expect(keepStoredMatch(loan, undefined, '2027-02-16')).toBe(false);
+    expect(
+      keepStoredMatch(
+        loan,
+        { ...payment, amountKobo: 4_000_000 },
+        '2027-02-16',
+      ),
     ).toBe(false);
     expect(datesAlign(loan, '2027-02-08', '2027-02-16')).toBe(false);
     expect(datesAlign(loan, '2027-03-10', '2027-02-16')).toBe(false);
@@ -255,6 +270,47 @@ describe('plan payment matching', () => {
         '2027-02-16',
       ),
     ).toBe(true);
+  });
+
+  it('does not auto-match a late payment to the next cycle when the prior match still occupies it', () => {
+    const nextLoan: PlanOccurrence = {
+      ...loan,
+      date: '2027-03-02',
+      occurrenceOn: '2027-03-02',
+    };
+    const latePayment = {
+      id: 'txn_late',
+      amountKobo: 5_000_000,
+      direction: 'out' as const,
+      occurredAt: new Date('2027-02-23T12:00:00.000Z'),
+      transferRef: null,
+    };
+    expect(
+      proposeMatches({
+        occurrences: [nextLoan],
+        transactions: [latePayment],
+        matchedTransactionIds: new Set(),
+        matchedOccurrenceKeys: new Set(),
+        skipped: new Set(),
+        today: '2027-03-02',
+      }).auto,
+    ).toEqual([
+      {
+        transactionId: 'txn_late',
+        planEntryId: 'loan',
+        occurrenceOn: '2027-03-02',
+      },
+    ]);
+    expect(
+      proposeMatches({
+        occurrences: [nextLoan],
+        transactions: [latePayment],
+        matchedTransactionIds: new Set(['txn_late']),
+        matchedOccurrenceKeys: new Set(['loan:2027-02-16']),
+        skipped: new Set(),
+        today: '2027-03-02',
+      }).auto,
+    ).toEqual([]);
   });
 
   it('auto-matches unique pairs then skips leftover candidates that share those ids', () => {
