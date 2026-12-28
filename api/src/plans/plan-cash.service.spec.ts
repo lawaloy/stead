@@ -55,6 +55,110 @@ describe('PlanCashService', () => {
     prisma.transaction.findMany.mockResolvedValue([payment]);
   });
 
+  it('drops a future-dated match so the unpaid commitment stays reserved', async () => {
+    prisma.transaction.findMany.mockResolvedValue([
+      {
+        ...payment,
+        occurredAt: new Date('2027-02-20T12:00:00.000Z'),
+      },
+    ]);
+    prisma.planPaymentMatch.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'match_1',
+          transactionId: 'txn_1',
+          planEntryId: 'loan',
+          occurrenceOn,
+          source: 'auto',
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    prisma.planPaymentMatch.delete.mockResolvedValue({});
+
+    const snapshot = await service.snapshot('user_1', today, '2027-02-16');
+    expect(prisma.planPaymentMatch.delete).toHaveBeenCalledWith({
+      where: { id: 'match_1' },
+    });
+    expect(prisma.planPaymentMatch.create).not.toHaveBeenCalled();
+    expect(snapshot.reservedCommitmentKobo).toBe(5_000_000);
+    expect(snapshot.matches).toEqual([]);
+  });
+
+  it('keeps a past biweekly match so the next cycle stays reserved', async () => {
+    const previousOn = new Date('2027-02-01T00:00:00.000Z');
+    const nextOn = new Date('2027-02-15T00:00:00.000Z');
+    const nextDue = new Date('2027-02-15T12:00:00.000Z');
+    prisma.planEntry.findMany.mockResolvedValue([
+      {
+        ...loan,
+        cadence: 'biweekly' as const,
+        startsOn: previousOn,
+        dueOn: previousOn,
+        endsOn: nextOn,
+      },
+    ]);
+    prisma.transaction.findMany.mockResolvedValue([
+      {
+        ...payment,
+        occurredAt: new Date('2027-02-08T12:00:00.000Z'),
+      },
+    ]);
+    prisma.planPaymentMatch.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'match_1',
+          transactionId: 'txn_1',
+          planEntryId: 'loan',
+          occurrenceOn: previousOn,
+          source: 'auto',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'match_1',
+          transactionId: 'txn_1',
+          planEntryId: 'loan',
+          occurrenceOn: previousOn,
+          source: 'auto',
+        },
+      ]);
+
+    const snapshot = await service.snapshot('user_1', nextDue, '2027-02-16');
+    expect(prisma.planPaymentMatch.delete).not.toHaveBeenCalled();
+    expect(prisma.planPaymentMatch.create).not.toHaveBeenCalled();
+    expect(snapshot.reservedCommitmentKobo).toBe(5_000_000);
+    expect(snapshot.matches).toEqual([
+      expect.objectContaining({
+        id: 'match_1',
+        occurrenceOn: '2027-02-01',
+      }),
+    ]);
+  });
+
+  it('drops a match after the recorded amount no longer equals the plan', async () => {
+    prisma.transaction.findMany.mockResolvedValue([
+      { ...payment, amountKobo: 1_000_000n },
+    ]);
+    prisma.planPaymentMatch.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'match_1',
+          transactionId: 'txn_1',
+          planEntryId: 'loan',
+          occurrenceOn,
+          source: 'manual',
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    prisma.planPaymentMatch.delete.mockResolvedValue({});
+
+    const snapshot = await service.snapshot('user_1', today, '2027-02-16');
+    expect(prisma.planPaymentMatch.delete).toHaveBeenCalledWith({
+      where: { id: 'match_1' },
+    });
+    expect(snapshot.reservedCommitmentKobo).toBe(5_000_000);
+  });
+
   it('auto-matches a unique recorded payment and reserves unmatched costs', async () => {
     prisma.planPaymentMatch.create.mockResolvedValue({});
     prisma.planPaymentMatch.findMany
