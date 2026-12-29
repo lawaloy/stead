@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import { fetchAuthCountries, requestOtp } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { ScreenShell } from '../../src/components/screen-shell';
@@ -144,7 +145,7 @@ export default function RequestOtpScreen() {
         ) : null}
       </View>
       <Text style={styles.label}>Phone Number</Text>
-      <TextInput
+      <StableTextInput
         testID="auth-phone"
         accessibilityLabel="Phone number"
         value={phone}

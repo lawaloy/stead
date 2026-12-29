@@ -18,6 +18,7 @@ import {
 } from '../lib/api';
 import { dateInputToIso, nairaInputToKobo } from '../lib/transactions';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -115,19 +116,15 @@ describe('goal screen edit amount and due date', () => {
       'value',
       '1200000',
     );
-    expect(screen.getByLabelText('Goal due date')).toHaveProp(
-      'value',
-      '2027-08-20',
+    expect(screen.getByLabelText('Goal due date')).toHaveTextContent(
+      /20 Aug 2027/,
     );
 
     await fireEvent.changeText(
       screen.getByLabelText('Goal target amount in naira'),
       nextAmountNaira,
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Goal due date'),
-      nextDueOn,
-    );
+    await chooseDate('Goal due date', nextDueOn);
     await waitFor(() =>
       expect(screen.getByLabelText('Goal target amount in naira')).toHaveProp(
         'value',
@@ -135,9 +132,8 @@ describe('goal screen edit amount and due date', () => {
       ),
     );
     await waitFor(() =>
-      expect(screen.getByLabelText('Goal due date')).toHaveProp(
-        'value',
-        nextDueOn,
+      expect(screen.getByLabelText('Goal due date')).toHaveTextContent(
+        /1 Sep 2027/,
       ),
     );
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();

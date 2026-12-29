@@ -8,9 +8,9 @@ import {
   Share,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import { ScreenShell } from '../../src/components/screen-shell';
 import {
   deleteAccount,
@@ -200,7 +200,7 @@ export default function AccountScreen() {
           Your sign-in number cannot be changed yet.
         </Text>
         <Text style={styles.label}>Display name</Text>
-        <TextInput
+        <StableTextInput
           accessibilityLabel="Display name"
           testID="account-display-name"
           maxLength={100}
@@ -310,7 +310,7 @@ export default function AccountScreen() {
           Export anything you need first. Enter DELETE to enable permanent
           deletion.
         </Text>
-        <TextInput
+        <StableTextInput
           accessibilityLabel="Delete account confirmation"
           testID="account-delete-confirmation"
           autoCapitalize="characters"

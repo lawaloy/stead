@@ -138,10 +138,14 @@ it('shows the account source, validates corrections and recomputes a fresh amoun
   await press('Save and check');
   expect(screen.getByRole('alert')).toHaveTextContent(/both balances/);
   await type('Account name', 'Main');
-  await type('Opening date (YYYY-MM-DD)', '2026-02-30');
+  await fireEvent.press(screen.getByLabelText('Opening date'));
+  await fireEvent.press(screen.getByLabelText('Opening date next month'));
+  await fireEvent.press(screen.getByLabelText(`Opening date 2026-11-10`));
   await press('Save and check');
-  expect(screen.getByRole('alert')).toHaveTextContent(/valid dates/);
-  await type('Opening date (YYYY-MM-DD)', date);
+  expect(screen.getByRole('alert')).toHaveTextContent(/Choose dates/);
+  await fireEvent.press(screen.getByLabelText('Opening date'));
+  await fireEvent.press(screen.getByLabelText('Opening date previous month'));
+  await fireEvent.press(screen.getByLabelText(`Opening date ${date}`));
   await type('Balance before the first entry on that date (₦)', '-2,500.40');
   await type('Balance in your account at that cutoff (₦)', '17500');
   await fireEvent.press(screen.getByRole('checkbox'));

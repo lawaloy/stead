@@ -4,7 +4,8 @@ import {
 } from '../../src/components/balance-inputs';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import { ApiError, createTransaction, getActiveGoal } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { queryClient } from '../../src/lib/query-client';
@@ -15,6 +16,8 @@ import {
 } from '../../src/lib/transactions';
 import { sessionQueryKeys } from '../../src/lib/session-query-cache';
 import { ScreenShell } from '../../src/components/screen-shell';
+import { DateEntry } from '../../src/components/date-entry';
+import { AMOUNT_KEYBOARD_ACCESSORY_ID } from '../../src/components/keyboard-done';
 
 export default function AddTransactionScreen() {
   const [direction, setDirection] = useState<'in' | 'out'>('in');
@@ -43,7 +46,7 @@ export default function AddTransactionScreen() {
       return 'Enter an amount greater than zero with at most two decimal places.';
     }
     if (dateInputToIso(occurredOn) === null) {
-      return 'Enter a valid date in YYYY-MM-DD format.';
+      return 'Choose a valid date.';
     }
     if (note.length > 280) return 'Note must be 280 characters or fewer.';
     if (tagGoal && !activeGoalQuery.isPending && !activeGoalQuery.data) {
@@ -82,6 +85,7 @@ export default function AddTransactionScreen() {
       });
     },
     onSuccess: async () => {
+      Keyboard.dismiss();
       setSuccess('Transaction added');
       await queryClient.invalidateQueries({
         queryKey: sessionQueryKeys.dashboard(token),
@@ -134,26 +138,24 @@ export default function AddTransactionScreen() {
         disabled={mutation.isPending}
       />
       <Text style={styles.label}>Amount (naira)</Text>
-      <TextInput
+      <StableTextInput
         testID="transaction-amount"
         accessibilityLabel="Transaction amount in naira"
         style={styles.input}
         value={amountNaira}
         keyboardType="decimal-pad"
+        inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
         onChangeText={setAmountNaira}
       />
 
-      <Text style={styles.label}>Date</Text>
-      <TextInput
-        accessibilityLabel="Transaction date"
-        style={styles.input}
+      <DateEntry
+        label="Transaction date"
         value={occurredOn}
-        placeholder="YYYY-MM-DD"
-        onChangeText={setOccurredOn}
+        onChange={setOccurredOn}
       />
 
       <Text style={styles.label}>Note</Text>
-      <TextInput
+      <StableTextInput
         testID="transaction-note"
         accessibilityLabel="Transaction note"
         style={styles.input}

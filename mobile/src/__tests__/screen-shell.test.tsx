@@ -25,6 +25,7 @@ describe('ScreenShell', () => {
     expect(
       view.getByTestId('screen-shell-scroll').props.keyboardDismissMode,
     ).toBe('on-drag');
+    expect(view.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
   });
 
   it('can skip the outer scroll shell for screens with their own refresh', async () => {

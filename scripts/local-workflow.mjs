@@ -53,6 +53,8 @@ export const testEnvironment = (
     LOG_FORMAT: 'json',
     LOG_LEVEL: 'info',
     AUTH_INSPECTION_OPERATOR_USER_IDS: '',
+    API_THROTTLE_TTL_MS: '60000',
+    API_THROTTLE_LIMIT: '100000',
   };
   delete environment.E2E_DATABASE_URL;
   return environment;

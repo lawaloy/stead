@@ -74,8 +74,8 @@ export function previewCashFlow({
     days.set(date, day);
     return day;
   };
-  const due = isoToDateInput(goal.dueDate);
-  if (metrics.remainingObligationKobo > 0) {
+  const due = goal ? isoToDateInput(goal.dueDate) : today;
+  if (goal && metrics.remainingObligationKobo > 0) {
     const goalDay = dayFor(due < today ? today : due);
     goalDay.costs += metrics.remainingObligationKobo;
     goalDay.commitments.push(goal.name);
@@ -93,7 +93,7 @@ export function previewCashFlow({
     if (amount === null) return { error: `${name} needs a positive amount.` };
     if (!dateInputToIso(entry.date) || entry.date < today) {
       return {
-        error: `Enter today or a later date for ${name} using YYYY-MM-DD.`,
+        error: `Choose today or a later date for ${name}.`,
       };
     }
     const day = dayFor(entry.date);
@@ -104,7 +104,7 @@ export function previewCashFlow({
     }
   }
 
-  const goalTotal = Math.max(0, goal.amountTotalKobo);
+  const goalTotal = Math.max(0, goal?.amountTotalKobo ?? 0);
   const recorded = metrics.estimatedBalanceKobo;
   const goalOnlySpend = Math.max(0, recorded - goalTotal);
   const goalShortfall = Math.max(0, goalTotal - recorded);

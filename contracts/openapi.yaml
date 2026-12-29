@@ -454,7 +454,7 @@ paths:
         - bearerAuth: []
       responses:
         '200':
-          description: Current stability metrics or the no-active-goal state.
+          description: Current stability metrics. When no goal is active, reserved goal cash is zero and spending guidance still subtracts unmatched saved commitments.
           content:
             application/json:
               schema:
@@ -475,6 +475,52 @@ paths:
                 $ref: '#/components/schemas/PlanResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /plan/recovery:
+    post:
+      operationId: previewPlanRecovery
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanRecoveryPreviewRequest'
+      responses:
+        '201':
+          description: Modeled shortfall and recovery options. The saved plan is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanRecoveryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /plan/recovery/apply:
+    post:
+      operationId: applyPlanRecovery
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanRecoveryApplyRequest'
+      responses:
+        '201':
+          description: Chosen recovery option applied to the saved plan or goal, or acknowledged as a preview-only purchase limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanRecoveryApplyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /plan/entries:
     post:
       operationId: createPlanEntry
@@ -812,7 +858,13 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     TooManyRequests:
-      description: OTP abuse-control limit reached.
+      description: OTP abuse-control or general API throttle limit reached. Retry after the Retry-After delay.
+      headers:
+        Retry-After:
+          description: Seconds until the client may retry.
+          schema:
+            type: integer
+            minimum: 1
       content:
         application/json:
           schema:
@@ -1699,11 +1751,11 @@ components:
         safeToSpendKobo:
           type: integer
           minimum: 0
-          description: Cash left after reserving the full active goal and unmatched saved plan commitments. Future income is excluded. Withheld as zero when balanceIssues is nonempty.
+          description: Cash left after reserving the full active goal (zero when none is active) and unmatched saved plan commitments. Future income is excluded. Withheld as zero when balanceIssues is nonempty.
         cashShortfallKobo:
           type: integer
           minimum: 0
-          description: Cash needed to bring the tracked balance up to the full goal target, including any negative balance.
+          description: Cash needed to bring the tracked balance up to the full goal target, including any negative balance. Zero when no goal is active.
         stabilityScore:
           type: integer
         status:
@@ -1756,7 +1808,10 @@ components:
           type: boolean
           enum: [true]
         goal:
-          $ref: '#/components/schemas/DashboardGoal'
+          allOf:
+            - $ref: '#/components/schemas/DashboardGoal'
+          nullable: true
+          description: Active goal, or null when the customer has not set one. Reserved goal cash is then zero.
         metrics:
           $ref: '#/components/schemas/DashboardMetrics'
     DashboardStabilityEmptyResponse:
@@ -2138,6 +2193,119 @@ components:
           allOf:
             - $ref: '#/components/schemas/PlanForecastGap'
           nullable: true
+    PlanRecoveryPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [existing_shortfall, missed_income, reduced_income]
+        planEntryId:
+          type: string
+        amountKobo:
+          type: integer
+          minimum: 1
+        purchaseKobo:
+          type: integer
+          minimum: 0
+    PlanRecoveryApplyRequest:
+      type: object
+      additionalProperties: false
+      required: [optionId, kind]
+      properties:
+        optionId:
+          type: string
+        kind:
+          type: string
+          enum: [existing_shortfall, missed_income, reduced_income]
+        planEntryId:
+          type: string
+        amountKobo:
+          type: integer
+          minimum: 1
+        purchaseKobo:
+          type: integer
+          minimum: 0
+    PlanRecoveryOption:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          kind,
+          title,
+          detail,
+          planEntryId,
+          amountKobo,
+          dueOn,
+          goalDueOn,
+          purchaseLimitKobo,
+          projectedGap,
+        ]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [trim, pause, reschedule, purchase_limit, shift_target]
+        title:
+          type: string
+        detail:
+          type: string
+        planEntryId:
+          type: string
+          nullable: true
+        amountKobo:
+          type: integer
+          nullable: true
+        dueOn:
+          type: string
+          format: date
+          nullable: true
+        goalDueOn:
+          type: string
+          format: date
+          nullable: true
+        purchaseLimitKobo:
+          type: integer
+          nullable: true
+        projectedGap:
+          allOf:
+            - $ref: '#/components/schemas/PlanForecastGap'
+          nullable: true
+    PlanRecoveryResponse:
+      type: object
+      additionalProperties: false
+      required: [scenario, baseline, projected, gap, options]
+      properties:
+        scenario:
+          type: string
+          enum: [existing_shortfall, missed_income, reduced_income]
+        baseline:
+          $ref: '#/components/schemas/PlanForecast'
+        projected:
+          $ref: '#/components/schemas/PlanForecast'
+        gap:
+          allOf:
+            - $ref: '#/components/schemas/PlanForecastGap'
+          nullable: true
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanRecoveryOption'
+    PlanRecoveryApplyResponse:
+      type: object
+      additionalProperties: false
+      required: [ok, applied, plan]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        applied:
+          $ref: '#/components/schemas/PlanRecoveryOption'
+        plan:
+          $ref: '#/components/schemas/PlanResponse'
     ExportPlan:
       type: object
       additionalProperties: false

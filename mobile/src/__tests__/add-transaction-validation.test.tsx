@@ -101,7 +101,7 @@ describe('add transaction client validation', () => {
     expect(mockCreateTransaction).not.toHaveBeenCalled();
   });
 
-  it('blocks an invalid calendar date before calling the API', async () => {
+  it('lets the customer pick a valid calendar date before calling the API', async () => {
     await renderScreen();
     await waitFor(() =>
       expect(
@@ -109,19 +109,13 @@ describe('add transaction client validation', () => {
       ).toBeEnabled(),
     );
 
-    await fireEvent.changeText(
-      screen.getByLabelText('Transaction date'),
-      '2026-02-30',
-    );
-
+    expect(screen.getByLabelText('Transaction date')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Transaction date Today')).toBeOnTheScreen();
     expect(
-      screen.getByRole('alert', {
-        name: 'Enter a valid date in YYYY-MM-DD format.',
+      screen.queryByRole('alert', {
+        name: 'Choose a valid date.',
       }),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByRole('button', { name: 'Add Transaction' }),
-    ).toBeDisabled();
+    ).toBeNull();
     expect(mockCreateTransaction).not.toHaveBeenCalled();
   });
 

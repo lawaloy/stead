@@ -14,6 +14,8 @@ export {
   zPlanResponse as PlanResponseSchema,
   zPlanEntry as PlanEntrySchema,
   zPlanPaymentMatch as PlanPaymentMatchSchema,
+  zPlanRecoveryResponse as PlanRecoveryResponseSchema,
+  zPlanRecoveryApplyResponse as PlanRecoveryApplyResponseSchema,
   zDeletePlanEntryResponse as DeletePlanEntryResponseSchema,
   zGoal as GoalSchema,
   zOkResponse as OkResponseSchema,

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from './stable-text-input';
 import type {
   DashboardStabilityOkResponse,
   PlanForecast,
@@ -12,6 +13,7 @@ import {
 } from '../lib/transactions';
 import { HowThisWorks } from './how-this-works';
 import { DateEntry } from './date-entry';
+import { AMOUNT_KEYBOARD_ACCESSORY_ID } from './keyboard-done';
 import { LineIcon } from './line-icon';
 import { steadTheme } from '../theme';
 
@@ -158,9 +160,10 @@ export function CashFlowPreview({
         <View style={styles.quickRow}>
           <View style={styles.quickField}>
             <Text style={styles.label}>Buy today</Text>
-            <TextInput
+            <StableTextInput
               accessibilityLabel="Purchase price in naira"
               keyboardType="decimal-pad"
+              inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
               placeholder="0.00"
               style={styles.input}
               value={purchase}
@@ -169,9 +172,10 @@ export function CashFlowPreview({
           </View>
           <View style={styles.quickField}>
             <Text style={styles.label}>Other bills</Text>
-            <TextInput
+            <StableTextInput
               accessibilityLabel="Other upcoming bills in naira, optional"
               keyboardType="decimal-pad"
+              inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
               placeholder="Optional"
               style={styles.input}
               value={bills}
@@ -234,16 +238,17 @@ export function CashFlowPreview({
                 </Pressable>
                 {open ? (
                   <View style={styles.editor}>
-                    <TextInput
+                    <StableTextInput
                       accessibilityLabel={`${label} name`}
                       placeholder="Name (optional)"
                       value={entry.name}
                       style={styles.input}
                       onChangeText={(name) => update(entry.id, { name })}
                     />
-                    <TextInput
+                    <StableTextInput
                       accessibilityLabel={`${label} amount in naira`}
                       keyboardType="decimal-pad"
+                      inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
                       placeholder="Amount (₦)"
                       value={entry.naira}
                       style={styles.input}

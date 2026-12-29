@@ -1346,9 +1346,10 @@ describe('Finance flows (e2e)', () => {
     const dashboard = await authed('get', '/dashboard/stability', token).expect(
       200,
     );
-    expect(dashboard.body).toEqual({
-      ok: false,
-      message: 'No active goal found',
+    expect(dashboard.body).toMatchObject({
+      ok: true,
+      goal: null,
+      metrics: { goalSavedKobo: 0, remainingObligationKobo: 0 },
     });
   });
 

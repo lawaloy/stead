@@ -344,7 +344,7 @@ export const zDashboardStabilityOkResponse = z.object({
   unassignedKobo: z.int(),
   checkedThrough: z.iso.date().nullable(),
   ok: z.literal(true),
-  goal: zDashboardGoal,
+  goal: zDashboardGoal.nullable(),
   metrics: zDashboardMetrics,
 });
 
@@ -496,6 +496,54 @@ export const zPlanResponse = z.object({
   forecastPaused: z.boolean(),
   balanceIssues: z.array(z.string()),
   forecast: zPlanForecast.nullable(),
+});
+
+export const zPlanRecoveryPreviewRequest = z.object({
+  kind: z.enum(['existing_shortfall', 'missed_income', 'reduced_income']),
+  planEntryId: z.string().optional(),
+  amountKobo: z.int().gte(1).optional(),
+  purchaseKobo: z.int().gte(0).optional(),
+});
+
+export const zPlanRecoveryApplyRequest = z.object({
+  optionId: z.string(),
+  kind: z.enum(['existing_shortfall', 'missed_income', 'reduced_income']),
+  planEntryId: z.string().optional(),
+  amountKobo: z.int().gte(1).optional(),
+  purchaseKobo: z.int().gte(0).optional(),
+});
+
+export const zPlanRecoveryOption = z.object({
+  id: z.string(),
+  kind: z.enum([
+    'trim',
+    'pause',
+    'reschedule',
+    'purchase_limit',
+    'shift_target',
+  ]),
+  title: z.string(),
+  detail: z.string(),
+  planEntryId: z.string().nullable(),
+  amountKobo: z.int().nullable(),
+  dueOn: z.iso.date().nullable(),
+  goalDueOn: z.iso.date().nullable(),
+  purchaseLimitKobo: z.int().nullable(),
+  projectedGap: zPlanForecastGap.nullable(),
+});
+
+export const zPlanRecoveryResponse = z.object({
+  scenario: z.enum(['existing_shortfall', 'missed_income', 'reduced_income']),
+  baseline: zPlanForecast,
+  projected: zPlanForecast,
+  gap: zPlanForecastGap.nullable(),
+  options: z.array(zPlanRecoveryOption),
+});
+
+export const zPlanRecoveryApplyResponse = z.object({
+  ok: z.literal(true),
+  applied: zPlanRecoveryOption,
+  plan: zPlanResponse,
 });
 
 export const zExportPlan = z
@@ -749,7 +797,7 @@ export const zSaveBalanceBody = zBalanceInput;
 export const zSaveBalanceResponse = zOkResponse;
 
 /**
- * Current stability metrics or the no-active-goal state.
+ * Current stability metrics. When no goal is active, reserved goal cash is zero and spending guidance still subtracts unmatched saved commitments.
  */
 export const zGetDashboardStabilityResponse = zDashboardStabilityResponse;
 
@@ -757,6 +805,20 @@ export const zGetDashboardStabilityResponse = zDashboardStabilityResponse;
  * Saved plan entries, expanded occurrences, and the current forecast when balances are reconciled.
  */
 export const zGetPlanResponse = zPlanResponse;
+
+export const zPreviewPlanRecoveryBody = zPlanRecoveryPreviewRequest;
+
+/**
+ * Modeled shortfall and recovery options. The saved plan is unchanged.
+ */
+export const zPreviewPlanRecoveryResponse = zPlanRecoveryResponse;
+
+export const zApplyPlanRecoveryBody = zPlanRecoveryApplyRequest;
+
+/**
+ * Chosen recovery option applied to the saved plan or goal, or acknowledged as a preview-only purchase limit.
+ */
+export const zApplyPlanRecoveryResponse = zPlanRecoveryApplyResponse;
 
 export const zCreatePlanEntryBody = zCreatePlanEntryRequest;
 

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from './stable-text-input';
 import type {
   PlanCadence,
   PlanEntry,
@@ -19,6 +20,7 @@ import {
 } from '../lib/transactions';
 import { HowThisWorks } from './how-this-works';
 import { DateEntry } from './date-entry';
+import { AMOUNT_KEYBOARD_ACCESSORY_ID } from './keyboard-done';
 import { LineIcon, cadenceIcon, kindIcon } from './line-icon';
 import { steadTheme } from '../theme';
 
@@ -171,7 +173,7 @@ export function SavedPlan({
       };
     }
     if (!dateInputToIso(draft.date)) {
-      return { error: 'Enter a valid date using YYYY-MM-DD.' };
+      return { error: 'Choose a valid date.' };
     }
     return {
       kind: draft.kind,
@@ -364,7 +366,7 @@ export function SavedPlan({
               color={steadTheme.blue}
               strokeWidth={1.8}
             />
-            <TextInput
+            <StableTextInput
               accessibilityLabel="Plan entry name"
               placeholder="Name"
               placeholderTextColor={steadTheme.note}
@@ -377,9 +379,10 @@ export function SavedPlan({
           </View>
           <View style={styles.field}>
             <Text style={styles.nairaMark}>₦</Text>
-            <TextInput
+            <StableTextInput
               accessibilityLabel="Plan entry amount in naira"
               keyboardType="decimal-pad"
+              inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
               placeholder="Amount (₦)"
               placeholderTextColor={steadTheme.note}
               value={draft.naira}

@@ -16,6 +16,9 @@ export const View = host('View');
 export const Text = host('Text');
 export const TextInput = host('TextInput');
 export const ScrollView = host('ScrollView');
+export const KeyboardAvoidingView = host('KeyboardAvoidingView');
+export const InputAccessoryView = host('InputAccessoryView');
+export const Keyboard = { dismiss: jest.fn() };
 export const Pressable = React.forwardRef<unknown, HostProps>(
   ({ children, ...props }, ref) =>
     React.createElement(

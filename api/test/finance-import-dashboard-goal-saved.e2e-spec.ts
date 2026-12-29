@@ -7,16 +7,14 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/prisma/prisma.service';
 
-type DashboardBody =
-  | { ok: false; message: string }
-  | {
-      ok: true;
-      goal: { id: string };
-      metrics: {
-        goalSavedKobo: number;
-        estimatedBalanceKobo: number;
-      };
-    };
+type DashboardBody = {
+  ok: true;
+  goal: { id: string } | null;
+  metrics: {
+    goalSavedKobo: number;
+    estimatedBalanceKobo: number;
+  };
+};
 
 describe('Finance import into dashboard goal saved (e2e)', () => {
   let app: INestApplication<App>;

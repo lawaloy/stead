@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -17,10 +18,17 @@ import { AccountModule } from './account/account.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { RetentionModule } from './retention/retention.module';
 import { HealthModule } from './health/health.module';
+import { ApiThrottleGuard } from './throttle/api-throttle.guard';
 
 @Module({
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ApiThrottleGuard,
+    },
+  ],
   imports: [
     ObservabilityModule,
     ConfigModule.forRoot({

@@ -19,6 +19,7 @@ import {
 } from '../lib/api';
 import { ApiError } from '../lib/api-error';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -119,10 +120,7 @@ describe('goal screen create and cancel failures', () => {
       screen.getByLabelText('Goal target amount in naira'),
       '750000',
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Goal due date'),
-      '2027-09-01',
-    );
+    await chooseDate('Goal due date', '2027-09-01');
     await fireEvent.press(screen.getByRole('button', { name: 'Create goal' }));
     await settle();
 
