@@ -109,11 +109,15 @@ env:
     visibilityPercentage: 100
     centerElement: true
 - tapOn: Save entry
+# A successful save closes the form. Re-tap only while Save entry is still
+# enabled, so a closed form is not treated as a dropped touch.
 - runFlow:
     label: Re-tap Save entry after a dropped iOS simulator touch
     when:
       platform: iOS
-      visible: New entry
+      visible:
+        text: Save entry
+        enabled: true
     commands:
       - tapOn: Save entry
 - extendedWaitUntil:
@@ -221,7 +225,9 @@ env:
     when:
       platform: iOS
       visible:
-        id: transaction-create
+        text: Activity
+        above:
+          text: Add activity
     commands:
       - tapOn:
           text: Activity
