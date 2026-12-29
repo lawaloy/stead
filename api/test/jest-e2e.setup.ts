@@ -35,6 +35,8 @@ process.env.AUTH_OTP_VERIFY_FAILURE_LIMIT_PER_IP_WINDOW =
   process.env.AUTH_OTP_VERIFY_FAILURE_LIMIT_PER_IP_WINDOW || '4';
 process.env.AUTH_INSPECTION_OPERATOR_USER_IDS =
   process.env.AUTH_INSPECTION_OPERATOR_USER_IDS || 'operator-e2e';
+process.env.API_THROTTLE_TTL_MS = process.env.API_THROTTLE_TTL_MS || '60000';
+process.env.API_THROTTLE_LIMIT = process.env.API_THROTTLE_LIMIT || '100000';
 process.env.SMS_PROVIDER = process.env.SMS_PROVIDER || 'dev';
 process.env.DEV_EXPOSE_OTP = process.env.DEV_EXPOSE_OTP || 'true';
 // One ledger per e2e worker, outside the repository.

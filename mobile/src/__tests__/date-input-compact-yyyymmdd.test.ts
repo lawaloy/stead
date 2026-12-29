@@ -21,14 +21,14 @@ describe('compact and year-first dotted date inputs', () => {
     };
 
     expect(goalFormValidationError({ ...validFields, dueOn: '20260901' })).toBe(
-      'Enter a valid due date as YYYY-MM-DD',
+      'Choose a valid due date.',
     );
     expect(
       buildCreateGoalPayload({ ...validFields, dueOn: '20260901' }),
     ).toBeNull();
     expect(
       goalFormValidationError({ ...validFields, dueOn: '2026.09.01' }),
-    ).toBe('Enter a valid due date as YYYY-MM-DD');
+    ).toBe('Choose a valid due date.');
     expect(
       buildCreateGoalPayload({ ...validFields, dueOn: '2026.09.01' }),
     ).toBeNull();

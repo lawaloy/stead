@@ -29,6 +29,8 @@ export const API_ROUTES = {
   keepSeparatePayments: '/balances',
   getDashboardStability: '/dashboard/stability',
   getPlan: '/plan',
+  previewPlanRecovery: '/plan/recovery',
+  applyPlanRecovery: '/plan/recovery/apply',
   createPlanEntry: '/plan/entries',
   confirmPlanMatch: '/plan/matches',
   skipPlanMatch: '/plan/matches/skip',

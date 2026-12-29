@@ -17,6 +17,8 @@ import {
   confirmPlanMatch,
   skipPlanMatch,
   deletePlanMatch,
+  previewPlanRecovery,
+  applyPlanRecovery,
   getBalances,
   saveBalance,
   keepSeparatePayments,
@@ -366,12 +368,27 @@ describe('api finance client', () => {
     await expect(getDashboardStability()).resolves.toEqual(stabilityOk);
 
     mock.onGet('/dashboard/stability').replyOnce(200, {
-      ok: false,
-      message: 'No active goal found',
+      ok: true,
+      goal: null,
+      balanceIssues: [],
+      unassignedKobo: 0,
+      checkedThrough: null,
+      metrics: {
+        daysRemaining: 0,
+        remainingObligationKobo: 0,
+        readinessPct: 0,
+        paceRequiredMonthlyKobo: 0,
+        safeToSpendKobo: 0,
+        cashShortfallKobo: 0,
+        stabilityScore: 80,
+        status: 'stable',
+        goalSavedKobo: 0,
+        estimatedBalanceKobo: 0,
+      },
     });
-    await expect(getDashboardStability()).resolves.toEqual({
-      ok: false,
-      message: 'No active goal found',
+    await expect(getDashboardStability()).resolves.toMatchObject({
+      ok: true,
+      goal: null,
     });
   });
 
@@ -461,6 +478,65 @@ describe('api finance client', () => {
       ok: true,
       id: 'match_1',
     });
+  });
+
+  it('previews and applies a recovery option through the generated contract', async () => {
+    const forecast = {
+      calculationVersion: 'cash-flow-preview-v2',
+      today: '2027-02-01',
+      horizonEnd: '2027-05-02',
+      openingBalanceKobo: 1,
+      remainingObligationKobo: 0,
+      goalDueOn: '2027-02-01',
+      occurrences: [],
+      days: [],
+      lowestKobo: 1,
+      purchaseLimitKobo: 1,
+    };
+    const preview = {
+      scenario: 'existing_shortfall' as const,
+      baseline: forecast,
+      projected: forecast,
+      gap: null,
+      options: [],
+    };
+    mock.onPost('/plan/recovery').replyOnce(201, preview);
+    await expect(
+      previewPlanRecovery({ kind: 'existing_shortfall' }),
+    ).resolves.toEqual(preview);
+    mock.onPost('/plan/recovery/apply').replyOnce(201, {
+      ok: true,
+      applied: {
+        id: 'purchase_limit',
+        kind: 'purchase_limit',
+        title: 'Keep today’s purchase within the limit',
+        detail: 'Skip the purchase until cash recovers.',
+        planEntryId: null,
+        amountKobo: null,
+        dueOn: null,
+        goalDueOn: null,
+        purchaseLimitKobo: 0,
+        projectedGap: null,
+      },
+      plan: {
+        currency: 'NGN',
+        updatedAt: null,
+        entries: [],
+        occurrences: [],
+        matches: [],
+        matchSuggestions: [],
+        gapChange: null,
+        forecastPaused: false,
+        balanceIssues: [],
+        forecast,
+      },
+    });
+    await expect(
+      applyPlanRecovery({
+        optionId: 'purchase_limit',
+        kind: 'existing_shortfall',
+      }),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it('calls unauthorized handler on 401 from authenticated finance reads', async () => {

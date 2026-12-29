@@ -22,7 +22,7 @@ describe('weekday-prefixed date inputs', () => {
 
     expect(
       goalFormValidationError({ ...validFields, dueOn: 'Mon, 2026-09-01' }),
-    ).toBe('Enter a valid due date as YYYY-MM-DD');
+    ).toBe('Choose a valid due date.');
     expect(
       buildCreateGoalPayload({ ...validFields, dueOn: 'Mon, 2026-09-01' }),
     ).toBeNull();

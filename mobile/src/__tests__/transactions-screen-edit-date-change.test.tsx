@@ -16,6 +16,7 @@ import {
 } from '../lib/api';
 import { dateInputToIso } from '../lib/transactions';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -103,19 +104,14 @@ describe('transactions screen edit date change', () => {
     await fireEvent.press(
       screen.getByRole('button', { name: 'Edit Salary slice transaction' }),
     );
-    expect(screen.getByLabelText('Transaction date')).toHaveProp(
-      'value',
-      '2026-08-20',
+    expect(screen.getByLabelText('Transaction date')).toHaveTextContent(
+      /20 Aug 2026/,
     );
 
-    await fireEvent.changeText(
-      screen.getByLabelText('Transaction date'),
-      nextOccurredOn,
-    );
+    await chooseDate('Transaction date', nextOccurredOn);
     await waitFor(() =>
-      expect(screen.getByLabelText('Transaction date')).toHaveProp(
-        'value',
-        nextOccurredOn,
+      expect(screen.getByLabelText('Transaction date')).toHaveTextContent(
+        /15 Sep 2026/,
       ),
     );
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();

@@ -21,6 +21,8 @@ describe('envSchema', () => {
     expect(result.value as Record<string, unknown>).toMatchObject({
       SMS_PROVIDER: 'dev',
       DEV_EXPOSE_OTP: 'false',
+      API_THROTTLE_TTL_MS: 60_000,
+      API_THROTTLE_LIMIT: 120,
     });
   });
 

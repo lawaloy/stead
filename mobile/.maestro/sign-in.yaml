@@ -30,5 +30,5 @@ env:
     env:
       TEST_PHONE_DISPLAY: ${TEST_PHONE_DISPLAY}
 - extendedWaitUntil:
-    visible: 'No active goal found.*'
+    visible: You can spend today
     timeout: 60000

@@ -19,6 +19,7 @@ import {
   updateGoal,
 } from '../lib/api';
 import { queryClient } from '../lib/query-client';
+import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
@@ -174,10 +175,7 @@ describe('goal lifecycle screen', () => {
       'value',
       '1200000',
     );
-    expect(screen.getByLabelText('Goal due date')).toHaveProp(
-      'value',
-      '2027-08-20',
-    );
+    expect(screen.getByText('20 Aug 2027')).toBeOnTheScreen();
     await press(screen.getByRole('button', { name: 'Close form' }));
 
     await press(screen.getByRole('button', { name: 'Replace goal' }));
@@ -189,10 +187,7 @@ describe('goal lifecycle screen', () => {
       screen.getByLabelText('Goal target amount in naira'),
       '750000',
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Goal due date'),
-      '2027-09-01',
-    );
+    await chooseDate('Goal due date', '2027-09-01');
     await waitFor(() =>
       expect(screen.getByLabelText('Goal name')).toHaveProp(
         'value',

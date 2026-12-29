@@ -27,7 +27,7 @@ describe('goal form helpers', () => {
   it('rejects invalid calendar dates and optional income', () => {
     for (const dueOn of ['', 'next Friday', '2026-02-30']) {
       expect(goalFormValidationError({ ...validFields, dueOn })).toBe(
-        'Enter a valid due date as YYYY-MM-DD',
+        'Choose a valid due date.',
       );
     }
     for (const monthlyIncomeNaira of ['-1', '50.251', '50,25']) {

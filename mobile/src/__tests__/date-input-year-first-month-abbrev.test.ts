@@ -22,7 +22,7 @@ describe('year-first month-abbreviation date inputs', () => {
 
     expect(
       goalFormValidationError({ ...validFields, dueOn: '2026-Sep-01' }),
-    ).toBe('Enter a valid due date as YYYY-MM-DD');
+    ).toBe('Choose a valid due date.');
     expect(
       buildCreateGoalPayload({ ...validFields, dueOn: '2026-Sep-01' }),
     ).toBeNull();

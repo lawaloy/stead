@@ -180,7 +180,13 @@ describe('Auth notification pipeline (e2e)', () => {
       .get('/dashboard/stability')
       .set('Authorization', `Bearer ${verifyBody.token}`)
       .expect(200)
-      .expect({ ok: false, message: 'No active goal found' });
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          ok: true,
+          goal: null,
+          metrics: { goalSavedKobo: 0 },
+        });
+      });
 
     const consumedOtp = await prisma.otpCode.findUniqueOrThrow({
       where: { id: otpCode.id },

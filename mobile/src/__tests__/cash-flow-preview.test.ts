@@ -106,7 +106,9 @@ describe('cash flow preview', () => {
   it('brings overdue targets into today and keeps a gap even if income arrives later', () => {
     const late = {
       ...snapshot,
-      goal: { ...snapshot.goal, dueDate: '2027-01-31T12:00:00.000Z' },
+      goal: snapshot.goal
+        ? { ...snapshot.goal, dueDate: '2027-01-31T12:00:00.000Z' }
+        : null,
     };
     expect(
       previewCashFlow({
@@ -128,7 +130,7 @@ describe('cash flow preview', () => {
     (date) => {
       expect(
         previewCashFlow({ ...plan, entries: [{ ...loan, date }] })?.error,
-      ).toMatch(/YYYY-MM-DD/);
+      ).toMatch(/later date/);
     },
   );
   it('rejects unsafe sums even when individual amounts are valid', () => {

@@ -21,7 +21,7 @@ describe('unpadded ISO date inputs', () => {
     };
 
     expect(goalFormValidationError({ ...validFields, dueOn: '2026-9-1' })).toBe(
-      'Enter a valid due date as YYYY-MM-DD',
+      'Choose a valid due date.',
     );
     expect(
       buildCreateGoalPayload({ ...validFields, dueOn: '2026-9-1' }),

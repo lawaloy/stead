@@ -94,17 +94,14 @@ describe('transactions screen edit validation', () => {
     await fireEvent.press(
       screen.getByRole('button', { name: 'Edit Salary slice transaction' }),
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Transaction date'),
-      '2026-02-30',
-    );
-
+    expect(screen.getByLabelText('Transaction date')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Transaction date Today')).toBeOnTheScreen();
     expect(
-      screen.getByRole('alert', {
-        name: 'Enter a valid date in YYYY-MM-DD format.',
+      screen.queryByRole('alert', {
+        name: 'Choose a valid date.',
       }),
-    ).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
     expect(mockUpdateTransaction).not.toHaveBeenCalled();
   });
 });

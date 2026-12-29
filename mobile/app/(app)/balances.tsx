@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import { useMutation } from '@tanstack/react-query';
 import { Stack, Link } from 'expo-router';
 import type {
@@ -7,6 +8,9 @@ import type {
   BalanceInput,
 } from '../../src/contracts/generated/types.gen';
 import { ScreenShell } from '../../src/components/screen-shell';
+import { DateEntry } from '../../src/components/date-entry';
+import { AMOUNT_KEYBOARD_ACCESSORY_ID } from '../../src/components/keyboard-done';
+import { steadTheme } from '../../src/theme';
 import { useBalances } from '../../src/components/balance-inputs';
 import { saveBalance, keepSeparatePayments } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
@@ -19,13 +23,8 @@ import {
   optionalNairaInputToKobo,
 } from '../../src/lib/transactions';
 
-const fields = {
-  name: 'Account name',
-  openingOn: 'Opening date (YYYY-MM-DD)',
-  opening: 'Balance before the first entry on that date (₦)',
-  checkedOn: 'Checked through (YYYY-MM-DD)',
-  closing: 'Balance in your account at that cutoff (₦)',
-};
+const toggleSign = (value: string) =>
+  value.startsWith('-') ? value.slice(1) : `-${value}`;
 
 function formFor(date: string, account?: BalanceAccount) {
   return {
@@ -110,7 +109,7 @@ export default function BalancesScreen() {
       form.openingOn > form.checkedOn ||
       form.checkedOn > sheet.asOf
     ) {
-      setError('Use valid dates, from the opening date through today (UTC).');
+      setError('Choose dates from the opening day through today.');
       return;
     }
     setError('');
@@ -155,19 +154,87 @@ export default function BalancesScreen() {
               <Text style={styles.title}>
                 {form.id ? 'Check account' : 'Add account'} · {sheet.currency}
               </Text>
-              {(Object.keys(fields) as (keyof typeof fields)[]).map((key) => (
-                <View key={key}>
-                  <Text>{fields[key]}</Text>
-                  <TextInput
-                    accessibilityLabel={fields[key]}
-                    style={styles.input}
-                    value={form[key]}
-                    editable={!busy}
-                    maxLength={key === 'name' ? 60 : 24}
-                    onChangeText={(v) => setForm({ ...form, [key]: v })}
-                  />
-                </View>
-              ))}
+              <View>
+                <Text style={styles.fieldLabel}>Account name</Text>
+                <StableTextInput
+                  accessibilityLabel="Account name"
+                  style={styles.input}
+                  value={form.name}
+                  editable={!busy}
+                  maxLength={60}
+                  onChangeText={(name) => setForm({ ...form, name })}
+                />
+              </View>
+              <DateEntry
+                label="Opening date"
+                value={form.openingOn}
+                onChange={(openingOn) => setForm({ ...form, openingOn })}
+              />
+              <View>
+                <Text style={styles.fieldLabel}>
+                  Balance before the first entry on that date (₦)
+                </Text>
+                <StableTextInput
+                  accessibilityLabel="Balance before the first entry on that date (₦)"
+                  style={styles.input}
+                  value={form.opening}
+                  editable={!busy}
+                  maxLength={24}
+                  keyboardType="decimal-pad"
+                  inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
+                  onChangeText={(opening) => setForm({ ...form, opening })}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Toggle negative opening balance"
+                  disabled={busy}
+                  onPress={() =>
+                    setForm({ ...form, opening: toggleSign(form.opening) })
+                  }
+                  style={styles.signToggle}
+                >
+                  <Text style={styles.signToggleText}>
+                    {form.opening.startsWith('-')
+                      ? 'Use a positive opening balance'
+                      : 'Use a negative opening balance'}
+                  </Text>
+                </Pressable>
+              </View>
+              <DateEntry
+                label="Checked through"
+                value={form.checkedOn}
+                onChange={(checkedOn) => setForm({ ...form, checkedOn })}
+              />
+              <View>
+                <Text style={styles.fieldLabel}>
+                  Balance in your account at that cutoff (₦)
+                </Text>
+                <StableTextInput
+                  accessibilityLabel="Balance in your account at that cutoff (₦)"
+                  style={styles.input}
+                  value={form.closing}
+                  editable={!busy}
+                  maxLength={24}
+                  keyboardType="decimal-pad"
+                  inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
+                  onChangeText={(closing) => setForm({ ...form, closing })}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Toggle negative closing balance"
+                  disabled={busy}
+                  onPress={() =>
+                    setForm({ ...form, closing: toggleSign(form.closing) })
+                  }
+                  style={styles.signToggle}
+                >
+                  <Text style={styles.signToggleText}>
+                    {form.closing.startsWith('-')
+                      ? 'Use a positive closing balance'
+                      : 'Use a negative closing balance'}
+                  </Text>
+                </Pressable>
+              </View>
               <Pressable
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: form.coverage === 'complete' }}
@@ -297,31 +364,37 @@ export default function BalancesScreen() {
   );
 }
 const styles = StyleSheet.create({
-  help: { lineHeight: 20, color: '#43536f', marginBottom: 12 },
+  help: { lineHeight: 20, color: steadTheme.muted, marginBottom: 12 },
   card: {
     padding: 14,
     marginVertical: 10,
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#cfdaeb',
-    backgroundColor: 'white',
+    borderColor: steadTheme.line,
+    backgroundColor: steadTheme.surface,
     gap: 10,
   },
-  title: { fontSize: 18, fontWeight: '700', color: '#10274c' },
-  warning: { color: '#884800', lineHeight: 20 },
+  title: { fontSize: 18, fontWeight: '700', color: steadTheme.navyDeep },
+  warning: { color: steadTheme.warn, lineHeight: 20 },
+  fieldLabel: { color: steadTheme.muted, fontWeight: '700' },
   input: {
     marginTop: 4,
-    borderRadius: 8,
-    borderColor: '#7f91ab',
+    borderRadius: 14,
+    borderColor: steadTheme.line,
     borderWidth: 1,
-    padding: 10,
+    padding: 12,
     fontSize: 16,
+    minHeight: 48,
+    color: steadTheme.ink,
+    backgroundColor: steadTheme.white,
   },
+  signToggle: { minHeight: 44, justifyContent: 'center' },
+  signToggleText: { color: steadTheme.blue, fontWeight: '700' },
   toggle: { minHeight: 44, justifyContent: 'center' },
-  link: { color: '#134192', paddingVertical: 10, fontWeight: '600' },
+  link: { color: steadTheme.blue, paddingVertical: 10, fontWeight: '600' },
   action: {
-    backgroundColor: '#14468e',
-    borderRadius: 10,
+    backgroundColor: steadTheme.navy,
+    borderRadius: 14,
     padding: 12,
     alignItems: 'center',
     minHeight: 44,

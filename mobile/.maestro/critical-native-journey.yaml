@@ -98,8 +98,35 @@ env:
 - extendedWaitUntil:
     visible: Transaction added
     timeout: 60000
-- tapOn:
-    id: nav-activity
+# Android back pops the stack. iOS Maestro back does not tap the header, so
+# use the visible Activity back button after the keyboard has dismissed.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: Activity
+          above:
+            text: Add activity
+- runFlow:
+    label: Re-tap the Activity back button after a dropped iOS touch
+    when:
+      platform: iOS
+      visible:
+        id: transaction-create
+    commands:
+      - tapOn:
+          text: Activity
+          above:
+            text: Add activity
+- extendedWaitUntil:
+    visible: Check balances
+    timeout: 60000
 - scrollUntilVisible:
     element: Native journey income
     timeout: 40000
@@ -180,13 +207,10 @@ env:
     when:
       platform: iOS
     commands:
-      # The numeric keyboard has no return key. Tap the visible Activity title
-      # above the bottom tab, not the Activity navigation tab itself.
-      - tapOn:
-          text: Activity
-          above:
-            id: nav-activity
-          index: 0
+      # The numeric keyboard has no return key. Tab screens no longer show a
+      # stack-header title, so dismiss with the editor heading that stays on
+      # screen above the keypad.
+      - tapOn: Edit transaction
 # Android's IME can obscure the editor in the accessibility tree. Check the
 # entered value only after dismissing the keyboard and exposing the field.
 - scrollUntilVisible:

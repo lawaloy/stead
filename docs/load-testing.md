@@ -4,8 +4,10 @@
 <summary><strong>Show or hide document contents</strong></summary>
 
 `scripts/load-test.mjs` is a dependency-free Node script that drives the API
-the way the mobile app does. It is a manual tool, not a CI gate: results
-depend on the machine, and a shared CI runner would make them noisy.
+the way the mobile app does. GitHub Actions runs a lightweight smoke profile
+against an ephemeral Postgres and API, and `workflow_dispatch` can select
+`smoke`, `load`, or `soak` with duration and user inputs. Local runs remain
+available for machine-specific baselines.
 
 ## What It Exercises
 
@@ -26,6 +28,21 @@ latency, and exits non-zero on any failed request. PDF extraction deliberately
 returns `503` with `Retry-After` when every reader is busy and its short wait
 queue is full or timed out; those responses are reported as a separate
 `import.pdf (503 busy)` row, not as failures.
+
+## CI runs
+
+The `load-test` workflow starts Postgres 16, migrates a `load_test` schema,
+builds the API, and runs `scripts/load-test.mjs`. Pull requests that touch the
+API or the load script run the smoke profile (2 users, 20 seconds). A weekly
+schedule repeats that smoke run. Use **Actions → load-test → Run workflow** to
+choose `smoke`, `load`, or `soak`, duration, and user count.
+
+The job fails when any request fails, a virtual user crashes, or a non-busy
+endpoint p95 exceeds 5,000 ms. Download the `load-test-summary` artifact for
+`summary.json`, the console table, and the API log.
+
+Raise `API_THROTTLE_LIMIT` and the OTP request limits on the API under test.
+CI sets both high enough for the virtual-user loop.
 
 ## Run It
 

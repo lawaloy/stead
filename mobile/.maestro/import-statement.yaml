@@ -63,7 +63,17 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
-- assertVisible: Statement salary
+- runFlow:
+    label: Re-tap Return to activity after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Return to activity
+      notVisible: Statement salary
+    commands:
+      - tapOn: Return to activity
+- extendedWaitUntil:
+    visible: Statement salary
+    timeout: 20000
 - tapOn:
     id: nav-dashboard
 - extendedWaitUntil:
@@ -119,7 +129,17 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
-- assertVisible: Statement groceries
+- runFlow:
+    label: Re-tap Return to activity after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Return to activity
+      notVisible: Statement groceries
+    commands:
+      - tapOn: Return to activity
+- extendedWaitUntil:
+    visible: Statement groceries
+    timeout: 20000
 - tapOn:
     id: nav-dashboard
 - extendedWaitUntil:
@@ -177,7 +197,17 @@ appId: com.lawaloy.stead
     visible: Import complete
     timeout: 60000
 - tapOn: Return to activity
-- assertVisible: Statement transport
+- runFlow:
+    label: Re-tap Return to activity after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Return to activity
+      notVisible: Statement transport
+    commands:
+      - tapOn: Return to activity
+- extendedWaitUntil:
+    visible: Statement transport
+    timeout: 20000
 - tapOn:
     id: nav-dashboard
 - extendedWaitUntil:
