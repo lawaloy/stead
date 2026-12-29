@@ -100,19 +100,20 @@ then run `bundle install` in `mobile/` and `npm run native -- setup --platform i
 Setup selects Xcode without changing the machine default and creates the
 dedicated simulator. Release-configured simulator builds embed JavaScript, use
 locked CocoaPods, and validate simulator keychain entitlements. The journey
-warms the installed app before Maestro and performs one erase-and-reboot
-recovery only when that infrastructure launch fails.
-`IOS_DRIVER_STARTUP_TIMEOUT_MS` sets the shared driver startup budget. The iOS
-process watchdog allows that startup budget plus `MAESTRO_FLOW_TIMEOUT_MS` for
-the journey; app assertions keep their own limits.
-`IOS_SIMULATOR_PREPARATION_TIMEOUT_MS` bounds
-the complete boot/install/warm-up sequence, including its one recovery.
-`IOS_APP_PREFLIGHT_LAUNCH_TIMEOUT_MS` bounds each pre-Maestro app launch so a
-hung `simctl launch` still leaves time for that recovery.
-Before an iOS journey, the runner erases and reboots the simulator, installs
-the app, verifies one launch, and terminates it before Maestro starts XCTest.
-The Maestro flow must not clear iOS state or the keychain after that point:
-doing so reinstalls the app underneath the live XCTest hierarchy server.
+uses a fresh simulator created by the current job once. Other devices and
+repeat attempts get a full reset before installation. The runner verifies
+one app launch and terminates it before Maestro starts XCTest.
+
+If the preflight launch fails, the runner restarts the simulator once,
+waits for boot readiness, and reinstalls only the app. This preserves
+completed iOS data migrations. A failed recovery reports both errors.
+Once XCTest starts, the flow must leave iOS state and the keychain intact.
+A failed journey is never replayed by this recovery.
+
+`IOS_SIMULATOR_PREPARATION_TIMEOUT_MS` bounds preparation including recovery.
+`IOS_APP_PREFLIGHT_LAUNCH_TIMEOUT_MS` bounds each launch. The Maestro watchdog
+allows `IOS_DRIVER_STARTUP_TIMEOUT_MS` for driver startup plus
+`MAESTRO_FLOW_TIMEOUT_MS` for the flow. App assertions keep their own limits.
 
 Use `--platform ios` for iOS or `--platform all` where both pinned environments
 are available. Omitting the platform from `validate` requires both.
