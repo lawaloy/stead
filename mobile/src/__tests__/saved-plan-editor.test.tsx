@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SavedPlan } from '../components/saved-plan';
 import { occurrenceToPreviewEntry } from '../lib/cash-flow-preview';
 import type { PlanEntry } from '../contracts/generated/types.gen';
+import { chooseDate } from './choose-date';
 
 const entry: PlanEntry = {
   id: 'loan',
@@ -94,42 +95,13 @@ describe('saved plan editor', () => {
       '12000',
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
-    expect(
-      screen.getByText('Enter a valid date using YYYY-MM-DD.'),
-    ).toBeOnTheScreen();
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date day'),
-      '1',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date day'),
-      '',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date month'),
-      '',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date year'),
-      '',
-    );
+    expect(screen.getByText('Choose a valid date.')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
     await fireEvent.press(
       screen.getByRole('button', { name: 'Cadence Monthly' }),
     );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date day'),
-      '15',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date month'),
-      '02',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Plan entry date year'),
-      '2027',
-    );
+    await chooseDate('Plan entry date', '2027-02-15');
     await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
     expect(onCreate).toHaveBeenCalledWith({
       kind: 'income',

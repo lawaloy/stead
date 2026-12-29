@@ -10,7 +10,7 @@
 // (see docs/load-testing.md). It refuses non-loopback URLs unless
 // --allow-remote is passed.
 import { randomInt, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
 
@@ -21,6 +21,8 @@ const { values: args } = parseArgs({
     duration: { type: 'string', default: '60' },
     'allow-remote': { type: 'boolean', default: false },
     'keep-accounts': { type: 'boolean', default: false },
+    'summary-file': { type: 'string' },
+    'max-p95-ms': { type: 'string', default: '5000' },
   },
 });
 
@@ -209,4 +211,26 @@ console.table(rows);
 if (failed) console.table(Object.fromEntries(failures));
 const crashed = results.filter((result) => result.status === 'rejected');
 for (const result of crashed) console.error(String(result.reason));
-process.exitCode = failed || crashed.length ? 1 : 0;
+const maxP95 = Number(args['max-p95-ms']);
+const slow = rows.filter(
+  (row) => !String(row.endpoint).includes('503 busy') && row['p95 ms'] > maxP95,
+);
+if (slow.length)
+  console.error(
+    `p95 exceeded ${maxP95} ms: ${slow.map((row) => row.endpoint).join(', ')}`,
+  );
+const summary = {
+  users,
+  durationSeconds: Number(elapsedSeconds.toFixed(1)),
+  requests: total,
+  throughput: Number((total / elapsedSeconds).toFixed(1)),
+  failed,
+  crashed: crashed.length,
+  maxP95Ms: maxP95,
+  slowEndpoints: slow.map((row) => row.endpoint),
+  endpoints: rows,
+};
+if (args['summary-file']) {
+  writeFileSync(args['summary-file'], `${JSON.stringify(summary, null, 2)}\n`);
+}
+process.exitCode = failed || crashed.length || slow.length ? 1 : 0;

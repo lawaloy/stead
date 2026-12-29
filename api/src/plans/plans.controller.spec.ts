@@ -12,6 +12,8 @@ describe('PlansController', () => {
     confirmMatch: jest.fn(),
     skipMatch: jest.fn(),
     unmatch: jest.fn(),
+    previewRecovery: jest.fn(),
+    applyRecovery: jest.fn(),
   };
   let controller: PlansController;
 
@@ -63,5 +65,18 @@ describe('PlansController', () => {
     expect(plans.confirmMatch).toHaveBeenCalledWith('user_1', payload);
     expect(plans.skipMatch).toHaveBeenCalledWith('user_1', payload);
     expect(plans.unmatch).toHaveBeenCalledWith('user_1', 'match_1');
+  });
+
+  it('scopes recovery preview and apply to the authenticated user id', async () => {
+    const req = { user: { userId: 'user_1' } } as never;
+    const preview = { kind: 'existing_shortfall' as const };
+    const apply = {
+      optionId: 'pause:food:2027-02-04',
+      kind: 'existing_shortfall' as const,
+    };
+    await controller.previewRecovery(req, preview);
+    await controller.applyRecovery(req, apply);
+    expect(plans.previewRecovery).toHaveBeenCalledWith('user_1', preview);
+    expect(plans.applyRecovery).toHaveBeenCalledWith('user_1', apply);
   });
 });

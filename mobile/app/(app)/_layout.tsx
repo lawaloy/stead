@@ -143,7 +143,8 @@ const BottomNav = () => {
           const active =
             pathname === item.match ||
             pathname.endsWith(item.match) ||
-            (item.match === '/dashboard' && pathname.includes('what-if'));
+            (item.match === '/dashboard' &&
+              (pathname.includes('what-if') || pathname.includes('recover')));
           const color = active ? steadTheme.white : '#c5ddd9';
           return (
             <Pressable
@@ -194,14 +195,13 @@ export default function AppLayout() {
             contentStyle: { backgroundColor: steadTheme.paper },
           }}
         >
-          <Stack.Screen name="dashboard" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="dashboard"
+            options={{ title: 'Money', headerShown: false }}
+          />
           <Stack.Screen
             name="plan"
-            options={{
-              title: '',
-              headerBackVisible: false,
-              headerLeft: () => <HeaderBack />,
-            }}
+            options={{ title: 'Plan', headerShown: false }}
           />
           <Stack.Screen
             name="what-if"
@@ -211,8 +211,22 @@ export default function AppLayout() {
               headerLeft: () => <HeaderBack />,
             }}
           />
-          <Stack.Screen name="goal" options={{ title: 'Goal' }} />
-          <Stack.Screen name="transactions" options={{ title: 'Activity' }} />
+          <Stack.Screen
+            name="recover"
+            options={{
+              title: '',
+              headerBackVisible: false,
+              headerLeft: () => <HeaderBack />,
+            }}
+          />
+          <Stack.Screen
+            name="goal"
+            options={{ title: 'Goal', headerShown: false }}
+          />
+          <Stack.Screen
+            name="transactions"
+            options={{ title: 'Activity', headerShown: false }}
+          />
           <Stack.Screen name="balances" options={{ title: 'Balances' }} />
           <Stack.Screen
             name="add-transaction"
@@ -222,7 +236,10 @@ export default function AppLayout() {
             name="import-transactions"
             options={{ title: 'Import activity' }}
           />
-          <Stack.Screen name="alerts" options={{ title: 'Alerts' }} />
+          <Stack.Screen
+            name="alerts"
+            options={{ title: 'Alerts', headerShown: false }}
+          />
           <Stack.Screen name="account" options={{ title: 'Account' }} />
         </Stack>
       </View>

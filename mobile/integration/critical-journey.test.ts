@@ -15,6 +15,9 @@ import {
   requestOtp,
   updateTransaction,
   verifyOtp,
+  getPlan,
+  createPlanEntry,
+  confirmPlanMatch,
 } from '../src/lib/api';
 import { previewCashFlow } from '../src/lib/cash-flow-preview';
 import { isoToDateInput } from '../src/lib/transactions';
@@ -105,6 +108,13 @@ describe('critical mobile client to live API journey', () => {
     expect(sessionToken).toEqual(expect.any(String));
     expect(sessionRefreshToken).toEqual(expect.any(String));
     bindSession();
+
+    const beforeGoal = await getDashboardStability();
+    expect(beforeGoal).toMatchObject({
+      ok: true,
+      goal: null,
+      metrics: { goalSavedKobo: 0, remainingObligationKobo: 0 },
+    });
 
     const dueDate = new Date();
     dueDate.setUTCFullYear(dueDate.getUTCFullYear() + 1);
@@ -237,6 +247,50 @@ describe('critical mobile client to live API journey', () => {
       ok: true,
       metrics: { cashShortfallKobo: 119_500_000, safeToSpendKobo: 0 },
     });
+
+    const planEntry = await createPlanEntry({
+      kind: 'essential',
+      name: 'Journey groceries',
+      amountKobo: 50_000,
+      dueOn: today,
+      startsOn: today,
+      cadence: 'one_off',
+    });
+    const plannedSpend = await createTransaction({
+      direction: 'out',
+      amountKobo: 50_000,
+      occurredAt,
+      cashAccountId,
+      note: 'Journey groceries',
+    });
+    await saveBalance({ ...account, id: cashAccountId, closingKobo: 450_000 });
+    const planBeforeMatch = await getPlan();
+    expect(planBeforeMatch.entries.map((entry) => entry.id)).toContain(
+      planEntry.id,
+    );
+    const suggestion = planBeforeMatch.matchSuggestions.find(
+      (item) => item.planEntryId === planEntry.id,
+    );
+    if (suggestion) {
+      await confirmPlanMatch({
+        transactionId: suggestion.transactionId,
+        planEntryId: suggestion.planEntryId,
+        occurrenceOn: suggestion.occurrenceOn,
+      });
+    } else {
+      expect(
+        planBeforeMatch.matches.map((match) => match.planEntryId),
+      ).toContain(planEntry.id);
+    }
+    const planAfterMatch = await getPlan();
+    expect(
+      planAfterMatch.matches.map((match) => match.transactionId),
+    ).toContain(plannedSpend.id);
+    const afterPlan = await getDashboardStability();
+    expect(afterPlan.ok).toBe(true);
+    if (!afterPlan.ok) throw new Error('Expected dashboard after plan match');
+    expect(afterPlan.balanceIssues).toEqual([]);
+    expect(afterPlan.metrics.safeToSpendKobo).toBe(0);
 
     // Local logout removes stored credentials. Server revoke is covered by the
     // mobile AuthProvider logout path against /auth/logout.

@@ -79,7 +79,8 @@ export class AlertsService {
     }
 
     const snapshot = await this.dashboard.getStability(userId, now);
-    if (!snapshot.ok || snapshot.balanceIssues?.length) return;
+    if (!snapshot.ok || !snapshot.goal || snapshot.balanceIssues?.length)
+      return;
     const { goal, metrics } = snapshot;
 
     const state = await this.prisma.alertState.findUnique({
@@ -232,7 +233,7 @@ export class AlertsService {
     now: Date;
     stateUpdate: Record<string, unknown>;
   }) {
-    if (!this.planCash) return;
+    if (!this.planCash || !snapshot.goal) return;
     const todayOn = utcDate(now);
     const cash = await this.planCash.snapshot(
       userId,

@@ -53,18 +53,24 @@ describe('DashboardService', () => {
     expect(service).toBeDefined();
   });
 
-  it('returns a no-active-goal response without querying transactions', async () => {
+  it('returns commitment-aware spending guidance when no goal is active', async () => {
     prisma.goal.findFirst.mockResolvedValue(null);
+    prisma.transaction.findMany.mockResolvedValue([]);
 
-    await expect(service.getStability('user_1')).resolves.toEqual({
-      ok: false,
-      message: 'No active goal found',
+    await expect(service.getStability('user_1')).resolves.toMatchObject({
+      ok: true,
+      goal: null,
+      metrics: {
+        goalSavedKobo: 0,
+        remainingObligationKobo: 0,
+        cashShortfallKobo: 0,
+      },
     });
     expect(prisma.goal.findFirst).toHaveBeenCalledWith({
       where: { userId: 'user_1', isActive: true },
       orderBy: { createdAt: 'desc' },
     });
-    expect(prisma.transaction.findMany).not.toHaveBeenCalled();
+    expect(prisma.transaction.findMany).toHaveBeenCalled();
   });
 
   it('aggregates user transactions into goal and stability metrics', async () => {

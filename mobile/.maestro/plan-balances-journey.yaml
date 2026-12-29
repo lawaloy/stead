@@ -1,0 +1,280 @@
+appId: com.lawaloy.stead
+env:
+  TEST_PHONE_DISPLAY: '0803 000 0001'
+---
+# Runs after the critical journey, while the same account still exists and is
+# signed out. Plan, balances, and payment matching stay in their own Maestro
+# process so they keep a full flow budget.
+- launchApp:
+    clearState: false
+    clearKeychain: false
+- extendedWaitUntil:
+    visible: Stead Login
+    timeout: 240000
+- runFlow:
+    file: request-and-verify-otp.yaml
+    env:
+      TEST_PHONE_DISPLAY: ${TEST_PHONE_DISPLAY}
+- extendedWaitUntil:
+    visible: Native journey goal
+    timeout: 90000
+
+- tapOn:
+    id: nav-activity
+- scrollUntilVisible:
+    element: Check balances
+    timeout: 40000
+    visibilityPercentage: 50
+- tapOn: Check balances
+- runFlow:
+    label: Re-tap Check balances after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Check balances
+      notVisible: Account balances
+    commands:
+      - tapOn: Check balances
+- extendedWaitUntil:
+    visible: Account balances
+    timeout: 60000
+- assertVisible: Account balances
+
+- tapOn:
+    id: nav-plan
+- extendedWaitUntil:
+    visible: Your plan
+    timeout: 60000
+- tapOn: Add plan entry
+- runFlow:
+    label: Re-tap Add after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Add plan entry
+      notVisible: New entry
+    commands:
+      - tapOn: Add plan entry
+- extendedWaitUntil:
+    visible: New entry
+    timeout: 20000
+- tapOn: Kind Essential
+- tapOn:
+    text: Plan entry name
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: Journey groceries
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # hideKeyboard cannot dismiss this keyboard. Tap the form heading instead.
+      - tapOn: New entry
+- assertVisible: Journey groceries
+- tapOn:
+    text: Plan entry amount in naira
+- runFlow:
+    label: Re-tap amount after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Plan entry amount in naira
+    commands:
+      - tapOn: Plan entry amount in naira
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: '5000'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # The decimal keypad has no return key, and Done is not exposed here.
+      - tapOn: New entry
+- scrollUntilVisible:
+    element:
+      text: Plan entry date Today
+    timeout: 40000
+    visibilityPercentage: 50
+    centerElement: true
+- tapOn: Plan entry date Today
+- runFlow:
+    label: Re-tap Today after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: Choose a date
+    commands:
+      - tapOn: Plan entry date Today
+- scrollUntilVisible:
+    element: Save entry
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- tapOn: Save entry
+- runFlow:
+    label: Re-tap Save entry after a dropped iOS simulator touch
+    when:
+      platform: iOS
+      visible: New entry
+    commands:
+      - tapOn: Save entry
+- extendedWaitUntil:
+    notVisible: New entry
+    timeout: 60000
+# iOS exposes the saved row as "Journey groceries, -₦5,000.00".
+- scrollUntilVisible:
+    element: 'Journey groceries(, .*)?'
+    timeout: 60000
+    visibilityPercentage: 50
+- extendedWaitUntil:
+    visible: 'Journey groceries(, .*)?'
+    timeout: 60000
+
+- tapOn:
+    id: nav-activity
+- tapOn:
+    id: transaction-add
+- tapOn: Expense
+- tapOn:
+    id: transaction-amount
+- eraseText
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: '5000'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # The decimal keypad covers the note. Its accessibility bounds can stay
+      # on screen, so a tap meant for the note lands on a key and the next
+      # input replaces the amount.
+      - tapOn: Add Transaction
+- scrollUntilVisible:
+    element:
+      id: transaction-amount
+    direction: UP
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible:
+    id: transaction-amount
+    text: '5000'
+- scrollUntilVisible:
+    element:
+      id: transaction-note
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- tapOn:
+    id: transaction-note
+    point: '95%,50%'
+    retryTapIfNoChange: false
+# Switching from the numeric pad to the text keyboard can leave XCTest
+# dispatching backspaces while iOS is still animating the new keyboard.
+- waitForAnimationToEnd
+- eraseText
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: Journey groceries
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Add Transaction
+- scrollUntilVisible:
+    element:
+      id: transaction-note
+    timeout: 40000
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible:
+    id: transaction-note
+    text: Journey groceries
+- scrollUntilVisible:
+    element:
+      id: transaction-create
+    timeout: 40000
+    visibilityPercentage: 50
+    centerElement: true
+- tapOn:
+    id: transaction-create
+- extendedWaitUntil:
+    visible: Transaction added
+    timeout: 60000
+
+# Android back pops the stack. iOS Maestro back does not tap the header.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: Activity
+          above:
+            text: Add activity
+- runFlow:
+    label: Re-tap the Activity back button after a dropped iOS touch
+    when:
+      platform: iOS
+      visible:
+        id: transaction-create
+    commands:
+      - tapOn:
+          text: Activity
+          above:
+            text: Add activity
+- tapOn:
+    id: nav-plan
+- extendedWaitUntil:
+    visible: Your plan
+    timeout: 60000
+# A unique groceries payment auto-matches. Ambiguous pairs stay as suggestions
+# until Match is tapped.
+- runFlow:
+    when:
+      visible: Possible payment matches
+    commands:
+      - scrollUntilVisible:
+          element: Match Journey groceries
+          timeout: 40000
+          visibilityPercentage: 50
+          centerElement: true
+      - tapOn: Match Journey groceries
+      - runFlow:
+          label: Re-tap Match after a dropped iOS simulator touch
+          when:
+            platform: iOS
+            visible: Match Journey groceries
+            notVisible: Matched payments
+          commands:
+            - tapOn: Match Journey groceries
+- scrollUntilVisible:
+    element: Matched payments
+    timeout: 60000
+    visibilityPercentage: 50
+- extendedWaitUntil:
+    visible: Matched payments
+    timeout: 60000
+- assertVisible: Journey groceries matched once
+- scrollUntilVisible:
+    element: 'Journey groceries(, .*)?'
+    timeout: 40000
+    visibilityPercentage: 50
+- assertVisible: 'Journey groceries(, .*)?'
+
+- tapOn:
+    id: nav-dashboard
+- extendedWaitUntil:
+    visible: You can spend today
+    timeout: 60000
+- assertVisible: Native journey goal
+
+- tapOn:
+    id: app-logout
+- extendedWaitUntil:
+    visible: Stead Login
+    timeout: 60000

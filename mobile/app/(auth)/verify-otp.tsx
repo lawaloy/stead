@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StableTextInput } from '../../src/components/stable-text-input';
 import { requestOtp, verifyOtp } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
 import { ScreenShell } from '../../src/components/screen-shell';
@@ -124,7 +125,7 @@ export default function VerifyOtpScreen() {
       {devOtpHint ? (
         <Text style={styles.hint}>Dev OTP: {devOtpHint}</Text>
       ) : null}
-      <TextInput
+      <StableTextInput
         testID="auth-otp"
         accessibilityLabel="One-time code"
         value={otp || devOtpHint || ''}

@@ -134,10 +134,25 @@ describe('api response contract shapes', () => {
 
     expect(
       DashboardStabilityResponseSchema.parse({
-        ok: false,
-        message: 'No active goal found',
+        ok: true,
+        goal: null,
+        balanceIssues: [],
+        unassignedKobo: 0,
+        checkedThrough: null,
+        metrics: {
+          daysRemaining: 0,
+          remainingObligationKobo: 0,
+          readinessPct: 0,
+          paceRequiredMonthlyKobo: 0,
+          safeToSpendKobo: 0,
+          cashShortfallKobo: 0,
+          stabilityScore: 80,
+          status: 'stable',
+          goalSavedKobo: 0,
+          estimatedBalanceKobo: 0,
+        },
       }),
-    ).toEqual({ ok: false, message: 'No active goal found' });
+    ).toMatchObject({ ok: true, goal: null });
   });
 
   it('rejects fractional kobo amounts and unknown stability statuses', () => {

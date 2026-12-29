@@ -116,6 +116,111 @@ export default function DashboardScreen() {
   }
 
   const { goal, metrics } = query.data;
+  if (!goal) {
+    const issues = planningIssues(
+      query.data.balanceIssues,
+      query.data.checkedThrough,
+    );
+    const fresh = !query.isRefetchError && query.fetchStatus === 'idle';
+    const canPreview = (fresh || query.isRefetchError) && !issues.length;
+    return (
+      <ScreenShell title="Your money" hideTitle scroll={false} canvas="paper">
+        <ScrollView
+          testID="dashboard-refresh"
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl
+              refreshing={query.isRefetching || planQuery.isRefetching}
+              onRefresh={() => {
+                void query.refetch();
+                void planQuery.refetch();
+              }}
+            />
+          }
+        >
+          {query.isRefetchError ? (
+            <RetryFeedback
+              message="Could not refresh dashboard. Showing your last saved status."
+              onRetry={query.refetch}
+              retrying={query.isRefetching}
+            />
+          ) : null}
+          <View style={styles.hello}>
+            <Text accessibilityRole="header" style={styles.hi}>
+              {greetingForHour(new Date().getHours())}
+            </Text>
+            <Text style={styles.note}>
+              You can still see what is safe to spend before you set a goal.
+            </Text>
+          </View>
+          <View style={styles.hero}>
+            {fresh && issues.length ? (
+              <View style={styles.heroBody}>
+                <Text style={styles.heroLabel}>You can spend today</Text>
+                <Text style={styles.pausedTitle}>Spending estimate paused</Text>
+                {issues.map((issue) => (
+                  <Text key={issue} style={styles.heroIssue}>
+                    {issue}
+                  </Text>
+                ))}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Check balances"
+                  style={styles.heroButton}
+                  onPress={() => router.push('/(app)/balances')}
+                >
+                  <Text style={styles.heroButtonText}>Check balances</Text>
+                </Pressable>
+              </View>
+            ) : canPreview ? (
+              <View style={styles.heroBody}>
+                <Text style={styles.heroLabel}>You can spend today</Text>
+                <Text style={styles.heroAmount}>
+                  {formatKoboAsNaira(metrics.safeToSpendKobo)}
+                </Text>
+                <Text style={styles.heroHint}>
+                  This keeps unmatched saved commitments aside. No goal amount
+                  is reserved yet.
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.heroBody}>
+                <Text style={styles.heroLabel}>You can spend today</Text>
+                <Text accessibilityLiveRegion="polite" style={styles.heroHint}>
+                  {query.isRefetching
+                    ? 'Updating spending estimate…'
+                    : 'Refresh the dashboard to try a plan.'}
+                </Text>
+              </View>
+            )}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Set a goal"
+            style={styles.primaryAction}
+            onPress={() => router.push('/(app)/goal')}
+          >
+            <Text style={styles.primaryActionText}>Set a goal</Text>
+          </Pressable>
+          {canPreview ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Recover when plans change"
+              style={styles.secondaryActionWide}
+              onPress={() => router.push('/(app)/recover')}
+            >
+              <Text style={styles.secondaryActionText}>
+                Recover when plans change
+              </Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+      </ScreenShell>
+    );
+  }
   const issues = planningIssues(
     query.data.balanceIssues,
     query.data.checkedThrough,
@@ -377,6 +482,19 @@ export default function DashboardScreen() {
           </Pressable>
         ) : null}
 
+        {canPreview ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Recover when plans change"
+            style={styles.secondaryActionWide}
+            onPress={() => router.push('/(app)/recover')}
+          >
+            <Text style={styles.secondaryActionText}>
+              Recover when plans change
+            </Text>
+          </Pressable>
+        ) : null}
+
         {planQuery.isError ? (
           <RetryFeedback
             message="Could not load your saved plan. Check your connection and retry."
@@ -588,6 +706,15 @@ const styles = StyleSheet.create({
     backgroundColor: steadTheme.mist,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  secondaryActionWide: {
+    marginTop: 10,
+    minHeight: 52,
+    borderRadius: 26,
+    backgroundColor: steadTheme.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 15,
   },
   secondaryActionText: {
     color: steadTheme.ink,

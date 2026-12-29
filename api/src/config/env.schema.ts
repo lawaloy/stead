@@ -95,6 +95,12 @@ export const envSchema = Joi.object({
     .min(0)
     .max(10_000)
     .default(2_000),
+  API_THROTTLE_TTL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(60_000),
+  API_THROTTLE_LIMIT: Joi.number().integer().min(1).max(1_000_000).default(120),
   SMS_PROVIDER: Joi.string().valid('twilio', 'termii', 'dev').default('twilio'),
   DEV_EXPOSE_OTP: Joi.string().valid('true', 'false').default('false'),
   SMS_PROVIDER_TIMEOUT_MS: Joi.number()

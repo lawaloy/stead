@@ -29,7 +29,7 @@ describe('ISO offset datetime date inputs', () => {
         ...validFields,
         dueOn: '2026-09-01T23:00:00-05:00',
       }),
-    ).toBe('Enter a valid due date as YYYY-MM-DD');
+    ).toBe('Choose a valid due date.');
     expect(
       buildCreateGoalPayload({
         ...validFields,

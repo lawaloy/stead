@@ -277,6 +277,10 @@ describe('stability dashboard screen', () => {
       }),
     );
     expect(mockPush).toHaveBeenCalledWith('/(app)/what-if');
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Recover when plans change' }),
+    );
+    expect(mockPush).toHaveBeenCalledWith('/(app)/recover');
   });
 
   it('adds a purchase to the existing cash gap even with unassigned money', async () => {
@@ -363,25 +367,43 @@ describe('stability dashboard screen', () => {
     expect(await screen.findByText('₦50,000.00')).toBeOnTheScreen();
   });
 
-  it('shows a missing-goal state instead of fabricated metrics', async () => {
-    mockDashboard.mockResolvedValue({
-      ok: false,
-      message: 'No active goal found',
-    });
+  const missingGoal = {
+    ok: true as const,
+    goal: null,
+    balanceIssues: [] as string[],
+    unassignedKobo: 4_000_000,
+    checkedThrough: new Date().toISOString().slice(0, 10),
+    metrics: {
+      daysRemaining: 0,
+      remainingObligationKobo: 0,
+      readinessPct: 0,
+      paceRequiredMonthlyKobo: 0,
+      safeToSpendKobo: 4_000_000,
+      cashShortfallKobo: 0,
+      stabilityScore: 80,
+      status: 'stable' as const,
+      goalSavedKobo: 0,
+      estimatedBalanceKobo: 4_000_000,
+    },
+  };
+
+  it('shows commitment-aware spending guidance when no goal is active', async () => {
+    mockDashboard.mockResolvedValue(missingGoal);
     await renderScreen();
 
-    expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
+    expect(await screen.findByText('You can spend today')).toBeOnTheScreen();
+    expect(screen.getByText('₦40,000.00')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Set a goal' }),
+    ).toBeOnTheScreen();
     expect(screen.queryByText(/set aside/)).not.toBeOnTheScreen();
     expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
   });
 
   it('keeps the missing-goal status when a focus refresh fails', async () => {
-    mockDashboard.mockResolvedValue({
-      ok: false,
-      message: 'No active goal found',
-    });
+    mockDashboard.mockResolvedValue(missingGoal);
     await renderScreen();
-    expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
+    expect(await screen.findByText('You can spend today')).toBeOnTheScreen();
 
     mockDashboard.mockRejectedValue(new Error('Offline'));
     await act(async () => {
@@ -396,7 +418,7 @@ describe('stability dashboard screen', () => {
       );
     });
 
-    expect(screen.getByText('No active goal found')).toBeOnTheScreen();
+    expect(screen.getByText('You can spend today')).toBeOnTheScreen();
     expect(screen.queryByText(/set aside/)).not.toBeOnTheScreen();
     expect(
       await screen.findByRole(
@@ -428,6 +450,33 @@ describe('stability dashboard screen', () => {
     await waitFor(() =>
       expect(screen.getByText('Annual rent')).toBeOnTheScreen(),
     );
+  });
+
+  it('keeps a legacy empty dashboard message when the API returns ok false', async () => {
+    mockDashboard.mockResolvedValue({
+      ok: false,
+      message: 'No active goal found',
+    });
+    await renderScreen();
+    expect(await screen.findByText('No active goal found')).toBeOnTheScreen();
+  });
+
+  it('pauses no-goal spending until balances are checked', async () => {
+    mockDashboard.mockResolvedValue({
+      ...missingGoal,
+      balanceIssues: ['Add an account'],
+      checkedThrough: null,
+    });
+    await renderScreen();
+    expect(
+      await screen.findByText('Spending estimate paused'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Check balances' }),
+    );
+    expect(mockPush).toHaveBeenCalledWith('/(app)/balances');
+    await fireEvent.press(screen.getByRole('button', { name: 'Set a goal' }));
+    expect(mockPush).toHaveBeenCalledWith('/(app)/goal');
   });
 
   it('sends the customer to balances when spending is paused', async () => {

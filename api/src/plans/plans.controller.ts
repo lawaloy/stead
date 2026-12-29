@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { JwtUser } from '../auth/jwt-user.interface';
 import { CreatePlanEntryDto } from './dto/create-plan-entry.dto';
 import { PlanMatchDto } from './dto/plan-match.dto';
+import { RecoveryApplyDto, RecoveryPreviewDto } from './dto/recovery.dto';
 import { UpdatePlanEntryDto } from './dto/update-plan-entry.dto';
 import { PlansService } from './plans.service';
 
@@ -25,6 +26,22 @@ export class PlansController {
   @Get()
   getPlan(@Req() req: Request & { user: JwtUser }) {
     return this.plans.getPlan(req.user.userId);
+  }
+
+  @Post('recovery')
+  previewRecovery(
+    @Req() req: Request & { user: JwtUser },
+    @Body() dto: RecoveryPreviewDto,
+  ) {
+    return this.plans.previewRecovery(req.user.userId, dto);
+  }
+
+  @Post('recovery/apply')
+  applyRecovery(
+    @Req() req: Request & { user: JwtUser },
+    @Body() dto: RecoveryApplyDto,
+  ) {
+    return this.plans.applyRecovery(req.user.userId, dto);
   }
 
   @Post('entries')

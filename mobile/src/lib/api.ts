@@ -23,6 +23,8 @@ import {
   PlanResponseSchema,
   PlanEntrySchema,
   PlanPaymentMatchSchema,
+  PlanRecoveryResponseSchema,
+  PlanRecoveryApplyResponseSchema,
   DeletePlanEntryResponseSchema,
   GoalSchema,
   OkResponseSchema,
@@ -37,6 +39,8 @@ import type {
   CreatePlanEntryRequest,
   UpdatePlanEntryRequest,
   PlanMatchRequest,
+  PlanRecoveryPreviewRequest,
+  PlanRecoveryApplyRequest,
   CreateTransactionRequest,
   EndGoalRequest,
   LogoutSessionRequest,
@@ -561,6 +565,21 @@ export const skipPlanMatch = async (payload: PlanMatchRequest) => {
 export const deletePlanMatch = async (id: string) => {
   const response = await apiClient.delete(API_ROUTES.deletePlanMatch(id));
   return DeletePlanEntryResponseSchema.parse(response.data);
+};
+
+export const previewPlanRecovery = async (
+  payload: PlanRecoveryPreviewRequest,
+) => {
+  const response = await apiClient.post(
+    API_ROUTES.previewPlanRecovery,
+    payload,
+  );
+  return PlanRecoveryResponseSchema.parse(response.data);
+};
+
+export const applyPlanRecovery = async (payload: PlanRecoveryApplyRequest) => {
+  const response = await apiClient.post(API_ROUTES.applyPlanRecovery, payload);
+  return PlanRecoveryApplyResponseSchema.parse(response.data);
 };
 
 export const getAlertPreferences = async () => {

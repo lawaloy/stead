@@ -1,0 +1,180 @@
+name: load-test
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Load profile
+        type: choice
+        options: [smoke, load, soak]
+        default: smoke
+      duration:
+        description: Duration in seconds
+        type: string
+        default: '20'
+      users:
+        description: Virtual users
+        type: string
+        default: '2'
+  schedule:
+    - cron: '15 4 * * 1'
+  pull_request:
+    paths:
+      - 'scripts/load-test.mjs'
+      - 'scripts/load-test-*.mjs'
+      - '.github/workflows/load-test.yml'
+      - 'api/**'
+      - '!api/**/*.spec.ts'
+      - '!api/test/**'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/load-test.mjs'
+      - '.github/workflows/load-test.yml'
+      - 'api/**'
+      - '!api/**/*.spec.ts'
+      - '!api/test/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  config:
+    name: Load Test Configuration
+    runs-on: ubuntu-24.04
+    outputs:
+      node_version: ${{ steps.versions.outputs.node_version }}
+      npm_version: ${{ steps.versions.outputs.npm_version }}
+      postgres_image: ${{ steps.versions.outputs.postgres_image }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: versions
+        run: |
+          set -eu
+          source .github/ci.env
+          {
+            echo "node_version=$NODE_VERSION"
+            echo "npm_version=$NPM_VERSION"
+            echo "postgres_image=$POSTGRES_IMAGE"
+          } >> "$GITHUB_OUTPUT"
+
+  load:
+    name: api-load
+    needs: config
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: ${{ needs.config.outputs.postgres_image }}
+        env:
+          POSTGRES_USER: stead
+          POSTGRES_PASSWORD: stead
+          POSTGRES_DB: stead
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stead -d stead"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ needs.config.outputs.node_version }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            api/package-lock.json
+      - name: Pin npm
+        run: npm install --global npm@${{ needs.config.outputs.npm_version }}
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix api ci
+      - name: Resolve profile
+        id: profile
+        run: |
+          set -eu
+          profile="${{ github.event.inputs.profile || 'smoke' }}"
+          duration="${{ github.event.inputs.duration || '' }}"
+          users="${{ github.event.inputs.users || '' }}"
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            profile=smoke
+          fi
+          case "$profile" in
+            soak) duration="${duration:-120}"; users="${users:-2}" ;;
+            load) duration="${duration:-60}"; users="${users:-4}" ;;
+            *) duration="${duration:-20}"; users="${users:-2}" ;;
+          esac
+          {
+            echo "profile=$profile"
+            echo "duration=$duration"
+            echo "users=$users"
+          } >> "$GITHUB_OUTPUT"
+      - name: Migrate and build API
+        working-directory: api
+        env:
+          DATABASE_URL: postgresql://stead:stead@localhost:5432/stead?schema=load_test
+        run: |
+          npx prisma migrate deploy
+          npm run build
+      - name: Start API
+        working-directory: api
+        env:
+          DATABASE_URL: postgresql://stead:stead@localhost:5432/stead?schema=load_test
+          PORT: 3100
+          NODE_ENV: test
+          SMS_PROVIDER: dev
+          DEV_EXPOSE_OTP: 'true'
+          JWT_SECRET: stead-load-ci-jwt-secret
+          NOTIFICATION_PAYLOAD_ENCRYPTION_KEY: stead-load-ci-notification-key-1234567890
+          AUTH_DEVICE_IDENTIFIER_SECRET: stead-load-ci-device-identifier-key-123456
+          AUTH_OTP_VERIFICATION_ENCRYPTION_KEY: stead-load-ci-otp-verification-key-1234
+          AUTH_OTP_REQUEST_LIMIT_PER_IP_PER_HOUR: 100000
+          AUTH_OTP_REQUEST_LIMIT_PER_HOUR: 100000
+          AUTH_OTP_REQUEST_LIMIT_PER_DEVICE_PER_HOUR: 100000
+          API_THROTTLE_LIMIT: 100000
+          API_THROTTLE_TTL_MS: 60000
+        run: |
+          node dist/src/main.js > /tmp/stead-load-api.log 2>&1 &
+          echo $! > /tmp/stead-load-api.pid
+          attempt=0
+          while [ "$attempt" -lt 30 ]; do
+            if curl -fsS http://127.0.0.1:3100/health/ready >/dev/null; then
+              exit 0
+            fi
+            attempt=$((attempt + 1))
+            sleep 1
+          done
+          cat /tmp/stead-load-api.log
+          exit 1
+      - name: Run load test
+        run: |
+          mkdir -p .tmp/load-test
+          node scripts/load-test.mjs \
+            --base-url http://127.0.0.1:3100 \
+            --users "${{ steps.profile.outputs.users }}" \
+            --duration "${{ steps.profile.outputs.duration }}" \
+            --max-p95-ms 5000 \
+            --summary-file .tmp/load-test/summary.json \
+            | tee .tmp/load-test/summary.txt
+      - name: Upload summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-summary
+          path: |
+            .tmp/load-test/summary.json
+            .tmp/load-test/summary.txt
+            /tmp/stead-load-api.log
+          if-no-files-found: warn
+      - name: Stop API
+        if: always()
+        run: |
+          if [ -f /tmp/stead-load-api.pid ]; then
+            kill "$(cat /tmp/stead-load-api.pid)" || true
+          fi

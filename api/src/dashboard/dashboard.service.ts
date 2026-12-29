@@ -5,6 +5,30 @@ import { PlanCashService } from '../plans/plan-cash.service';
 import { computeStability } from './engine';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
 
+const noGoalMetrics = (
+  estimatedBalanceKobo: number,
+  reservedCommitmentKobo: number,
+  paused: boolean,
+) => {
+  const safeToSpendKobo = paused
+    ? 0
+    : Math.max(0, estimatedBalanceKobo - reservedCommitmentKobo);
+  const uncovered = Math.max(0, reservedCommitmentKobo - estimatedBalanceKobo);
+  const status = uncovered > 0 ? ('critical' as const) : ('stable' as const);
+  return {
+    daysRemaining: 0,
+    remainingObligationKobo: 0,
+    readinessPct: 0,
+    paceRequiredMonthlyKobo: 0,
+    safeToSpendKobo,
+    cashShortfallKobo: 0,
+    stabilityScore: uncovered > 0 ? 20 : 80,
+    status,
+    goalSavedKobo: 0,
+    estimatedBalanceKobo,
+  };
+};
+
 @Injectable()
 export class DashboardService {
   constructor(
@@ -23,16 +47,35 @@ export class DashboardService {
           orderBy: { createdAt: 'desc' },
         });
 
-        if (!goal)
-          return { ok: false as const, message: 'No active goal found' };
-
         const { sheet, goalSavedKobo } = await readLedger(
           db,
           userId,
           today,
-          goal.id,
+          goal?.id,
         );
         const estimatedBalanceKobo = sheet.totalKobo;
+        const plan = await this.planCash.snapshot(
+          userId,
+          today,
+          goal ? goal.dueDate.toISOString().slice(0, 10) : null,
+          db,
+        );
+
+        if (!goal) {
+          return {
+            ok: true as const,
+            balanceIssues: sheet.issues,
+            checkedThrough: sheet.issues.length ? null : sheet.asOf,
+            unassignedKobo: Math.max(0, estimatedBalanceKobo),
+            goal: null,
+            metrics: noGoalMetrics(
+              estimatedBalanceKobo,
+              plan.reservedCommitmentKobo,
+              sheet.issues.length > 0,
+            ),
+          };
+        }
+
         const result = computeStability({
           goalTotalKobo: Number(goal.amountTotalKobo),
           goalSavedKobo,
@@ -43,12 +86,6 @@ export class DashboardService {
             ? Number(goal.monthlyIncomeKobo)
             : null,
         });
-        const plan = await this.planCash.snapshot(
-          userId,
-          today,
-          goal.dueDate.toISOString().slice(0, 10),
-          db,
-        );
         const safeToSpendKobo = Math.max(
           0,
           result.safeToSpendKobo - plan.reservedCommitmentKobo,

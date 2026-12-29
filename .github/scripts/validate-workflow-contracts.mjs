@@ -35,7 +35,7 @@ const [
   codeqlWorkflow,
   criticalNativeJourney,
   signInJourney,
-  iosCharacterInput,
+  iosInput,
   androidJourney,
   iosBuild,
   nativeRunner,
@@ -54,7 +54,7 @@ const [
   readFile('.github/workflows/codeql.yml', 'utf8'),
   readFile('mobile/.maestro/critical-native-journey.yaml', 'utf8'),
   readFile('mobile/.maestro/sign-in.yaml', 'utf8'),
-  readFile('mobile/.maestro/input-text-character-by-character.yaml', 'utf8'),
+  readFile('mobile/.maestro/input-text.yaml', 'utf8'),
   readFile('.github/scripts/run-android-native-journey.sh', 'utf8'),
   readFile('.github/scripts/build-ios-simulator-app.sh', 'utf8'),
   readFile('scripts/native-workflow.mjs', 'utf8'),
@@ -382,7 +382,7 @@ assert.match(
   'Goal input must use the shared input flow and verify the field before saving.',
 );
 assert.match(
-  iosCharacterInput,
+  iosInput,
   /^appId: com\.lawaloy\.stead\r?\n---\r?\n/m,
   'Reusable Maestro flows must contain a config section before their commands.',
 );
@@ -421,9 +421,14 @@ assert.match(
   'iOS Files must tap Open before retrying a still-visible statement tile.',
 );
 assert.match(
-  iosCharacterInput,
-  /times: 100[\s\S]*inputText: \$\{output\.characterInput\.text\.charAt\(output\.characterInput\.index\)\}[\s\S]*characterInput\.index = output\.characterInput\.index \+ 1/,
-  'Paced iOS input must send one character per bounded driver request.',
+  iosInput,
+  /platform: iOS\n\s+commands:\n\s+- inputText: \$\{TEXT\}/,
+  'iOS journey input must send the full field value in one driver request.',
+);
+assert.doesNotMatch(
+  iosInput,
+  /character-by-character|charAt/,
+  'iOS journey input must not type one character per driver request.',
 );
 assert.match(
   criticalNativeJourney,

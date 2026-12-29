@@ -25,7 +25,7 @@ describe('day-first full-month date inputs', () => {
         ...validFields,
         dueOn: '1 September 2026',
       }),
-    ).toBe('Enter a valid due date as YYYY-MM-DD');
+    ).toBe('Choose a valid due date.');
     expect(
       buildCreateGoalPayload({
         ...validFields,

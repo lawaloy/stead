@@ -150,8 +150,10 @@ describe('AlertsService', () => {
       user: { phone: '+2348012345678' },
     });
     dashboard.getStability.mockResolvedValue({
-      ok: false,
-      message: 'No active goal found',
+      ok: true,
+      goal: null,
+      balanceIssues: [],
+      metrics: { status: 'stable', stabilityScore: 80 },
     });
     await service.evaluateUser('user_1', updatedAt);
     expect(notifications.publishReadinessAlert).not.toHaveBeenCalled();
