@@ -58,6 +58,34 @@ describe('balance horizon', () => {
     expect(screen.queryByText('Through the next payday')).toBeNull();
   });
 
+  it('marks income and bills that are not the payday or the low point', async () => {
+    await render(
+      <BalanceHorizon
+        forecast={{
+          ...forecast,
+          days: [
+            {
+              date: '2027-02-03',
+              costsKobo: 0,
+              incomeKobo: 2_000_000,
+              commitments: [],
+            },
+            {
+              date: '2027-02-08',
+              costsKobo: 1_000_000,
+              incomeKobo: 0,
+              commitments: ['Transport'],
+            },
+            forecast.days[1],
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText('in')).toBeOnTheScreen();
+    expect(screen.getByText('out')).toBeOnTheScreen();
+    expect(screen.getByText('pay')).toBeOnTheScreen();
+  });
+
   it('marks a short balance on the horizon', async () => {
     await render(
       <BalanceHorizon

@@ -118,7 +118,9 @@ env:
     when:
       platform: iOS
       visible:
-        id: transaction-create
+        text: Activity
+        above:
+          text: Add activity
     commands:
       - tapOn:
           text: Activity
