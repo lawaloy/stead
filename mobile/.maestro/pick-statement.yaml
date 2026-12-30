@@ -84,37 +84,19 @@ appId: com.lawaloy.stead
             - extendedWaitUntil:
                 visible: 'Pilot PDF(,.*)?'
                 timeout: 30000
-      # A later pick can reopen inside Pilot CSV or Pilot PDF. The folder
-      # title matches the same text as the folder tile, and tapping that
-      # title opens Get Info instead of listing the statement.
-      - extendedWaitUntil:
-          visible:
-            id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-          timeout: 8000
-          optional: true
+      # A repeat pick may show the folder header before the file loads.
+      # Never tap that header or repeat the tap during navigation.
       - runFlow:
           when:
-            visible: Get Info
-          commands:
-            - tapOn:
-                point: 50%,78%
-            - waitForAnimationToEnd
-      - runFlow:
-          when:
+            visible: 'Pilot ${FORMAT}(?!, Actions Menu)(,.*)?'
             notVisible:
               id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           commands:
             - tapOn:
-                text: 'Pilot ${FORMAT}(,.*)?'
+                text: 'Pilot ${FORMAT}(?!, Actions Menu)(,.*)?'
                 point: 50%,25%
+                retryTapIfNoChange: false
             - waitForAnimationToEnd
-            - runFlow:
-                when:
-                  visible: Get Info
-                commands:
-                  - tapOn:
-                      point: 50%,78%
-                  - waitForAnimationToEnd
       - runFlow:
           when:
             visible: 'Speed up your typing.*'

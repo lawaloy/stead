@@ -63,6 +63,12 @@ const datePartsToInput = (date: Date) =>
     String(date.getDate()).padStart(2, '0'),
   ].join('-');
 
+export const shiftDateInput = (iso: string, days: number) => {
+  const date = new Date(iso + 'T12:00:00.000Z');
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
 export const todayDateInput = (now = new Date()) => datePartsToInput(now);
 
 export const isoToDateInput = (occurredAt: string) => occurredAt.slice(0, 10);

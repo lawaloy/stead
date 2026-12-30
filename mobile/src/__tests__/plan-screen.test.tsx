@@ -19,6 +19,7 @@ import {
   updatePlanEntry,
 } from '../lib/api';
 import { queryClient } from '../lib/query-client';
+import { shiftDateInput } from '../lib/transactions';
 import { chooseDate } from './choose-date';
 
 jest.mock('expo-router', () => ({
@@ -46,6 +47,7 @@ jest.mock('../lib/api', () => ({
 }));
 
 const today = new Date().toISOString().slice(0, 10);
+const loanDueOn = shiftDateInput(today, 2);
 const stability: DashboardStabilityResponse = {
   ok: true,
   balanceIssues: [],
@@ -82,8 +84,8 @@ const loanPlan = {
       kind: 'repayment',
       name: 'Loan',
       amountKobo: 5_000_000,
-      startsOn: '2099-01-16',
-      dueOn: '2099-01-16',
+      startsOn: loanDueOn,
+      dueOn: loanDueOn,
       cadence: 'one_off',
       endsOn: null,
       goalId: null,
@@ -97,8 +99,8 @@ const loanPlan = {
       kind: 'repayment',
       name: 'Loan',
       amountKobo: 5_000_000,
-      date: '2099-01-16',
-      occurrenceOn: '2099-01-16',
+      date: loanDueOn,
+      occurrenceOn: loanDueOn,
       overdue: false,
     },
   ],
@@ -147,10 +149,16 @@ describe('plan screen', () => {
       screen.getByLabelText('Plan entry amount in naira'),
       '100000',
     );
-    await chooseDate('Plan entry date', '2099-01-15');
+    const payday = shiftDateInput(today, 1);
+    await chooseDate('Plan entry date', payday);
     await fireEvent.press(screen.getByRole('button', { name: 'Kind Income' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save entry' }));
-    await waitFor(() => expect(createPlanEntry).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(createPlanEntry).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'income', dueOn: payday }),
+        expect.anything(),
+      ),
+    );
 
     jest.mocked(updatePlanEntry).mockRejectedValueOnce(new Error('nope'));
     await fireEvent.press(
@@ -177,10 +185,10 @@ describe('plan screen', () => {
         {
           transactionId: 'tx_1',
           planEntryId: 'loan',
-          occurrenceOn: '2099-01-16',
+          occurrenceOn: loanDueOn,
           name: 'Loan',
           amountKobo: 5_000_000,
-          date: '2099-01-16',
+          date: loanDueOn,
         },
       ],
       matches: [
@@ -188,7 +196,7 @@ describe('plan screen', () => {
           id: 'match_1',
           transactionId: 'tx_2',
           planEntryId: 'loan',
-          occurrenceOn: '2099-01-16',
+          occurrenceOn: loanDueOn,
           source: 'auto',
         },
       ],
@@ -203,7 +211,7 @@ describe('plan screen', () => {
       id: 'match_2',
       transactionId: 'tx_1',
       planEntryId: 'loan',
-      occurrenceOn: '2099-01-16',
+      occurrenceOn: loanDueOn,
       source: 'manual',
     });
     jest.mocked(skipPlanMatch).mockResolvedValue({ ok: true });
@@ -225,7 +233,7 @@ describe('plan screen', () => {
         {
           transactionId: 'tx_1',
           planEntryId: 'loan',
-          occurrenceOn: '2099-01-16',
+          occurrenceOn: loanDueOn,
         },
         expect.anything(),
       ),
@@ -238,7 +246,7 @@ describe('plan screen', () => {
         {
           transactionId: 'tx_1',
           planEntryId: 'loan',
-          occurrenceOn: '2099-01-16',
+          occurrenceOn: loanDueOn,
         },
         expect.anything(),
       ),

@@ -99,3 +99,34 @@ test('a proven job-owned fresh simulator is not erased a second time', async () 
     ],
   );
 });
+
+test('job-owned recovery restarts the initialized device and replaces only the app before Maestro', async () => {
+  const commands = [];
+  let launches = 0;
+  const execute = async (_command, args) => {
+    commands.push(args.slice(1));
+    if (args[1] === 'list') return listing('Booted');
+    if (args[1] === 'launch' && ++launches === 1)
+      throw new Error('preflight timed out');
+    return '';
+  };
+
+  assert.deepEqual(
+    await prepareIosSimulator('test', 'mobile.app', execute, 'com.test.app', {
+      resetState: false,
+    }),
+    { recovered: true },
+  );
+  assert.deepEqual(commands, [
+    ['list', 'devices', 'available', '--json'],
+    ['bootstatus', 'test', '-b'],
+    ['install', 'test', 'mobile.app'],
+    ['launch', '--terminate-running-process', 'test', 'com.test.app'],
+    ['shutdown', 'test'],
+    ['bootstatus', 'test', '-b'],
+    ['uninstall', 'test', 'com.test.app'],
+    ['install', 'test', 'mobile.app'],
+    ['launch', '--terminate-running-process', 'test', 'com.test.app'],
+    ['terminate', 'test', 'com.test.app'],
+  ]);
+});
