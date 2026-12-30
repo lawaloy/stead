@@ -131,6 +131,42 @@ describe('plan screen', () => {
     jest.mocked(getPlan).mockResolvedValue(loanPlan as never);
   });
 
+  it('shows the original due date and handles an outdated payment match', async () => {
+    jest.mocked(getPlan).mockResolvedValue({
+      ...loanPlan,
+      occurrences: [
+        {
+          ...loanPlan.occurrences[0],
+          occurrenceOn: '2026-01-16',
+          overdue: true,
+        },
+      ],
+      matchSuggestions: [
+        {
+          name: 'Loan',
+          transactionId: 'tx',
+          planEntryId: 'loan',
+          amountKobo: 5000000,
+          date: '2026-02-01',
+          occurrenceOn: '2026-01-16',
+        },
+      ],
+    } as never);
+    jest.mocked(confirmPlanMatch).mockRejectedValueOnce(new Error('edited'));
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <PlanScreen />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText(/due 16 Jan 2026 is still reserved/),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Match Loan'));
+    expect(
+      await screen.findByText(/Could not update this payment match/),
+    ).toBeOnTheScreen();
+  });
+
   it('keeps the add form closed until asked, then saves plan edits', async () => {
     await render(
       <QueryClientProvider client={queryClient}>

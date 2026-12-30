@@ -9,6 +9,7 @@ env:
 - launchApp:
     clearState: false
     clearKeychain: false
+    permissions: {}
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000
@@ -254,3 +255,6 @@ env:
 - extendedWaitUntil:
     visible: You can spend today
     timeout: 60000
+
+# Use the fresh account so earlier imports cannot offset a planned payment.
+- runFlow: planning-journey.yaml

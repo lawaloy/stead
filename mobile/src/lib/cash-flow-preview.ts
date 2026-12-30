@@ -1,6 +1,7 @@
 import type { DashboardStabilityOkResponse } from '../contracts/generated/types.gen';
 import {
   dateInputToIso,
+  shiftDateInput,
   isoToDateInput,
   nairaInputToKobo,
   optionalNairaInputToKobo,
@@ -36,8 +37,19 @@ export const occurrenceToPreviewEntry = (occurrence: {
   })(),
 });
 
+export type PreviewBalance = {
+  goal: Pick<
+    NonNullable<CashFlowSnapshot['goal']>,
+    'name' | 'dueDate' | 'amountTotalKobo'
+  > | null;
+  metrics: Pick<
+    CashFlowSnapshot['metrics'],
+    'estimatedBalanceKobo' | 'remainingObligationKobo'
+  >;
+};
+
 type Plan = {
-  snapshot: CashFlowSnapshot;
+  snapshot: PreviewBalance;
   today: string;
   purchase: string;
   bills: string;
@@ -127,4 +139,35 @@ export function previewCashFlow({
     }
   }
   return { firstGap, lowest, purchaseLimit: Math.max(0, lowest + price) };
+}
+
+// Run the same dated calculation for a delayed purchase. A deposit only
+// becomes available to a proposed payment on the following UTC day.
+export function comparePurchase(
+  plan: Plan,
+  result: ReturnType<typeof previewCashFlow>,
+) {
+  const price = nairaInputToKobo(plan.purchase);
+  if (!result?.firstGap || !price) return null;
+  const remainingGap = Math.max(0, -(result.lowest + price));
+  if (remainingGap) return { remainingGap };
+  const nextPay = plan.entries
+    .filter((e) => e.kind === 'income')
+    .map((e) => e.date)
+    .sort()[0];
+  if (!nextPay || nextPay === '9999-12-31') return { remainingGap };
+  const date = shiftDateInput(nextPay, 1);
+  const delayed = previewCashFlow({
+    ...plan,
+    purchase: '',
+    entries: [
+      ...plan.entries,
+      { kind: 'bill', name: 'Purchase', naira: plan.purchase, date },
+    ],
+  });
+  return {
+    remainingGap,
+    laterDate:
+      delayed && !delayed.error && !delayed.firstGap ? date : undefined,
+  };
 }

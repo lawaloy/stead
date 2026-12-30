@@ -37,6 +37,7 @@ describe('plan recurrence expansion', () => {
       expandOccurrences(
         entry({
           cadence: 'one_off',
+          kind: 'essential',
           dueOn: '2027-01-20',
           startsOn: '2027-01-20',
         }),
@@ -45,6 +46,42 @@ describe('plan recurrence expansion', () => {
       ),
     ).toEqual([expect.objectContaining({ date: '2027-02-01', overdue: true })]);
   });
+
+  it('does not project missed one-off pay as cash arriving today', () => {
+    expect(
+      expandOccurrences(
+        entry({ cadence: 'one_off' }),
+        '2027-02-01',
+        '2027-05-01',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(['biweekly', 'monthly'] as const)(
+    'keeps each unpaid %s cost on its original due date after the series ends',
+    (cadence) => {
+      const due = expandOccurrences(
+        entry({ kind: 'repayment', cadence, endsOn: '2027-02-28' }),
+        '2027-03-01',
+        '2027-06-01',
+      );
+      expect(due.map((row) => row.occurrenceOn)).toEqual(
+        cadence === 'monthly'
+          ? ['2027-01-31', '2027-02-28']
+          : ['2027-01-31', '2027-02-14', '2027-02-28'],
+      );
+      expect(due.every((row) => row.overdue && row.date === '2027-03-01')).toBe(
+        true,
+      );
+      expect(
+        expandOccurrences(
+          entry({ kind: 'income', cadence, endsOn: '2027-02-28' }),
+          '2027-03-01',
+          '2027-06-01',
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it('advances biweekly dates by 14 UTC days from the start date', () => {
     expect(

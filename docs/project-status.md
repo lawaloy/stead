@@ -12,12 +12,13 @@ explains the longer-term goal.
 
 **Ready for discovery with fictional data. The production pilot is still
 blocked.** Customers can check balances across accounts, import
-supported statements, track one active goal, save a plan of income,
+supported statements, optionally track one active goal, save a plan of income,
 essentials, repayments and extra goal entries, preview a decision and opt
 into goal alerts. [Spending estimates](readiness-alerts.md#dashboard-estimates)
 pause when balances need attention. Saved plan entries survive refresh.
-Trying another scenario leaves the saved plan unchanged. Extra saved goal
-entries stay plan commitments beside the one active `Goal`. Spending
+What-if comparisons leave the saved plan unchanged. Recover applies a
+selected change only after confirmation. Extra goals stay plan commitments.
+Spending
 guidance reserves unmatched saved commitments. A recorded payment can match
 its planned entry once. Opted-in customers can receive forecast shortfall
 and recovery alerts. Multiple simultaneous active `Goal` records are not
@@ -31,21 +32,21 @@ prevent a pilot even when a feature has automated coverage.
 
 ### Active product milestone
 
-**P1 — Recover when plans change.** Saved plans, commitment-aware spending,
-and payment matching are in place. The next customer outcome is recovering
-from a missed or reduced paycheck: model the gap, compare trim/pause/reschedule
-options, and apply a chosen change. Continue to validate the
-[starting balance](#starting-balance-acceptance-criteria) with customers.
+**P0 — Verify that customers can trust the amount available today.**
+Saving a plan and matching payments are implemented. Validate that people
+can recognise an incorrect balance, an overdue payment and the first gap
+after a change in pay. Use the [starting balance tasks](#starting-balance-acceptance-criteria)
+and [discovery comparison](product-research.md#discovery-plan) before relying
+on the guidance in a live pilot.
 
 #### Product priorities in delivery order
 
-| Priority  | Customer outcome                             | Evidence needed to close the work                                                                                                                                             |
-| --------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P0 · Now  | Know what is already committed               | Closed. Saved plans persist income, essentials, repayments and extra goal entries across sessions. One active `Goal` remains. Extra goal entries are reserved as commitments. |
-| P0 · Next | Keep the forecast accurate                   | Closed. An actual payment matches its planned entry once. The first-gap explanation updates after a match. Scenario previews leave the saved plan intact.                     |
-| P1        | Recover when plans change                    | Customers can model a missed or reduced paycheck, see the projected gap, preview trim/pause/reschedule/purchase-limit/shift-target options, and apply a chosen change.        |
-| P1        | Keep several accounts current with less work | Add verified statement layouts based on observed gaps. For any future sync, demonstrate consent, revocation, transfer matching and visible failures or stale data.            |
-| P2        | Ask questions about a plan                   | Evaluate whether an assistant can explain the inputs and calculation behind each answer. Assess account and payment services separately, with explicit customer control.      |
+| Priority | Customer outcome                            | Evidence needed to close the work                                                                                                                                                                  |
+| -------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0       | Trust the balance and avoid double counting | Complete the unassisted tasks below. Check that a late, corrected or future payment leaves the right amount reserved and the customer can explain the change after reopening the app.              |
+| P1       | Recover when plans change                   | Compare the first gap and any remaining shortfall after delaying or skipping a purchase. Observe whether people can choose a useful change after a missed or smaller salary.                       |
+| P1       | Keep accounts current with less work        | Measure the work to recheck a closing balance. Prioritise statement formats from observed failures. Require consent, revocation, transfer matching and visible stale data before adding bank sync. |
+| P2       | Ask questions about a plan                  | Test whether each answer can be traced to the inputs and calculation. Assess account and payment services separately.                                                                              |
 
 The [delayed payday example](overview.md#a-delayed-payday) is replayed
 across sessions in the
@@ -170,7 +171,8 @@ Read the evidence for each capability at four levels.
   retries, and dead-lettering. Finance e2e scenarios cover authenticated goal
   lifecycle rules, transaction create/list/filter/update/delete and ownership,
   and populated dashboard recalculation against the real Prisma/PostgreSQL
-  boundary.
+  boundary. [Plan integration tests](../api/test/plans.e2e-spec.ts) check
+  payment corrections, future activity, expired schedules and late payment.
 - Refresh rotation commits the predecessor claim, replacement, link, and access
   token signing in one transaction. Unit and PostgreSQL e2e scenarios cover
   concurrent use, family revocation on reuse, overlapping device/all-devices
@@ -221,11 +223,13 @@ Read the evidence for each capability at four levels.
   supports explicit on-demand iOS validation from non-macOS development hosts.
 - A second Maestro flow then signs the same account back in, saves notification
   preferences, profile, and optional consent, permanently deletes the account,
-  and confirms the phone signs up again as a new account. The system share
+  and confirms the phone signs up again as a new account. The
+  [balance recheck journey](critical-mobile-journey.md#native-ui-journey)
+  checks that a matched bill reduces the balance exactly once. The system share
   sheet for data export is not driven natively.
 - A manual release-build workflow produces an Android APK/AAB and an unsigned
-  iOS archive with JavaScript source maps. Android signing uses repository
-  secrets when present. See [Release Builds](release-builds.md).
+  iOS archive with JavaScript source maps. Production Android builds require upload
+  signing credentials. See [Release Builds](release-builds.md).
 - Readiness-alert tests cover preference defaults and validation, timezone-aware
   weekly buckets, risk/recovery thresholds, cooldown, deduplicated encrypted
   queueing, generic SMS delivery, mobile response parsing, and accessible
@@ -252,13 +256,11 @@ Read the evidence for each capability at four levels.
   against a local stub of the documented HTTP formats.
 - There are no failover, broad accessibility-audit, or security-penetration
   suites. The [load and soak workflow](load-testing.md) runs a smoke profile
-  in GitHub Actions against ephemeral Postgres; a deployed-environment soak
-  is still outstanding. CI enforces unit coverage thresholds (statements,
-  branches, functions, lines): API 91/90/93/92% and mobile 96/92/94/97%.
-  Measured numbers are recorded from the latest local coverage run of this
-  change. The transaction tests verify accessibility semantics but are not a
-  native TalkBack or VoiceOver acceptance pass. Latest local coverage for
-  this change: API 92.93/90.24/95.04/93.76 and mobile 97.09/92.50/95.84/98.21.
+  in GitHub Actions against ephemeral PostgreSQL. A deployed-environment soak
+  is still outstanding. CI enforces unit coverage thresholds for statements,
+  branches, functions and lines of 91/90/93/92% for the API and 96/92/94/97%
+  for mobile. See the tested commit for measured coverage. Transaction tests
+  verify accessibility semantics. TalkBack and VoiceOver require device checks.
 
 The recorded manual acceptance pass covers Expo web only. See
 [Auth Hardening](auth-hardening.md#validation-record) for its exact scope.

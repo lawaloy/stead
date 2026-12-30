@@ -70,12 +70,28 @@ export default function WhatIfScreen() {
     );
   }
 
+  if (planQuery.isError || !planQuery.data) {
+    return (
+      <ScreenShell title="If payday is late" scroll={false} canvas="paper">
+        <RetryFeedback
+          message="Could not load your saved plan. Check your connection and retry."
+          onRetry={planQuery.refetch}
+          retrying={planQuery.isRefetching}
+        />
+      </ScreenShell>
+    );
+  }
   const issues = planningIssues(
     query.data.balanceIssues,
     query.data.checkedThrough,
   );
   const fresh = !query.isRefetchError && query.fetchStatus === 'idle';
-  const canPreview = fresh && !issues.length;
+  const canPreview =
+    fresh &&
+    !issues.length &&
+    planQuery.fetchStatus === 'idle' &&
+    !planQuery.data.forecastPaused &&
+    Boolean(planQuery.data.forecast);
 
   return (
     <ScreenShell title="If payday is late" scroll={false} canvas="paper">

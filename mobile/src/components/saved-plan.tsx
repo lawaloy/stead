@@ -261,6 +261,14 @@ export function SavedPlan({
       ) : gapChange ? (
         <Text style={styles.summaryDetail}>{gapChange.explanation}</Text>
       ) : null}
+      {occurrences
+        .filter((row) => row.overdue)
+        .map((row) => (
+          <Text key={row.entryId + ':' + row.occurrenceOn} style={styles.error}>
+            {row.name} · {formatKoboAsNaira(row.amountKobo)} due{' '}
+            {formatTransactionDate(row.occurrenceOn)} is still reserved.
+          </Text>
+        ))}
       {matchSuggestions.length ? (
         <View style={styles.matchBlock}>
           <Text style={styles.heading}>Possible payment matches</Text>
@@ -271,11 +279,13 @@ export function SavedPlan({
             >
               <Text style={styles.summaryDetail}>
                 {suggestion.name} · {formatKoboAsNaira(suggestion.amountKobo)}{' '}
-                on {formatTransactionDate(suggestion.date)}
+                on {formatTransactionDate(suggestion.date)} · due{' '}
+                {formatTransactionDate(suggestion.occurrenceOn)}
               </Text>
               <View style={styles.matchActions}>
                 <Pressable
                   accessibilityRole="button"
+                  disabled={saving}
                   accessibilityLabel={`Match ${suggestion.name}`}
                   onPress={() =>
                     onConfirmMatch?.({
@@ -289,6 +299,7 @@ export function SavedPlan({
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
+                  disabled={saving}
                   accessibilityLabel={`Keep ${suggestion.name} separate`}
                   onPress={() =>
                     onSkipMatch?.({
@@ -317,6 +328,7 @@ export function SavedPlan({
                 </Text>
                 <Pressable
                   accessibilityRole="button"
+                  disabled={saving}
                   accessibilityLabel={`Unmatch ${entry?.name ?? 'plan entry'}`}
                   onPress={() => onUnmatch?.(match.id)}
                 >
@@ -367,6 +379,7 @@ export function SavedPlan({
               strokeWidth={1.8}
             />
             <StableTextInput
+              testID="plan-name"
               accessibilityLabel="Plan entry name"
               placeholder="Name"
               placeholderTextColor={steadTheme.note}
@@ -380,6 +393,7 @@ export function SavedPlan({
           <View style={styles.field}>
             <Text style={styles.nairaMark}>₦</Text>
             <StableTextInput
+              testID="plan-amount"
               accessibilityLabel="Plan entry amount in naira"
               keyboardType="decimal-pad"
               inputAccessoryViewID={AMOUNT_KEYBOARD_ACCESSORY_ID}
@@ -464,6 +478,7 @@ export function SavedPlan({
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: saving }}
+              testID="plan-save"
               accessibilityLabel={editingId ? 'Save' : 'Save entry'}
               style={[styles.primaryButton, saving && styles.disabled]}
               onPress={() => {
