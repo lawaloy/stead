@@ -108,6 +108,13 @@ separate. Store only aggregate findings here.
 
 ### Facilitator example — the salary changes
 
+On the login screen, choose **Try a sample plan**. This fixed example uses
+the same purchase calculation as the signed-in preview. It opens without
+requesting an OTP. Ask for a prediction before revealing each change. Try
+**Delay by one week**, **Reset**, then **Try a smaller salary** and
+**Compare without this purchase**. Return to sign-in to discard the draft.
+Use a separate test account for balance and import tasks.
+
 On 10 January, ₦1,080,000 includes ₦900,000 assigned to a ₦1,200,000 rent
 payment due 1 February. Keep ₦20,000 untouched. Essentials cost ₦90,000 on
 14 January and a repayment of ₦60,000 falls on 23 January. Can the person
@@ -122,6 +129,17 @@ Both cases look the same until payday. In the second case, sending nothing
 still leaves a ₦50,000 gap while keeping the reserve. The goal savings are
 already part of the opening amount. Count only the remaining ₦300,000 on
 rent day. These are worked examples, separate from customer observations.
+
+### Discovery evidence
+
+No participant outcomes have been recorded here yet. After the comparison,
+report totals for each method and task, including incomplete attempts.
+Record the number correct without help, median time, coaching count,
+common errors and contrary examples. For the smaller salary task, count a
+correct answer only when the person recognises the remaining rent gap.
+If someone treats an expected deposit as cash on hand or misses an
+essential payment in the exercise, investigate that decision before
+recommending the affected guidance in a pilot.
 
 ## Pilot measures
 

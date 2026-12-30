@@ -97,6 +97,18 @@ describe('what-if screen', () => {
     jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
   });
 
+  it('withholds the purchase preview when commitments cannot be loaded', async () => {
+    jest.mocked(getPlan).mockRejectedValue(new Error('offline'));
+    await renderScreen();
+    expect(
+      await screen.findByText(
+        /Could not load your saved plan/,
+        {},
+        { timeout: 3500 },
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
+  });
   it('shows the saved plan outcome before a change is tried', async () => {
     jest.mocked(getPlan).mockResolvedValue({
       ...emptyPlan,

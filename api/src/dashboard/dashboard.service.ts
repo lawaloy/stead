@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { readLedger } from '../balances/ledger';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -39,6 +40,25 @@ export class DashboardService {
   async getStability(
     userId: string,
     today = new Date(),
+  ): Promise<DashboardStabilityResponse> {
+    try {
+      return await this.readSnapshot(userId, today);
+    } catch (error) {
+      // Plan and dashboard reads can reconcile the same payment concurrently.
+      // PostgreSQL rolls the losing transaction back. Read once more with a
+      // fresh snapshot so it sees the winning match and the original as-of day.
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== 'P2034'
+      )
+        throw error;
+      return this.readSnapshot(userId, today);
+    }
+  }
+
+  private readSnapshot(
+    userId: string,
+    today: Date,
   ): Promise<DashboardStabilityResponse> {
     return this.prisma.$transaction(
       async (db) => {

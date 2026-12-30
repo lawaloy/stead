@@ -68,6 +68,17 @@ describe('request OTP country selection', () => {
     mockRequest.mockResolvedValue({ ok: true, otp: '123456' });
   });
 
+  it('lets visitors compare a fictional plan without requesting an OTP or signing in', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Try a sample plan'));
+    expect(screen.getByText('Everything listed still fits.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Back to sign-in'));
+    expect(screen.getByText('Request OTP')).toBeOnTheScreen();
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(auth.completeAuth).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('normalizes the submitted number to the selected country', async () => {
     await renderScreen();
     await waitFor(() =>

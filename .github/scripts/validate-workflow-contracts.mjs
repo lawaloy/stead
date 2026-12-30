@@ -353,8 +353,8 @@ assert.match(
 );
 assert.match(
   signInJourney,
-  /platform: Android[\s\S]*launchApp:\n\s+clearState: true[\s\S]*platform: iOS[\s\S]*launchApp:\n\s+clearState: false\n\s+clearKeychain: false/,
-  'The shared sign-in flow must clear Android state but preserve pre-reset iOS state after XCTest starts.',
+  /platform: Android[\s\S]*launchApp:\n\s+clearState: true[\s\S]*platform: iOS[\s\S]*launchApp:\n\s+clearState: false\n\s+clearKeychain: false\n\s+permissions: \{\}/,
+  'The shared sign-in flow must clear Android state but preserve iOS state and avoid blanket permission grants.',
 );
 assert.doesNotMatch(
   signInJourney,
