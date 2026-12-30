@@ -51,13 +51,17 @@ gets its own preparation run.
 
 API and mobile override vulnerable `glob` 9–14.0.5 releases to 14.0.7 for
 [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4),
-and vulnerable `minimatch` 7–11.0.7 releases to 11.0.10 for
-[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-The selectors (extended in December 2026 for the later glob and minimatch advisories) leave legacy `minimatch` 3 consumers on their compatible API.
+and `minimatch` 7 through 11.0.24 to 11.0.25 for
+[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) and
+[GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr).
+The selectors leave legacy `minimatch` 3 consumers on their compatible API.
 Lockfile guards check every resolved copy, and compatibility checks exercise
 the glob and instrumentation APIs used by the tooling.
 
-API also overrides `cross-spawn` to 7.1.2 because `@hey-api/shared` exact-pins 7.0.6\n(GHSA-ghv9-86vm-4v8m).\n\nPrisma 7.10.1 exact-pins `effect` 3.20.0 through `@prisma/config`. Stead
+API also overrides `cross-spawn` to 7.1.2 because `@hey-api/shared` exact-pins 7.0.6
+(GHSA-ghv9-86vm-4v8m).
+
+Prisma 7.10.1 exact-pins `effect` 3.20.0 through `@prisma/config`. Stead
 overrides it to the same-major 3.22.5 release, which includes the fix for
 [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw).
 The API lockfile test keeps this pin synchronized. Remove the override when a
