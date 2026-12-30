@@ -225,8 +225,8 @@ assert.match(
 );
 assert.match(
   nativeArtifactCleanupWorkflow,
-  /if: github\.event\.workflow_run\.conclusion == 'cancelled'/,
-  'Native artifact cleanup must ignore non-cancelled runs.',
+  /if \(run\.conclusion !== 'cancelled'\) return;[\s\S]*github\.rest\.actions\.deleteArtifact/,
+  'Only cancelled runs can reach native artifact deletion.',
 );
 assert.doesNotMatch(
   nativeArtifactCleanupWorkflow,

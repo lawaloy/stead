@@ -157,6 +157,14 @@ upload. `native-artifact-cleanup.yml` deletes it sooner when the originating PR
 or branch has closed, been deleted, or advanced beyond the cancelled commit.
 It retains a cancelled run that still matches the current head so the app
 remains available to a rerun. A successful rerun deletes it sooner.
+
+If GitHub confirms it could not assign a hosted Mac, Native CI Follow-up
+can requeue the unstarted iOS job once for the current same-repository
+commit. This requires the explicit runner acquisition failure annotation,
+no assigned runner or steps, and no other platform failure. The follow-up
+does not retry test failures, manually cancelled runs, or stale commits.
+Native Readiness still requires iOS to pass.
+
 The iOS build embeds JavaScript so its journey runner does not install mobile
 dependencies or run Metro alongside PostgreSQL, the API, Maestro, and the
 simulator.
