@@ -199,6 +199,42 @@ describe('PlanCashService', () => {
     expect(snapshot.reservedCommitmentKobo).toBe(0);
   });
 
+  it('keeps a stored match when the only current date is outside the payment window', async () => {
+    const movedOn = new Date('2027-06-01T00:00:00.000Z');
+    prisma.planEntry.findMany.mockResolvedValue([
+      { ...loan, startsOn: movedOn, dueOn: movedOn },
+    ]);
+    prisma.planPaymentMatch.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'match_1',
+          transactionId: 'txn_1',
+          planEntryId: 'loan',
+          occurrenceOn,
+          source: 'manual',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'match_1',
+          transactionId: 'txn_1',
+          planEntryId: 'loan',
+          occurrenceOn,
+          source: 'manual',
+        },
+      ]);
+
+    const snapshot = await service.snapshot('user_1', today, '2027-06-01');
+    expect(prisma.planPaymentMatch.update).not.toHaveBeenCalled();
+    expect(prisma.planPaymentMatch.delete).not.toHaveBeenCalled();
+    expect(snapshot.matches).toEqual([
+      expect.objectContaining({
+        id: 'match_1',
+        occurrenceOn: '2027-02-16',
+      }),
+    ]);
+  });
+
   it('reserves an overdue monthly cycle that is still unpaid', async () => {
     const startsOn = new Date('2027-01-16T00:00:00.000Z');
     prisma.planEntry.findMany.mockResolvedValue([

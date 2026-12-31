@@ -79,16 +79,18 @@ export class PlanCashService {
     }
     for (const row of matches) {
       const storedOn = utcDate(row.occurrenceOn);
+      const transaction = transactionById.get(row.transactionId);
       let occurrence = occurrenceByKey.get(
         occurrenceKey(row.planEntryId, storedOn),
       );
       if (!occurrence) {
         const currentForEntry = currentByEntry.get(row.planEntryId) ?? [];
-        if (currentForEntry.length === 1) {
-          occurrence = currentForEntry[0];
+        const rebound =
+          currentForEntry.length === 1 ? currentForEntry[0] : undefined;
+        if (rebound && keepStoredMatch(rebound, transaction, todayOn)) {
+          occurrence = rebound;
         }
       }
-      const transaction = transactionById.get(row.transactionId);
       if (!keepStoredMatch(occurrence, transaction, todayOn)) {
         await db.planPaymentMatch.delete({ where: { id: row.id } });
         continue;
