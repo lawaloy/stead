@@ -1,0 +1,2 @@
+ALTER TABLE "AlertState"
+  ALTER COLUMN "lastForecastGapKobo" SET DATA TYPE BIGINT;
