@@ -101,12 +101,6 @@ export const prepareIos = async ({
       );
     if (existing?.state !== 'Booted')
       await execute('xcrun', ['simctl', 'boot', udid], { env: selected });
-    // Fresh simulator disks run a long first-boot data migration. Returning
-    // before that finishes leaves the journey to start while Files and
-    // SpringBoard are still settling, which drops document-picker taps.
-    await execute('xcrun', ['simctl', 'bootstatus', udid, '-b'], {
-      env: selected,
-    });
   }
   return {
     ...selected,

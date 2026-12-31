@@ -131,8 +131,11 @@ appId: com.lawaloy.stead
       platform: Android
     commands:
       - tapOn: '${STATEMENT_STEM}-${EXT}\.${EXT}'
-# In iOS Files icon view the filename is a separate caption. Open the icon
-# inside the matching file tile, above its caption and metadata.
+# In iOS Files icon view the filename is a separate caption. Tap the icon
+# inside the matching file tile, above its caption and metadata. A delivered
+# tap starts the picker copy into the app Inbox. The tile can stay visible
+# until that copy finishes, and a second tap starts another copy that waits
+# on the first file-coordination claim.
 - runFlow:
     when:
       platform: iOS
@@ -142,41 +145,7 @@ appId: com.lawaloy.stead
           enabled: true
           point: 50%,25%
       - waitForAnimationToEnd
-      # A tap can select the tile and show Open instead of dismissing Files.
-      # Wait for that confirm control before treating a visible tile as dropped.
-      - extendedWaitUntil:
-          visible: Open
-          timeout: 8000
-          optional: true
-- runFlow:
-    when:
-      platform: iOS
-      visible: Open
-    commands:
-      - tapOn: Open
-      - waitForAnimationToEnd
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - extendedWaitUntil:
-          notVisible:
-            id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-          timeout: 8000
-          optional: true
-- runFlow:
-    label: Re-tap statement file after a dropped iOS simulator touch
-    when:
-      platform: iOS
-      visible:
-        id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-      notVisible: Open
-    commands:
-      - tapOn:
-          id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-          enabled: true
-          point: 50%,25%
-      - waitForAnimationToEnd
+      # Some picker states confirm with Open instead of dismissing on the tap.
       - extendedWaitUntil:
           visible: Open
           timeout: 8000
@@ -187,23 +156,9 @@ appId: com.lawaloy.stead
           commands:
             - tapOn: Open
             - waitForAnimationToEnd
-- runFlow:
-    when:
-      platform: iOS
-      visible: Open
-    commands:
-      - tapOn: Open
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      # A successful tap alone does not prove Files returned the document.
-      - extendedWaitUntil:
-          notVisible:
-            id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-          timeout: 15000
-# The picker can return a stale Files URL on a second open. Surface that
-# error so the caller can choose the statement again.
+# The import screen is the signal that Files returned the document. The
+# picker can return a stale Files URL on a second open. Surface that error
+# so the caller can choose the statement again.
 - extendedWaitUntil:
     visible: 'Review before importing|couldn.t be opened|Unable to read that .* file'
     timeout: 60000

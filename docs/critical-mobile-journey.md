@@ -61,8 +61,9 @@ Downloads or in Files under **On My iPhone → Pilot CSV**. On iOS, separate
 simulator-only apps each publish one statement through their shared Documents
 folders, **Pilot CSV** and **Pilot PDF**. The runner checks the published bytes
 against each fixture. Maestro waits for Files to present a
-destination and the enabled file, then checks that the picker releases the
-selection before waiting for the import preview. Selecting
+destination and the enabled file, taps that file once, and waits for the
+import preview. A second tap is not used: the first tap starts the picker
+copy, and the tile can stay visible until that copy finishes. Selecting
 just the salary raises goal progress from 0% to 10%. Picking the same file
 again must mark the salary as already imported
 and allow only groceries. Confirming that debit brings progress to 8%.
@@ -97,8 +98,8 @@ It uses visible development OTP, so it does **not** require a
 Twilio or Termii account. It requires a disposable API database schema and
 `SMS_PROVIDER=dev`, `DEV_EXPOSE_OTP=true`; never use a real customer account or
 production API. Android clears application state when the flow launches. The
-iOS hosted job creates a fresh simulator and waits for first-boot data
-migration to finish, while the remaining runner setup proceeds. A receipt tied to the current Actions run and simulator
+iOS hosted job creates and starts a fresh simulator early, while the remaining
+runner setup proceeds. A receipt tied to the current Actions run and simulator
 allows the journey to reuse only that job-owned state without a second erase.
 The receipt is consumed by the first attempt; repeated attempts receive a full
 reset so prior application and keychain state cannot contaminate their evidence.

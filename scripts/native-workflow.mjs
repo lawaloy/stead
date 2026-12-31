@@ -132,19 +132,7 @@ export const prepareIosSimulator = async (
     await simctl('state reset', ['erase', id]);
     await simctl('boot after reset', ['boot', id]);
   } else if (current.state !== 'Booted') await simctl('boot', ['boot', id]);
-  const bootReadiness = await simctl('boot readiness', [
-    'bootstatus',
-    id,
-    '-b',
-  ]);
-  if (/Waiting on Data Migration|Data Migration/i.test(String(bootReadiness))) {
-    // bootstatus can report ready immediately after first-boot migration while
-    // SpringBoard and Files still ignore input. Reboot once onto the migrated
-    // disk before installing the app or starting Maestro.
-    await simctl('post-migration shutdown', ['shutdown', id]);
-    await simctl('post-migration boot', ['boot', id]);
-    await simctl('post-migration boot readiness', ['bootstatus', id, '-b']);
-  }
+  await simctl('boot readiness', ['bootstatus', id, '-b']);
   await simctl('app installation', ['install', id, app]);
   if (!appId) return { recovered: false };
   const launchApp = (stage) =>
