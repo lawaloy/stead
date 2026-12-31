@@ -59,10 +59,13 @@ execute both restart checks; iOS restoration has no skip or login fallback.
 Before logout, the runner supplies a synthetic debit/credit CSV in Android
 Downloads or in Files under **On My iPhone → Pilot CSV**. On iOS, separate
 simulator-only apps each publish one statement through their shared Documents
-folders, **Pilot CSV** and **Pilot PDF**. The runner checks the published bytes
+folders, **Pilot CSV** and **Pilot PDF**. After both files are published, the
+runner relaunches those apps so each one stays alive as the file presenter
+until the runner removes them. The runner checks the published bytes
 against each fixture. Maestro waits for Files to present a
-destination and the enabled file, then checks that the picker releases the
-selection before waiting for the import preview. Selecting
+destination and the enabled file, taps that file once, and waits for the
+import preview. A second tap is not used: the first tap starts the picker
+copy, and the tile can stay visible until that copy finishes. Selecting
 just the salary raises goal progress from 0% to 10%. Picking the same file
 again must mark the salary as already imported
 and allow only groceries. Confirming that debit brings progress to 8%.

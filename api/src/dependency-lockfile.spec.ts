@@ -39,7 +39,7 @@ const auditRemediationPins = [
   },
   {
     packageName: 'js-yaml',
-    version: '4.3.2',
+    version: '4.3.3',
     lockfilePath: 'node_modules/js-yaml',
   },
   {
@@ -104,7 +104,7 @@ describe('dependency lockfile', () => {
     const packages = readJson<PackageLock>('package-lock.json').packages;
     for (const [name, range, patched] of [
       ['glob', '>=9 <14.0.6', '14.0.7'],
-      ['minimatch', '>=7 <11.0.8', '11.0.10'],
+      ['minimatch', '>=7 <11.0.31', '11.0.31'],
     ]) {
       expect(packageJson.overrides[`${name}@${range}`]).toBe(patched);
       const copies = Object.entries(packages).filter(([path]) =>

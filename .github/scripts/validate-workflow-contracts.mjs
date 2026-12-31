@@ -417,8 +417,8 @@ const pickStatement = maestroFlows.get('pick-statement.yaml');
 assert.ok(pickStatement, 'pick-statement.yaml must exist.');
 assert.match(
   pickStatement,
-  /waitForAnimationToEnd\n\s+# A tap can select the tile[\s\S]*extendedWaitUntil:\n\s+visible: Open[\s\S]*tapOn: Open[\s\S]*Re-tap statement file after a dropped iOS simulator touch[\s\S]*notVisible: Open/,
-  'iOS Files must tap Open before retrying a still-visible statement tile.',
+  /tapOn:\n\s+id: '\$\{STATEMENT_STEM\}-\$\{EXT\}, \$\{EXT\}'[\s\S]*visible: Open[\s\S]*tapOn: Open[\s\S]*Review before importing/,
+  'iOS Files must tap the statement once, confirm Open when shown, and wait for the import review.',
 );
 assert.match(
   iosInput,
