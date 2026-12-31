@@ -1,5 +1,5 @@
 import { forecastPlan, gapChangeExplanation } from './forecast';
-import type { PlanOccurrence } from './recurrence';
+import { expandOccurrences, type PlanOccurrence } from './recurrence';
 
 const snapshot = {
   goalName: 'School fees',
@@ -94,6 +94,52 @@ describe('server cash-flow forecast', () => {
         names: ['Loan', 'Phone'],
         amountKobo: 2_500_000,
       },
+    });
+  });
+
+  it('does not count an unmatched previous paycheck as cash arriving today', () => {
+    const salary = expandOccurrences(
+      {
+        id: 'pay',
+        kind: 'income',
+        name: 'Salary',
+        amountKobo: 10_000_000,
+        startsOn: '2027-01-31',
+        dueOn: '2027-01-31',
+        cadence: 'monthly',
+        endsOn: null,
+      },
+      '2027-02-15',
+      '2027-05-02',
+    );
+    expect(salary.some((row) => row.overdue)).toBe(false);
+
+    const result = forecastPlan({
+      snapshot: {
+        goalName: 'School fees',
+        goalDueOn: '2027-08-01',
+        remainingObligationKobo: 0,
+        estimatedBalanceKobo: 2_000_000,
+        goalSavedKobo: 0,
+        goalTotalKobo: 0,
+      },
+      today: '2027-02-15',
+      horizonEnd: '2027-05-02',
+      occurrences: [
+        ...salary,
+        {
+          entryId: 'rent',
+          kind: 'essential',
+          name: 'Rent',
+          amountKobo: 8_000_000,
+          date: '2027-02-20',
+          occurrenceOn: '2027-02-20',
+          overdue: false,
+        },
+      ],
+    });
+    expect(result).toMatchObject({
+      firstGap: { date: '2027-02-20', names: ['Rent'], amountKobo: 6_000_000 },
     });
   });
 

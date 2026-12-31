@@ -36,6 +36,8 @@ export const forecastHorizonEnd = (
 const withinEnd = (date: string, endsOn: string | null) =>
   !endsOn || date <= endsOn;
 
+const isCostKind = (kind: PlanEntryKind) => kind !== 'income';
+
 export function expandOccurrences(
   entry: RecurringPlanEntry,
   today: string,
@@ -72,7 +74,11 @@ export function expandOccurrences(
       previous = cursor;
       cursor = addUtcDays(cursor, 14);
     }
-    if (previous && withinEnd(previous, entry.endsOn)) {
+    if (
+      previous &&
+      isCostKind(entry.kind) &&
+      withinEnd(previous, entry.endsOn)
+    ) {
       push(today, true, previous);
     }
     while (cursor <= horizonEnd && withinEnd(cursor, entry.endsOn)) {
@@ -90,7 +96,7 @@ export function expandOccurrences(
     step += 1;
     cursor = addUtcMonthsClamped(first, step);
   }
-  if (previous && withinEnd(previous, entry.endsOn)) {
+  if (previous && isCostKind(entry.kind) && withinEnd(previous, entry.endsOn)) {
     push(today, true, previous);
   }
   while (cursor <= horizonEnd && withinEnd(cursor, entry.endsOn)) {

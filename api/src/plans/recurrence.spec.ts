@@ -79,6 +79,8 @@ describe('plan recurrence expansion', () => {
     expect(
       expandOccurrences(
         entry({
+          kind: 'essential',
+          name: 'Rent',
           cadence: 'biweekly',
           startsOn: '2027-01-04',
           dueOn: '2027-01-04',
@@ -105,7 +107,12 @@ describe('plan recurrence expansion', () => {
     ]);
     expect(
       expandOccurrences(
-        entry({ startsOn: '2026-12-31', dueOn: '2026-12-31' }),
+        entry({
+          kind: 'essential',
+          name: 'Rent',
+          startsOn: '2026-12-31',
+          dueOn: '2026-12-31',
+        }),
         '2027-02-01',
         '2027-03-31',
       ),
@@ -123,6 +130,26 @@ describe('plan recurrence expansion', () => {
       expect.objectContaining({
         date: '2027-03-31',
         occurrenceOn: '2027-03-31',
+        overdue: false,
+      }),
+    ]);
+  });
+
+  it('does not treat a missed paycheck as income arriving today', () => {
+    expect(expandOccurrences(entry(), '2027-02-15', '2027-05-02')).toEqual([
+      expect.objectContaining({
+        date: '2027-02-28',
+        occurrenceOn: '2027-02-28',
+        overdue: false,
+      }),
+      expect.objectContaining({
+        date: '2027-03-31',
+        occurrenceOn: '2027-03-31',
+        overdue: false,
+      }),
+      expect.objectContaining({
+        date: '2027-04-30',
+        occurrenceOn: '2027-04-30',
         overdue: false,
       }),
     ]);

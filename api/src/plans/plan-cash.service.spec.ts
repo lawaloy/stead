@@ -266,6 +266,36 @@ describe('PlanCashService', () => {
     );
   });
 
+  it('does not roll an unmatched previous paycheck into today', async () => {
+    const startsOn = new Date('2027-01-31T00:00:00.000Z');
+    prisma.planEntry.findMany.mockResolvedValue([
+      {
+        ...loan,
+        kind: 'income' as const,
+        name: 'Salary',
+        amountKobo: 10_000_000n,
+        cadence: 'monthly' as const,
+        startsOn,
+        dueOn: startsOn,
+        endsOn: null,
+      },
+    ]);
+    prisma.transaction.findMany.mockResolvedValue([]);
+
+    const snapshot = await service.snapshot('user_1', today, '2027-02-16');
+    expect(snapshot.unmatchedOccurrences).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          occurrenceOn: '2027-02-28',
+          overdue: false,
+        }),
+      ]),
+    );
+    expect(snapshot.unmatchedOccurrences).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ overdue: true })]),
+    );
+  });
+
   it('drops a match after the recorded amount no longer equals the plan', async () => {
     prisma.transaction.findMany.mockResolvedValue([
       { ...payment, amountKobo: 1_000_000n },
