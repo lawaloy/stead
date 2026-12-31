@@ -51,9 +51,12 @@ gets its own preparation run.
 
 API and mobile override vulnerable `glob` 9–14.0.5 releases to 14.0.7 for
 [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4),
-and vulnerable `minimatch` 7–11.0.7 releases to 11.0.10 for
-[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-The selectors (extended in December 2026 for the later glob and minimatch advisories) leave legacy `minimatch` 3 consumers on their compatible API.
+and vulnerable `minimatch` 7–11.0.30 releases to 11.0.31 for
+[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)
+and the later 11.x advisories fixed by that release.
+The selectors leave legacy `minimatch` 3 consumers on their compatible API.
+`@eslint/eslintrc` still requires `minimatch` 3.1.5, which is outside those
+11.x ranges.
 Lockfile guards check every resolved copy, and compatibility checks exercise
 the glob and instrumentation APIs used by the tooling.
 
