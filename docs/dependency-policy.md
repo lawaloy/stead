@@ -112,7 +112,7 @@ patched for
 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 Expo CLI accepts Zod 4, but npm otherwise selected the vulnerable Zod 3 branch.
 
-Mobile overrides `js-yaml` to 4.3.2 for `@istanbuljs/load-nyc-config` only (test
+Mobile overrides `js-yaml` to 4.3.3 for `@istanbuljs/load-nyc-config` only (test
 tooling via `babel-plugin-istanbul`). Its `js-yaml` 3 range pulled in `argparse` 1 and
 `sprintf-js`, which has no release patched for
 [GHSA-hp3w-g68c-fv3c](https://github.com/advisories/GHSA-hp3w-g68c-fv3c);

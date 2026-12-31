@@ -135,7 +135,7 @@ describe('dependency overrides', () => {
     expect(packageJson).toMatchObject({
       overrides: {
         '@istanbuljs/load-nyc-config': {
-          'js-yaml': '4.3.2',
+          'js-yaml': '4.3.3',
         },
       },
     });
@@ -148,7 +148,7 @@ describe('dependency overrides', () => {
 
     expect(resolvedJsYamlPath).toBeDefined();
     expect(packages[resolvedJsYamlPath as string]).toMatchObject({
-      version: '4.3.2',
+      version: '4.3.3',
     });
     expect(
       Object.keys(packages).filter((path) =>

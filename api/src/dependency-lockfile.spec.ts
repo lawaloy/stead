@@ -39,7 +39,7 @@ const auditRemediationPins = [
   },
   {
     packageName: 'js-yaml',
-    version: '4.3.2',
+    version: '4.3.3',
     lockfilePath: 'node_modules/js-yaml',
   },
   {
