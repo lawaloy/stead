@@ -24,7 +24,7 @@ test('iOS setup creates and starts a fresh simulator with an Actions run receipt
       if (args.includes('devices'))
         return JSON.stringify({ devices: { [TOOLCHAIN.IOS_RUNTIME]: [] } });
       if (args.includes('create')) return 'fresh-udid\n';
-      if (args.includes('boot')) return '';
+      if (args.includes('boot') || args.includes('bootstatus')) return '';
       throw new Error(`Unexpected ${command} ${args.join(' ')}`);
     },
   });
@@ -32,7 +32,14 @@ test('iOS setup creates and starts a fresh simulator with an Actions run receipt
   assert.equal(selected[IOS_SIMULATOR_RECEIPT_ENV.created], 'true');
   assert.equal(selected[IOS_SIMULATOR_RECEIPT_ENV.owner], '12345');
   assert.equal(selected[IOS_SIMULATOR_RECEIPT_ENV.udid], 'fresh-udid');
-  assert.deepEqual(calls.at(-1), ['xcrun', 'simctl', 'boot', 'fresh-udid']);
+  assert.deepEqual(calls.at(-2), ['xcrun', 'simctl', 'boot', 'fresh-udid']);
+  assert.deepEqual(calls.at(-1), [
+    'xcrun',
+    'simctl',
+    'bootstatus',
+    'fresh-udid',
+    '-b',
+  ]);
 });
 
 test('iOS setup warms but does not claim an existing simulator as fresh', async () => {
@@ -64,7 +71,7 @@ test('iOS setup warms but does not claim an existing simulator as fresh', async 
             ],
           },
         });
-      if (args.includes('boot')) return '';
+      if (args.includes('boot') || args.includes('bootstatus')) return '';
       throw new Error(`Unexpected ${command} ${args.join(' ')}`);
     },
   });
@@ -75,5 +82,12 @@ test('iOS setup warms but does not claim an existing simulator as fresh', async 
     calls.some((call) => call.includes('create')),
     false,
   );
-  assert.deepEqual(calls.at(-1), ['xcrun', 'simctl', 'boot', 'existing-udid']);
+  assert.deepEqual(calls.at(-2), ['xcrun', 'simctl', 'boot', 'existing-udid']);
+  assert.deepEqual(calls.at(-1), [
+    'xcrun',
+    'simctl',
+    'bootstatus',
+    'existing-udid',
+    '-b',
+  ]);
 });

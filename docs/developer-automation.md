@@ -98,7 +98,8 @@ KVM, kernel and Docker health remain external requirements.
 Docker cannot run this gate. Install the pinned Xcode/runtime, Ruby and Bundler,
 then run `bundle install` in `mobile/` and `npm run native -- setup --platform ios` at the root.
 Setup selects Xcode without changing the machine default and creates the
-dedicated simulator. Release-configured simulator builds embed JavaScript, use
+dedicated simulator. When CI asks for an early boot, setup also waits until
+that simulator finishes first-boot data migration. Release-configured simulator builds embed JavaScript, use
 locked CocoaPods, and validate simulator keychain entitlements. The journey
 warms the installed app before Maestro and performs one erase-and-reboot
 recovery only when that infrastructure launch fails.
@@ -111,6 +112,8 @@ the complete boot/install/warm-up sequence, including its one recovery.
 hung `simctl launch` still leaves time for that recovery.
 Before an iOS journey, the runner erases and reboots the simulator, installs
 the app, verifies one launch, and terminates it before Maestro starts XCTest.
+If boot readiness still reports data migration, the runner reboots once more
+after migration finishes so Files and SpringBoard start from a settled disk.
 The Maestro flow must not clear iOS state or the keychain after that point:
 doing so reinstalls the app underneath the live XCTest hierarchy server.
 

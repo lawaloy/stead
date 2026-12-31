@@ -74,6 +74,37 @@ test('a failed pre-Maestro erase stops before installation', async () => {
   assert.equal(operations.includes('launch'), false);
 });
 
+test('a simulator that just finished data migration is rebooted before install', async () => {
+  const commands = [];
+  const execute = async (_command, args) => {
+    commands.push(args);
+    if (args[1] === 'list') return listing('Booted');
+    if (
+      args[1] === 'bootstatus' &&
+      commands.filter((entry) => entry[1] === 'bootstatus').length === 1
+    )
+      return 'Waiting on Data Migration\nFinished';
+    return '';
+  };
+
+  await prepareIosSimulator('test', 'mobile.app', execute, 'com.test.app', {
+    resetState: false,
+  });
+  assert.deepEqual(
+    commands.map((args) => args.slice(1)),
+    [
+      ['list', 'devices', 'available', '--json'],
+      ['bootstatus', 'test', '-b'],
+      ['shutdown', 'test'],
+      ['boot', 'test'],
+      ['bootstatus', 'test', '-b'],
+      ['install', 'test', 'mobile.app'],
+      ['launch', '--terminate-running-process', 'test', 'com.test.app'],
+      ['terminate', 'test', 'com.test.app'],
+    ],
+  );
+});
+
 test('a proven job-owned fresh simulator is not erased a second time', async () => {
   const commands = [];
   const execute = async (_command, args) => {

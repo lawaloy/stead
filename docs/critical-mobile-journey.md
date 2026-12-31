@@ -97,8 +97,8 @@ It uses visible development OTP, so it does **not** require a
 Twilio or Termii account. It requires a disposable API database schema and
 `SMS_PROVIDER=dev`, `DEV_EXPOSE_OTP=true`; never use a real customer account or
 production API. Android clears application state when the flow launches. The
-iOS hosted job creates and starts a fresh simulator early, while the remaining
-runner setup proceeds. A receipt tied to the current Actions run and simulator
+iOS hosted job creates a fresh simulator and waits for first-boot data
+migration to finish, while the remaining runner setup proceeds. A receipt tied to the current Actions run and simulator
 allows the journey to reuse only that job-owned state without a second erase.
 The receipt is consumed by the first attempt; repeated attempts receive a full
 reset so prior application and keychain state cannot contaminate their evidence.
