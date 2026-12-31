@@ -1,5 +1,21 @@
 #import <Foundation/Foundation.h>
 
+// Files marks the statement pending an update when the picker copies it.
+// This process stays alive and presents the file so that update can finish.
+// An exited source leaves the destination app holding the copy claim.
+@interface StatementPresenter : NSObject <NSFilePresenter>
+@property(nonatomic, strong) NSURL *presentedURL;
+@end
+
+@implementation StatementPresenter
+- (NSURL *)presentedItemURL {
+  return self.presentedURL;
+}
+- (NSOperationQueue *)presentedItemOperationQueue {
+  return NSOperationQueue.mainQueue;
+}
+@end
+
 // Each simulator-only source exports one document through its own shared
 // Documents directory. Let Files assign its own local provider identifier.
 int main(void) {
@@ -28,6 +44,11 @@ int main(void) {
       return 1;
     }
     NSLog(@"Published %@", name);
+
+    StatementPresenter *presenter = [StatementPresenter new];
+    presenter.presentedURL = target;
+    [NSFileCoordinator addFilePresenter:presenter];
+    [[NSRunLoop currentRunLoop] run];
   }
   return 0;
 }

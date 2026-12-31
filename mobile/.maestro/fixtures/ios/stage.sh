@@ -50,7 +50,19 @@ xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios$sdk-simulator" 
 codesign --force --sign - "$app"
 xcrun simctl install "$device" "$app"
 installed=true
-xcrun simctl launch --console "$device" "$bundle_id"
+# The source stays running so Files can finish the picker copy. --console
+# would wait for that process and never return.
+xcrun simctl launch "$device" "$bundle_id"
 data=$(xcrun simctl get_app_container "$device" "$bundle_id" data)
-# simctl can succeed even when the helper exits unsuccessfully.
-cmp "$fixtures/statement.$ext" "$data/Documents/$name"
+published=false
+for _ in $(seq 1 50); do
+  if [[ -f $data/Documents/$name ]] && cmp -s "$fixtures/statement.$ext" "$data/Documents/$name"; then
+    published=true
+    break
+  fi
+  sleep 0.1
+done
+if [[ $published != true ]]; then
+  echo "Statement source did not publish $name" >&2
+  exit 1
+fi
