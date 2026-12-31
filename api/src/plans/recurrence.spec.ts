@@ -75,7 +75,7 @@ describe('plan recurrence expansion', () => {
     ).toEqual(['2028-01-31', '2028-02-29', '2028-03-31']);
   });
 
-  it('starts biweekly and monthly schedules from the next date on or after today', () => {
+  it('brings the last skipped biweekly or monthly date into today as overdue', () => {
     expect(
       expandOccurrences(
         entry({
@@ -85,15 +85,47 @@ describe('plan recurrence expansion', () => {
         }),
         '2027-02-01',
         '2027-02-20',
-      ).map((row) => row.date),
-    ).toEqual(['2027-02-01', '2027-02-15']);
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        date: '2027-02-01',
+        occurrenceOn: '2027-01-18',
+        overdue: true,
+      }),
+      expect.objectContaining({
+        date: '2027-02-01',
+        occurrenceOn: '2027-02-01',
+        overdue: false,
+      }),
+      expect.objectContaining({
+        date: '2027-02-15',
+        occurrenceOn: '2027-02-15',
+        overdue: false,
+      }),
+    ]);
     expect(
       expandOccurrences(
         entry({ startsOn: '2026-12-31', dueOn: '2026-12-31' }),
         '2027-02-01',
         '2027-03-31',
-      ).map((row) => row.date),
-    ).toEqual(['2027-02-28', '2027-03-31']);
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        date: '2027-02-01',
+        occurrenceOn: '2027-01-31',
+        overdue: true,
+      }),
+      expect.objectContaining({
+        date: '2027-02-28',
+        occurrenceOn: '2027-02-28',
+        overdue: false,
+      }),
+      expect.objectContaining({
+        date: '2027-03-31',
+        occurrenceOn: '2027-03-31',
+        overdue: false,
+      }),
+    ]);
   });
 
   it('drops a one-off that ends before it is due or falls after the horizon', () => {

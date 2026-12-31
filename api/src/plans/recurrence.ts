@@ -67,7 +67,14 @@ export function expandOccurrences(
   const first = entry.startsOn;
   if (entry.cadence === 'biweekly') {
     let cursor = first;
-    while (cursor < today) cursor = addUtcDays(cursor, 14);
+    let previous: string | null = null;
+    while (cursor < today) {
+      previous = cursor;
+      cursor = addUtcDays(cursor, 14);
+    }
+    if (previous && withinEnd(previous, entry.endsOn)) {
+      push(today, true, previous);
+    }
     while (cursor <= horizonEnd && withinEnd(cursor, entry.endsOn)) {
       push(cursor, false);
       cursor = addUtcDays(cursor, 14);
@@ -77,9 +84,14 @@ export function expandOccurrences(
 
   let step = 0;
   let cursor = first;
+  let previous: string | null = null;
   while (cursor < today) {
+    previous = cursor;
     step += 1;
     cursor = addUtcMonthsClamped(first, step);
+  }
+  if (previous && withinEnd(previous, entry.endsOn)) {
+    push(today, true, previous);
   }
   while (cursor <= horizonEnd && withinEnd(cursor, entry.endsOn)) {
     push(cursor, false);
