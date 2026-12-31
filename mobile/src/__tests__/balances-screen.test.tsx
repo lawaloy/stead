@@ -348,3 +348,32 @@ it('defaults a possible manual match to unchecked when importing a statement', a
     ),
   );
 });
+
+it('rechecks just the closing amount and coverage while retaining the opening balance', async () => {
+  jest.mocked(getBalances).mockResolvedValueOnce({
+    ...sheet,
+    asOf: '2026-10-11',
+    issues: ['Check Main today.'],
+  });
+  await open(<BalancesScreen />);
+  await press('Check Main today');
+  expect(screen.queryByLabelText('Account name')).toBeNull();
+  expect(screen.getByTestId('balance-closing')).toHaveDisplayValue('');
+  expect(screen.getByRole('checkbox')).not.toBeChecked();
+  await fireEvent.changeText(screen.getByTestId('balance-closing'), '59000');
+  await fireEvent.press(screen.getByRole('checkbox'));
+  await press('Save and check');
+  await waitFor(() =>
+    expect(saveBalance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'a',
+        openingOn: date,
+        openingKobo: 4_000_000,
+        closingKobo: 5_900_000,
+        checkedOn: '2026-10-11',
+        coverage: 'complete',
+      }),
+    ),
+  );
+  expect(await screen.findByText(/Saved. Review/)).toBeOnTheScreen();
+});

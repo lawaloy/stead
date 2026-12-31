@@ -291,6 +291,7 @@ env:
 - launchApp:
     clearState: false
     clearKeychain: false
+    permissions: {}
 - extendedWaitUntil:
     visible: You can spend today
     timeout: 240000
@@ -371,6 +372,7 @@ env:
 - launchApp:
     clearState: false
     clearKeychain: false
+    permissions: {}
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000

@@ -83,8 +83,9 @@ disclosures, financial data providers and obligation templates for each
 
 The following design supports the [product milestones](project-status.md#active-product-milestone)
 within the existing API and PostgreSQL deployment. The [current calculation](readiness-alerts.md#dashboard-estimates)
-uses reconciled accounts, one active goal, and a server forecast that matches
-the mobile preview.
+uses reconciled accounts, saved commitments and an optional active goal.
+Temporary mobile comparisons use the same dated inputs as the server forecast
+without writing to the plan.
 
 - **Accounts and recorded activity.** Each account stores its owner, opening
   amount and date, latest customer-supplied closing check and coverage.
@@ -92,10 +93,11 @@ the mobile preview.
   Existing transactions remain unassigned until the owner identifies the
   account. [Import fingerprints](transaction-file-import.md#duplicate-behavior)
   are unique within each account, with a separate scope for unassigned rows.
-- **Plans.** Store expected income, obligations, dates and allocations
-  separately from posted transactions. Link each settled item to the
-  corresponding activity so it stops counting as a future payment. Make
-  corrections reversible and repeated imports safe.
+- **Plans.** Expected income and commitments stay separate from posted
+  transactions. Each match links a payment to a specific occurrence by
+  its original UTC date. Recheck both sides when recalculating after edits.
+  See [forecast timing](readiness-alerts.md#how-the-forecast-treats-time)
+  for treatment of overdue costs, missed income and transfers.
 - **Forecasts.** Calculate from a dated snapshot of reconciled activity,
   open commitments and explicit assumptions. Comparing a scenario must
   leave the saved plan unchanged. Keep the source amounts, dates and

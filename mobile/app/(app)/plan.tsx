@@ -118,7 +118,11 @@ export default function PlanScreen() {
   const fresh =
     Boolean(dashboard) && !query.isRefetchError && query.fetchStatus === 'idle';
   const paused =
-    !fresh || issues.length > 0 || Boolean(planQuery.data.forecastPaused);
+    !fresh ||
+    planQuery.isRefetchError ||
+    planQuery.fetchStatus !== 'idle' ||
+    issues.length > 0 ||
+    Boolean(planQuery.data.forecastPaused);
 
   return (
     <ScreenShell title="Your plan" scroll={false} canvas="paper">
@@ -162,9 +166,11 @@ export default function PlanScreen() {
             unmatch.isPending
           }
           error={
-            createEntry.error || editEntry.error || removeEntry.error
-              ? 'Could not save the plan. Check the entry and retry.'
-              : undefined
+            confirmMatch.error || keepSeparate.error || unmatch.error
+              ? 'Could not update this payment match. Refresh your plan and try again.'
+              : createEntry.error || editEntry.error || removeEntry.error
+                ? 'Could not save the plan. Check the entry and retry.'
+                : undefined
           }
           onCreate={async (input) => {
             await createEntry.mutateAsync(input);
@@ -175,15 +181,9 @@ export default function PlanScreen() {
           onDelete={async (id) => {
             await removeEntry.mutateAsync(id);
           }}
-          onConfirmMatch={async (input) => {
-            await confirmMatch.mutateAsync(input);
-          }}
-          onSkipMatch={async (input) => {
-            await keepSeparate.mutateAsync(input);
-          }}
-          onUnmatch={async (id) => {
-            await unmatch.mutateAsync(id);
-          }}
+          onConfirmMatch={confirmMatch.mutate}
+          onSkipMatch={keepSeparate.mutate}
+          onUnmatch={unmatch.mutate}
         />
       </ScrollView>
     </ScreenShell>

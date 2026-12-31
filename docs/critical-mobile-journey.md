@@ -96,6 +96,19 @@ server removed the old account. The
 data export share sheet is not driven because system share sheets differ by OS
 version; the API e2e suite covers the export contents.
 
+After the new sign-in, [the balance recheck](../mobile/.maestro/planning-journey.yaml)
+uses a fresh account so the earlier statement imports cannot affect the
+result. It checks ₦1,400,000 against a ₦1,200,000 goal, reserves a ₦5,000
+bill, and compares a ₦200,000 purchase with the ₦195,000 limit. Posting
+the bill must pause guidance until the closing amount is confirmed at
+₦1,395,000. The payment must match once and the spending figure must
+still be ₦195,000. A failed assertion fails the journey.
+
+The iOS launches specify an empty permission map. Stead needs no location
+access for this journey. Maestro otherwise attempts to grant every permission
+before launching the app, including a simulator location request that can
+time out before sign-in. The simulator reset and cold-start checks still run.
+
 It uses visible development OTP, so it does **not** require a
 Twilio or Termii account. It requires a disposable API database schema and
 `SMS_PROVIDER=dev`, `DEV_EXPOSE_OTP=true`; never use a real customer account or

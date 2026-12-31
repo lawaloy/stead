@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { dateInputToIso, todayDateInput } from '../lib/transactions';
+import {
+  dateInputToIso,
+  todayDateInput,
+  shiftDateInput,
+} from '../lib/transactions';
 import { steadTheme } from '../theme';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -11,12 +15,6 @@ const isoFromUtc = (date: Date) =>
   `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 
 const utcDate = (iso: string) => new Date(`${iso}T12:00:00.000Z`);
-
-export const shiftDateInput = (iso: string, days: number) => {
-  const date = utcDate(iso);
-  date.setUTCDate(date.getUTCDate() + days);
-  return isoFromUtc(date);
-};
 
 export const shiftMonthInput = (iso: string, months: number) => {
   const date = utcDate(iso);

@@ -19,9 +19,12 @@ env:
     when:
       platform: iOS
     commands:
+      # Leave simulator permissions untouched. The default grants location,
+      # which forces an unnecessary simctl privacy call before sign-in.
       - launchApp:
           clearState: false
           clearKeychain: false
+          permissions: {}
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000
