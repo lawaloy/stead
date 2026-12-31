@@ -59,8 +59,11 @@ execute both restart checks; iOS restoration has no skip or login fallback.
 Before logout, the runner supplies a synthetic debit/credit CSV in Android
 Downloads or in Files under **On My iPhone → Pilot CSV**. On iOS, separate
 simulator-only apps each publish one statement through their shared Documents
-folders, **Pilot CSV** and **Pilot PDF**. The runner checks the published bytes
-against each fixture. Maestro waits for Files to present a
+folders, **Pilot CSV** and **Pilot PDF**. The runner verifies the published
+bytes and a coordinated copy in each helper's temporary directory before
+starting Maestro. The test selects each file once and waits for the Open
+button or an app result. A visible file can still be copying into Stead.
+Maestro waits for Files to present a
 destination and the enabled file, then checks that the picker releases the
 selection before waiting for the import preview. Selecting
 just the salary raises goal progress from 0% to 10%. Picking the same file
@@ -157,6 +160,14 @@ upload. `native-artifact-cleanup.yml` deletes it sooner when the originating PR
 or branch has closed, been deleted, or advanced beyond the cancelled commit.
 It retains a cancelled run that still matches the current head so the app
 remains available to a rerun. A successful rerun deletes it sooner.
+
+If GitHub confirms it could not assign a hosted Mac, Native CI Follow-up
+can requeue the unstarted iOS job once for the current same-repository
+commit. This requires the explicit runner acquisition failure annotation,
+no assigned runner or steps, and no other platform failure. The follow-up
+does not retry test failures, manually cancelled runs, or stale commits.
+Native Readiness still requires iOS to pass.
+
 The iOS build embeds JavaScript so its journey runner does not install mobile
 dependencies or run Metro alongside PostgreSQL, the API, Maestro, and the
 simulator.

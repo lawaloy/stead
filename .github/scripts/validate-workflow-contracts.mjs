@@ -225,8 +225,8 @@ assert.match(
 );
 assert.match(
   nativeArtifactCleanupWorkflow,
-  /if: github\.event\.workflow_run\.conclusion == 'cancelled'/,
-  'Native artifact cleanup must ignore non-cancelled runs.',
+  /if \(run\.conclusion !== 'cancelled'\) return;[\s\S]*github\.rest\.actions\.deleteArtifact/,
+  'Only cancelled runs can reach native artifact deletion.',
 );
 assert.doesNotMatch(
   nativeArtifactCleanupWorkflow,
@@ -415,10 +415,17 @@ for (const [owner, flow] of maestroFlows) {
 }
 const pickStatement = maestroFlows.get('pick-statement.yaml');
 assert.ok(pickStatement, 'pick-statement.yaml must exist.');
+assert.equal(
+  pickStatement.match(
+    /tapOn:\s+id: '\$\{STATEMENT_STEM\}-\$\{EXT\}, \$\{EXT\}'/g,
+  )?.length,
+  1,
+  'iOS Files must select the statement once, even while a copy is pending.',
+);
 assert.match(
   pickStatement,
-  /waitForAnimationToEnd\n\s+# A tap can select the tile[\s\S]*extendedWaitUntil:\n\s+visible: Open[\s\S]*tapOn: Open[\s\S]*Re-tap statement file after a dropped iOS simulator touch[\s\S]*notVisible: Open/,
-  'iOS Files must tap Open before retrying a still-visible statement tile.',
+  /point: 50%,25%\s+retryTapIfNoChange: false[\s\S]*visible: 'Open\|\$\{PICK_RESULT\}'[\s\S]*text: Open[\s\S]*notVisible:[\s\S]*visible: '\$\{PICK_RESULT\}'/,
+  'Wait for the iOS picker to confirm or return, then verify the app result.',
 );
 assert.match(
   iosInput,
@@ -454,6 +461,23 @@ assert.match(
   nativeWorkflow,
   /maestro_version=.*MAESTRO_VERSION/,
   'CI must consume the shared Maestro version pin.',
+);
+const postgresCacheKey = nativeWorkflow
+  .split('\n')
+  .find((line) => line.includes('key: postgres-source-'));
+assert.ok(postgresCacheKey, 'iOS must cache the pinned PostgreSQL build.');
+for (const pin of ['postgres_version', 'postgres_sha256']) {
+  assert.ok(nativeWorkflow.includes(`echo "${pin}=$${pin.toUpperCase()}"`));
+  assert.ok(
+    nativeWorkflow.includes(`${pin}: \${{ steps.versions.outputs.${pin} }}`),
+  );
+  assert.ok(postgresCacheKey.includes(`needs.config.outputs.${pin}`));
+}
+assert.ok(
+  postgresCacheKey.includes(
+    "hashFiles('.github/scripts/install-native-postgres.sh')",
+  ) && !postgresCacheKey.includes('ci.env'),
+  'Unrelated CI settings must not invalidate the PostgreSQL build.',
 );
 assert.match(
   codeqlWorkflow,

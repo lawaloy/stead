@@ -1,4 +1,4 @@
-name: Native Artifact Cleanup
+name: Native CI Follow-up
 
 on:
   workflow_run:
@@ -9,20 +9,64 @@ permissions:
   actions: write
   contents: read
   pull-requests: read
+  checks: read
 
 jobs:
-  cleanup-superseded-cancellation:
-    name: Delete Superseded Native Apps
-    if: github.event.workflow_run.conclusion == 'cancelled'
+  follow-up:
+    name: Check native runner capacity and obsolete apps
+    if: >-
+      github.event.workflow_run.conclusion == 'cancelled' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.run_attempt == 1 &&
+       github.event.workflow_run.head_repository.id == github.event.repository.id)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Delete obsolete simulator applications
+      - name: Inspect the completed native run
         uses: actions/github-script@v7
         with:
           script: |
             const run = context.payload.workflow_run;
             const { owner, repo } = context.repo;
+            const runParams = { owner, repo, run_id: run.id };
+
+            // Only GitHub's explicit failure to assign a runner is retryable.
+            // Never replay a journey, even when the failure looked transient.
+            async function requeueUnassignedIos() {
+              if (run.conclusion !== 'failure' || run.run_attempt !== 1 ||
+                  run.head_repository?.id !== context.payload.repository.id ||
+                  run.path !== '.github/workflows/native-ci.yml') return;
+              const jobs = await github.paginate(
+                github.rest.actions.listJobsForWorkflowRun,
+                { ...runParams, filter: 'latest', per_page: 100 },
+              );
+              const ios = jobs.find((job) => job.name === 'native-ios');
+              if (ios?.conclusion !== 'cancelled' || ios.runner_id !== 0 ||
+                  ios.runner_name || ios.steps?.length ||
+                  !jobs.some((job) => job.name === 'Native Readiness' && job.conclusion === 'failure') ||
+                  jobs.some((job) => job !== ios && job.name !== 'Native Readiness' &&
+                    !['success', 'skipped'].includes(job.conclusion))) return;
+              const checkId = ios.check_run_url?.match(/\/check-runs\/(\d+)$/)?.[1];
+              if (!checkId) return;
+              const annotations = await github.paginate(
+                github.rest.checks.listAnnotations,
+                { owner, repo, check_run_id: Number(checkId), per_page: 100 },
+              );
+              if (!annotations.some((entry) =>
+                entry.annotation_level === 'failure' &&
+                entry.message === 'The job was not acquired by Runner of type hosted even after multiple attempts'
+              )) return;
+
+              // A manual rerun may already have started since the completion event.
+              const { data: latest } = await github.rest.actions.getWorkflowRun(runParams);
+              if (latest.run_attempt !== 1 || latest.status !== 'completed' ||
+                  latest.conclusion !== 'failure') return;
+              await github.request('POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun', {
+                owner, repo, job_id: ios.id,
+              });
+              core.info(`Requeued unassigned iOS job ${ios.id} once. Native Readiness still requires a pass.`);
+            }
+
             const appArtifactNames = new Set([
               'android-simulator-app',
               'ios-simulator-app',
@@ -57,7 +101,7 @@ jobs:
                     matching[0]?.number;
                 } catch (error) {
                   core.warning(
-                    `Could not resolve a pull request for cancelled run ${run.id}; retaining its applications: ${error.message}`,
+                    `Could not resolve a pull request for run ${run.id}; retaining its applications: ${error.message}`,
                   );
                   return;
                 }
@@ -65,7 +109,7 @@ jobs:
 
               if (!pullNumber) {
                 core.warning(
-                  `Cancelled pull-request run ${run.id} has no resolvable pull request; retaining its applications.`,
+                  `Pull-request run ${run.id} has no resolvable pull request; retaining its applications.`,
                 );
                 return;
               }
@@ -81,7 +125,7 @@ jobs:
                 ).data;
               } catch (error) {
                 core.warning(
-                  `Could not inspect PR #${pullNumber} for cancelled run ${run.id}; retaining its applications: ${error.message}`,
+                  `Could not inspect PR #${pullNumber} for run ${run.id}; retaining its applications: ${error.message}`,
                 );
                 return;
               }
@@ -94,14 +138,15 @@ jobs:
                 reason = `PR #${pullNumber} advanced to ${pull.head.sha}`;
               } else {
                 core.info(
-                  `Cancelled run ${run.id} still matches current PR #${pullNumber} head ${run.head_sha}; retaining its applications for rerun.`,
+                  `Run ${run.id} still matches current PR #${pullNumber} head ${run.head_sha}; retaining its applications for rerun.`,
                 );
+                if (!pull.draft) return requeueUnassignedIos();
                 return;
               }
             } else {
               if (!run.head_branch) {
                 core.warning(
-                  `Cancelled run ${run.id} has no head branch; retaining its applications.`,
+                  `Run ${run.id} has no head branch; retaining its applications.`,
                 );
                 return;
               }
@@ -116,9 +161,9 @@ jobs:
                 ).data;
                 if (branch.commit.sha === run.head_sha) {
                   core.info(
-                    `Cancelled run ${run.id} still matches current ${run.head_branch} head ${run.head_sha}; retaining its applications for rerun.`,
+                    `Run ${run.id} still matches current ${run.head_branch} head ${run.head_sha}; retaining its applications for rerun.`,
                   );
-                  return;
+                  return requeueUnassignedIos();
                 }
                 obsolete = true;
                 reason = `${run.head_branch} advanced to ${branch.commit.sha}`;
@@ -128,16 +173,17 @@ jobs:
                   reason = `${run.head_branch} was deleted`;
                 } else {
                   core.warning(
-                    `Could not inspect ${run.head_branch} for cancelled run ${run.id}; retaining its applications: ${error.message}`,
+                    `Could not inspect ${run.head_branch} for run ${run.id}; retaining its applications: ${error.message}`,
                   );
                   return;
                 }
               }
             }
 
+            if (run.conclusion !== 'cancelled') return;
             if (!obsolete) {
               core.warning(
-                `No safe cleanup decision was produced for cancelled run ${run.id}; retaining its applications.`,
+                `No safe cleanup decision was produced for run ${run.id}; retaining its applications.`,
               );
               return;
             }

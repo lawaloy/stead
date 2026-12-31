@@ -20,33 +20,45 @@ function ClearHarness() {
 }
 
 describe('StableTextInput', () => {
-  it('keeps native text when the parent replays an earlier value', async () => {
-    const view = await render(
+  it('keeps a native typing burst until the parent catches up, then accepts edits', async () => {
+    const onChangeText = jest.fn();
+    const field = (value: string) => (
       <StableTextInput
         accessibilityLabel="Stable field"
-        value=""
-        onChangeText={() => undefined}
-      />,
+        value={value}
+        onChangeText={onChangeText}
+      />
     );
+    const view = await render(field(''));
 
+    // Both iOS events can arrive before the parent renders the first character.
     await fireEvent.changeText(screen.getByLabelText('Stable field'), 'N');
-    await view.rerender(
-      <StableTextInput
-        accessibilityLabel="Stable field"
-        value="N"
-        onChangeText={() => undefined}
-      />,
-    );
     await fireEvent.changeText(screen.getByLabelText('Stable field'), 'Native');
-    await view.rerender(
-      <StableTextInput
-        accessibilityLabel="Stable field"
-        value="N"
-        onChangeText={() => undefined}
-      />,
-    );
+    expect(onChangeText).toHaveBeenLastCalledWith('Native');
 
+    await view.rerender(field('N'));
     expect(screen.getByLabelText('Stable field')).toHaveProp('value', 'Native');
+    await view.rerender(field(''));
+    expect(screen.getByLabelText('Stable field')).toHaveProp('value', 'Native');
+
+    await view.rerender(field('Native'));
+    await view.rerender(field('N'));
+    expect(screen.getByLabelText('Stable field')).toHaveProp('value', 'N');
+    expect(onChangeText).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves an uncontrolled field under native control after typing', async () => {
+    await render(
+      <StableTextInput accessibilityLabel="Account name" defaultValue="Cash" />,
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Account name'),
+      'Cash box',
+    );
+    expect(screen.getByLabelText('Account name')).toHaveProp(
+      'value',
+      undefined,
+    );
   });
 
   it('applies an intentional parent clear', async () => {

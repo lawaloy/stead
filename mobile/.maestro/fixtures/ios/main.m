@@ -27,7 +27,24 @@ int main(void) {
       NSLog(@"Cannot publish %@: %@", name, error ?: writeError);
       return 1;
     }
-    NSLog(@"Published %@", name);
+    // A published file can be visible in Files before a coordinated copy
+    // completes. Exercise that path before the journey opens the picker.
+    NSURL *probe = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
+                    URLByAppendingPathComponent:name];
+    __block NSError *copyError = nil;
+    [coordinator coordinateReadingItemAtURL:target
+                                   options:NSFileCoordinatorReadingWithoutChanges
+                          writingItemAtURL:probe
+                                   options:NSFileCoordinatorWritingForReplacing
+                                     error:&error
+                                byAccessor:^(NSURL *readURL, NSURL *writeURL) {
+      [files copyItemAtURL:readURL toURL:writeURL error:&copyError];
+    }];
+    if (error || copyError) {
+      NSLog(@"Cannot copy %@: %@", name, error ?: copyError);
+      return 1;
+    }
+    NSLog(@"Published and copied %@", name);
   }
   return 0;
 }

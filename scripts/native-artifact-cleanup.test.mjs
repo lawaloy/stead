@@ -24,6 +24,9 @@ const runCleanup = new Function(
 const sha = (character) => character.repeat(40);
 const cancelledRun = (overrides = {}) => ({
   id: 101,
+  conclusion: 'cancelled',
+  run_attempt: 1,
+  path: '.github/workflows/native-ci.yml',
   event: 'pull_request',
   head_branch: 'feature/native-cleanup',
   head_repository: { id: 23, full_name: 'lawaloy/stead' },
@@ -51,6 +54,10 @@ const fixture = ({
   pullError,
   branchError,
   deleteError,
+  jobs = [],
+  annotations = [],
+  latest = { run_attempt: 1, status: 'completed', conclusion: 'failure' },
+  rerunError,
 } = {}) => {
   const calls = {
     artifactLists: [],
@@ -58,12 +65,32 @@ const fixture = ({
     infos: [],
     pullGets: [],
     warnings: [],
+    reruns: [],
   };
   const listAssociated = () => {};
   const listArtifacts = () => {};
+  const listJobs = () => {};
+  const listAnnotations = () => {};
   const github = {
+    request: async (route, args) => {
+      assert.equal(
+        route,
+        'POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun',
+      );
+      calls.reruns.push(args);
+      if (rerunError) throw rerunError;
+    },
     paginate: async (method, args) => {
       if (method === listAssociated) return associated;
+      if (method === listJobs) {
+        assert.equal(args.run_id, run.id);
+        assert.equal(args.filter, 'latest');
+        return jobs;
+      }
+      if (method === listAnnotations) {
+        assert.equal(args.check_run_id, 700);
+        return annotations;
+      }
       if (method === listArtifacts) {
         calls.artifactLists.push(args);
         return artifacts;
@@ -71,6 +98,7 @@ const fixture = ({
       throw new Error('Unexpected pagination method.');
     },
     rest: {
+      checks: { listAnnotations },
       repos: {
         listPullRequestsAssociatedWithCommit: listAssociated,
         getBranch: async () => {
@@ -86,6 +114,11 @@ const fixture = ({
         },
       },
       actions: {
+        listJobsForWorkflowRun: listJobs,
+        getWorkflowRun: async ({ run_id }) => {
+          assert.equal(run_id, run.id);
+          return { data: latest };
+        },
         listWorkflowRunArtifacts: listArtifacts,
         deleteArtifact: async (args) => {
           calls.deletes.push(args);
@@ -95,7 +128,7 @@ const fixture = ({
     },
   };
   const context = {
-    payload: { workflow_run: run },
+    payload: { workflow_run: run, repository: { id: 23 } },
     repo: { owner: 'lawaloy', repo: 'stead' },
   };
   const core = {
@@ -108,6 +141,86 @@ const fixture = ({
     execute: () => runCleanup(github, context, core),
   };
 };
+
+const unassigned = {
+  id: 42,
+  name: 'native-ios',
+  conclusion: 'cancelled',
+  runner_id: 0,
+  runner_name: '',
+  steps: [],
+  check_run_url: 'https://api.github.com/repos/lawaloy/stead/check-runs/700',
+};
+const capacity = {
+  annotation_level: 'failure',
+  message:
+    'The job was not acquired by Runner of type hosted even after multiple attempts',
+};
+const failedRun = (overrides) =>
+  cancelledRun({ conclusion: 'failure', ...overrides });
+const readiness = { name: 'Native Readiness', conclusion: 'failure' };
+const runnerFixture = (overrides = {}) =>
+  fixture({
+    run: failedRun(),
+    jobs: [unassigned, readiness],
+    annotations: [capacity],
+    ...overrides,
+  });
+
+test('only the unassigned iOS job gets another chance on a current PR, push or dispatch', async () => {
+  for (const event of ['pull_request', 'push', 'workflow_dispatch']) {
+    const { calls, execute } = runnerFixture({ run: failedRun({ event }) });
+    await execute();
+    assert.deepEqual(calls.reruns, [
+      { owner: 'lawaloy', repo: 'stead', job_id: 42 },
+    ]);
+    assert.deepEqual(calls.artifactLists, []);
+  }
+});
+
+test('capacity recovery never replays a started job or hides other failures', async () => {
+  for (const overrides of [
+    { jobs: [] },
+    { jobs: [{ ...unassigned, runner_id: 12 }, readiness] },
+    { jobs: [{ ...unassigned, steps: [{ name: 'Checkout' }] }, readiness] },
+    { jobs: [{ ...unassigned, conclusion: 'failure' }, readiness] },
+    {
+      jobs: [
+        unassigned,
+        readiness,
+        { name: 'native-android', conclusion: 'failure' },
+      ],
+    },
+    { annotations: [] },
+    { annotations: [{ ...capacity, message: 'Cancelled by user' }] },
+    { annotations: [{ ...capacity, annotation_level: 'notice' }] },
+    { run: cancelledRun() },
+    { run: failedRun({ run_attempt: 2 }) },
+    { run: failedRun({ head_repository: { id: 77 } }) },
+    { run: failedRun({ path: '.github/workflows/other.yml' }) },
+    { latest: { run_attempt: 2, status: 'in_progress' } },
+    { pull: { state: 'closed' } },
+    { pull: { state: 'open', head: { sha: sha('b') } } },
+    { pull: { state: 'open', draft: true, head: { sha: sha('a') } } },
+    {
+      run: failedRun({ event: 'push' }),
+      branch: { commit: { sha: sha('b') } },
+    },
+  ]) {
+    const { calls, execute } = runnerFixture(overrides);
+    await execute();
+    assert.deepEqual(calls.reruns, [], JSON.stringify(overrides));
+    assert.deepEqual(calls.artifactLists, []);
+  }
+});
+
+test('a rejected capacity rerun fails the follow-up visibly', async () => {
+  const { execute } = runnerFixture({
+    run: failedRun({ event: 'push' }),
+    rerunError: new Error('access denied'),
+  });
+  await assert.rejects(execute, /access denied/);
+});
 
 test('cancelled current-head PR applications remain available for rerun', async () => {
   const { calls, execute } = fixture();
