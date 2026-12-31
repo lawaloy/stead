@@ -59,7 +59,8 @@ execute both restart checks; iOS restoration has no skip or login fallback.
 Before logout, the runner supplies a synthetic debit/credit CSV in Android
 Downloads or in Files under **On My iPhone → Pilot CSV**. On iOS, separate
 simulator-only apps each publish one statement through their shared Documents
-folders, **Pilot CSV** and **Pilot PDF**, and stay running as the file presenter
+folders, **Pilot CSV** and **Pilot PDF**. After both files are published, the
+runner relaunches those apps so each one stays alive as the file presenter
 until the runner removes them. The runner checks the published bytes
 against each fixture. Maestro waits for Files to present a
 destination and the enabled file, taps that file once, and waits for the

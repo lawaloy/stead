@@ -524,6 +524,28 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
           }
         }
         statementArgs.push('-e', `STATEMENT_STEM=${stem}`);
+        if (platform === 'ios') {
+          // Publish exits so the next install can finish. Relaunch afterward
+          // and leave each source presenting its file for the picker copy.
+          for (const ext of ['csv', 'pdf']) {
+            const sourceApp = `com.lawaloy.stead.test.${stem}.${ext}`;
+            await runCommand(
+              'xcrun',
+              ['simctl', 'launch', device, sourceApp, '--present'],
+              {
+                env,
+                signal: AbortSignal.any(
+                  [
+                    options.signal,
+                    AbortSignal.timeout(
+                      Number(TOOLCHAIN.IOS_APP_PREFLIGHT_LAUNCH_TIMEOUT_MS),
+                    ),
+                  ].filter(Boolean),
+                ),
+              },
+            );
+          }
+        }
       }
       const maestroDebugOutput = join(directory, 'maestro');
       // Each flow is its own Maestro process so it keeps a full flow budget.
