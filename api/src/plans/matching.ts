@@ -80,8 +80,18 @@ export function keepStoredMatch(
 ) {
   if (!transaction || !inTrackedBalance(transaction, today)) return false;
   if (!occurrence) return true;
-  return transactionMatchesOccurrence(transaction, occurrence, today);
+  if (transaction.direction !== directionForKind(occurrence.kind)) return false;
+  if (transaction.amountKobo < occurrence.amountKobo) return false;
+  return datesAlign(occurrence, utcDay(transaction.occurredAt), today);
 }
+
+const skipPairKey = (transactionId: string, planEntryId: string) =>
+  `${transactionId}:${planEntryId}`;
+
+const skipPairFromKey = (key: string) => {
+  const occurrenceSep = key.lastIndexOf(':');
+  return occurrenceSep === -1 ? key : key.slice(0, occurrenceSep);
+};
 
 export function skipKey(
   transactionId: string,
@@ -116,6 +126,7 @@ export function proposeMatches({
     (transaction) => !matchedTransactionIds.has(transaction.id),
   );
 
+  const skippedPairs = new Set([...skipped].map((key) => skipPairFromKey(key)));
   const candidates = openOccurrences.flatMap((occurrence) =>
     openTransactions
       .filter(
@@ -130,10 +141,16 @@ export function proposeMatches({
       )
       .map((transaction) => ({ occurrence, transaction })),
   );
+  const autoCandidates = candidates.filter(
+    (candidate) =>
+      !skippedPairs.has(
+        skipPairKey(candidate.transaction.id, candidate.occurrence.entryId),
+      ),
+  );
 
-  const byOccurrence = new Map<string, typeof candidates>();
-  const byTransaction = new Map<string, typeof candidates>();
-  for (const candidate of candidates) {
+  const byOccurrence = new Map<string, typeof autoCandidates>();
+  const byTransaction = new Map<string, typeof autoCandidates>();
+  for (const candidate of autoCandidates) {
     const occurrenceId = occurrenceKey(
       candidate.occurrence.entryId,
       candidate.occurrence.occurrenceOn,
@@ -155,7 +172,7 @@ export function proposeMatches({
   }> = [];
   const usedTransactions = new Set<string>();
   const usedOccurrences = new Set<string>();
-  for (const candidate of candidates) {
+  for (const candidate of autoCandidates) {
     const occurrenceId = occurrenceKey(
       candidate.occurrence.entryId,
       candidate.occurrence.occurrenceOn,

@@ -34,12 +34,17 @@ const CADENCES = new Set(['one_off', 'biweekly', 'monthly']);
 export class PlanCashService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async reconcile(userId: string, today: Date, db: Db = this.prisma) {
+  async reconcile(
+    userId: string,
+    today: Date,
+    db: Db = this.prisma,
+    goalDueOn: string | null = null,
+  ) {
     const todayOn = utcDate(today);
     const { occurrences } = await this.loadOccurrences(
       userId,
       todayOn,
-      null,
+      goalDueOn,
       db,
     );
     const [matches, skips, transactions] = await Promise.all([
@@ -65,18 +70,49 @@ export class PlanCashService {
       ]),
     );
     const liveMatches: typeof matches = [];
+    const currentByEntry = new Map<string, PlanOccurrence[]>();
+    for (const occurrence of occurrences) {
+      currentByEntry.set(occurrence.entryId, [
+        ...(currentByEntry.get(occurrence.entryId) ?? []),
+        occurrence,
+      ]);
+    }
     for (const row of matches) {
-      const occurrence = occurrenceByKey.get(
-        occurrenceKey(row.planEntryId, utcDate(row.occurrenceOn)),
+      const storedOn = utcDate(row.occurrenceOn);
+      const transaction = transactionById.get(row.transactionId);
+      let occurrence = occurrenceByKey.get(
+        occurrenceKey(row.planEntryId, storedOn),
       );
-      if (
-        !keepStoredMatch(
-          occurrence,
-          transactionById.get(row.transactionId),
-          todayOn,
-        )
-      ) {
+      if (!occurrence) {
+        const currentForEntry = currentByEntry.get(row.planEntryId) ?? [];
+        const rebound =
+          currentForEntry.length === 1 ? currentForEntry[0] : undefined;
+        if (rebound && keepStoredMatch(rebound, transaction, todayOn)) {
+          occurrence = rebound;
+        }
+      }
+      if (!keepStoredMatch(occurrence, transaction, todayOn)) {
         await db.planPaymentMatch.delete({ where: { id: row.id } });
+        continue;
+      }
+      if (occurrence && occurrence.occurrenceOn !== storedOn) {
+        const reboundOn = parseUtcDate(occurrence.occurrenceOn) as Date;
+        try {
+          await db.planPaymentMatch.update({
+            where: { id: row.id },
+            data: { occurrenceOn: reboundOn },
+          });
+          liveMatches.push({ ...row, occurrenceOn: reboundOn });
+        } catch (error: unknown) {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2002'
+          ) {
+            await db.planPaymentMatch.delete({ where: { id: row.id } });
+            continue;
+          }
+          throw error;
+        }
         continue;
       }
       liveMatches.push(row);
@@ -133,7 +169,7 @@ export class PlanCashService {
     db: Db = this.prisma,
   ) {
     const todayOn = utcDate(today);
-    const suggestions = await this.reconcile(userId, today, db);
+    const suggestions = await this.reconcile(userId, today, db, goalDueOn);
     const { entries, occurrences, horizonEnd } = await this.loadOccurrences(
       userId,
       todayOn,

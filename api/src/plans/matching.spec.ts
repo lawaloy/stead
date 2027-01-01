@@ -222,6 +222,13 @@ describe('plan payment matching', () => {
       ),
     ).toBe(false);
     expect(keepStoredMatch(loan, payment, '2027-02-16')).toBe(true);
+    expect(
+      keepStoredMatch(
+        loan,
+        { ...payment, amountKobo: 6_000_000 },
+        '2027-02-16',
+      ),
+    ).toBe(true);
     expect(keepStoredMatch(undefined, payment, '2027-02-16')).toBe(true);
     expect(
       keepStoredMatch(
@@ -356,5 +363,36 @@ describe('plan payment matching', () => {
       },
     ]);
     expect(result.suggestions).toEqual([]);
+  });
+
+  it('does not auto-match a skipped payment onto a later cycle of the same entry', () => {
+    const nextLoan: PlanOccurrence = {
+      ...loan,
+      date: '2027-03-02',
+      occurrenceOn: '2027-03-02',
+    };
+    const latePayment = {
+      id: 'txn_late',
+      amountKobo: 5_000_000,
+      direction: 'out' as const,
+      occurredAt: new Date('2027-02-23T12:00:00.000Z'),
+      transferRef: null,
+    };
+    const skipped = proposeMatches({
+      occurrences: [loan, nextLoan],
+      transactions: [latePayment],
+      matchedTransactionIds: new Set(),
+      matchedOccurrenceKeys: new Set(),
+      skipped: new Set([skipKey('txn_late', 'loan', '2027-02-16')]),
+      today: '2027-03-02',
+    });
+    expect(skipped.auto).toEqual([]);
+    expect(skipped.suggestions).toEqual([
+      expect.objectContaining({
+        transactionId: 'txn_late',
+        planEntryId: 'loan',
+        occurrenceOn: '2027-03-02',
+      }),
+    ]);
   });
 });
