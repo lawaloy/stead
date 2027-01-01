@@ -169,18 +169,11 @@ env:
     timeout: 40000
     visibilityPercentage: 100
     centerElement: true
-- tapOn:
-    id: transaction-note
-    point: '95%,50%'
-    retryTapIfNoChange: false
-# Switching from the numeric pad to the text keyboard can leave XCTest
-# dispatching backspaces while iOS is still animating the new keyboard.
-- waitForAnimationToEnd
-- eraseText
 - runFlow:
-    file: input-text.yaml
+    file: replace-transaction-note.yaml
     env:
-      TEXT: Journey groceries
+      FIELD: transaction-note
+      NOTE: Journey groceries
 - runFlow:
     when:
       platform: iOS

@@ -1,0 +1,34 @@
+appId: com.lawaloy.stead
+---
+- tapOn:
+    id: ${FIELD}
+    point: '95%,50%'
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+- eraseText
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # XCTest can finish eraseText while UIKit is still processing deletes.
+      # End that keyboard session before sending the replacement in one burst.
+      - tapOn: Note
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element:
+            id: ${FIELD}
+          centerElement: true
+          visibilityPercentage: 100
+      # Maestro also matches the persistent accessibility label as text.
+      # Reject any remaining field value before refocusing the empty note.
+      - assertNotVisible:
+          id: ${FIELD}
+          text: '^(?!Transaction note$).+'
+      - tapOn:
+          id: ${FIELD}
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: ${NOTE}

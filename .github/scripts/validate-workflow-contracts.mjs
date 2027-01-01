@@ -366,15 +366,10 @@ assert.match(
   /native-workflow\.mjs" test --platform android --android-runner container --database-ready/,
   'CI Android journeys must reuse the local runner.',
 );
-assert.doesNotMatch(
-  criticalNativeJourney,
-  /eraseText:\s+\d+/,
-  'Native journeys must use Maestro standard field clearing instead of unexplained character counts.',
-);
 assert.equal(
   [...criticalNativeJourney.matchAll(/^- eraseText$/gm)].length,
-  4,
-  'Every deterministic native text replacement must use the same standard clear operation.',
+  2,
+  'Creating and editing an amount must use the standard clear operation.',
 );
 assert.match(
   await readFile('mobile/.maestro/fill-goal.yaml', 'utf8'),
@@ -398,6 +393,11 @@ const maestroFlows = new Map(
   ),
 );
 for (const [owner, flow] of maestroFlows) {
+  assert.doesNotMatch(
+    flow,
+    /eraseText:\s+\d+/,
+    `${owner} must clear fields without hard-coded backspace counts.`,
+  );
   for (const [, referenced] of flow.matchAll(
     /^\s*file:\s*([^\s#]+\.ya?ml)\s*$/gm,
   )) {
@@ -437,11 +437,29 @@ assert.doesNotMatch(
   /character-by-character|charAt/,
   'iOS journey input must not type one character per driver request.',
 );
-assert.match(
-  criticalNativeJourney,
-  /id: transaction-note\n\s+point: '95%,50%'\n\s+retryTapIfNoChange: false[\s\S]*waitForAnimationToEnd\n- eraseText/,
-  'The transaction note must settle the iOS text keyboard before clearing its bounded default value.',
+const replaceNote = maestroFlows.get('replace-transaction-note.yaml');
+assert.ok(
+  replaceNote,
+  'The shared transaction note replacement flow must exist.',
 );
+assert.match(
+  replaceNote,
+  /point: '95%,50%'\s+retryTapIfNoChange: false\s+- waitForAnimationToEnd\s+- eraseText[\s\S]*platform: iOS[\s\S]*tapOn: Note[\s\S]*assertNotVisible:[\s\S]*tapOn:\s+id: \$\{FIELD\}[\s\S]*file: input-text\.yaml/,
+  'Clear the note, dismiss the iOS keyboard, verify the empty field and refocus before typing.',
+);
+for (const [filename, field] of [
+  ['critical-native-journey.yaml', 'transaction-note'],
+  ['critical-native-journey.yaml', 'transaction-edit-note'],
+  ['plan-balances-journey.yaml', 'transaction-note'],
+]) {
+  const flow = maestroFlows.get(filename);
+  assert.ok(
+    flow.includes(
+      `file: replace-transaction-note.yaml\n    env:\n      FIELD: ${field}\n`,
+    ),
+    `${filename} must use the shared note replacement flow for ${field}.`,
+  );
+}
 assert.match(
   nativeWorkflow,
   /scripts\/native-\*\.mjs/,
