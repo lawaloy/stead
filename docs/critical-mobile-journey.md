@@ -59,9 +59,12 @@ execute both restart checks; iOS restoration has no skip or login fallback.
 Before logout, the runner supplies a synthetic debit/credit CSV in Android
 Downloads or in Files under **On My iPhone → Pilot CSV**. On iOS, separate
 simulator-only apps each publish one statement through their shared Documents
-folders, **Pilot CSV** and **Pilot PDF**. The runner verifies the published
-bytes and a coordinated copy in each helper's temporary directory before
-starting Maestro. The test selects each file once and waits for the Open
+folders, **Pilot CSV** and **Pilot PDF**. Before Maestro starts, each helper
+queries the file's version history during a coordinated read. An empty
+history is valid for a new file. The runner compares the published file
+and the helper's temporary copy with the original fixture. A stalled lookup
+is bounded by the simulator preparation deadline.
+The test selects each file once and waits for the Open
 button or an app result. A visible file can still be copying into Stead.
 Maestro waits for Files to present a
 destination and the enabled file, then checks that the picker releases the

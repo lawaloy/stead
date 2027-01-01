@@ -31,6 +31,7 @@ int main(void) {
     // completes. Exercise that path before the journey opens the picker.
     NSURL *probe = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
                     URLByAppendingPathComponent:name];
+    __block BOOL versionsAvailable = NO;
     __block NSError *copyError = nil;
     [coordinator coordinateReadingItemAtURL:target
                                    options:NSFileCoordinatorReadingWithoutChanges
@@ -38,13 +39,24 @@ int main(void) {
                                    options:NSFileCoordinatorWritingForReplacing
                                      error:&error
                                 byAccessor:^(NSURL *readURL, NSURL *writeURL) {
-      [files copyItemAtURL:readURL toURL:writeURL error:&copyError];
+      // Files also requests document versions while importing into the
+      // recipient's Inbox. A byte copy alone doesn't exercise that service.
+      // A new fixture has an empty history. nil means the lookup failed.
+      NSLog(@"Checking document versions for %@", name);
+      versionsAvailable = [NSFileVersion otherVersionsOfItemAtURL:readURL] != nil;
+      if (versionsAvailable) {
+        [files copyItemAtURL:readURL toURL:writeURL error:&copyError];
+      }
     }];
     if (error || copyError) {
       NSLog(@"Cannot copy %@: %@", name, error ?: copyError);
       return 1;
     }
-    NSLog(@"Published and copied %@", name);
+    if (!versionsAvailable) {
+      NSLog(@"Cannot read document versions for %@", name);
+      return 1;
+    }
+    NSLog(@"Published, checked document versions and copied %@", name);
   }
   return 0;
 }
