@@ -30,6 +30,11 @@ export type PlanMatchSuggestion = {
   date: string;
 };
 
+export type MatchInput = Pick<
+  PlanMatchSuggestion,
+  'transactionId' | 'planEntryId' | 'occurrenceOn'
+>;
+
 export const occurrenceKey = (entryId: string, occurrenceOn: string) =>
   `${entryId}:${occurrenceOn}`;
 
@@ -60,15 +65,29 @@ export function inTrackedBalance(
   return utcDate(transaction.occurredAt) <= today;
 }
 
+function paymentFits(
+  transaction: MatchableTransaction,
+  occurrence: PlanOccurrence,
+  today: string,
+  mode: 'new' | 'stored',
+) {
+  if (!inTrackedBalance(transaction, today)) return false;
+  if (transaction.direction !== directionForKind(occurrence.kind)) return false;
+  const coversCost =
+    mode === 'stored' &&
+    occurrence.kind !== 'income' &&
+    transaction.amountKobo >= occurrence.amountKobo;
+  if (!coversCost && transaction.amountKobo !== occurrence.amountKobo)
+    return false;
+  return datesAlign(occurrence, utcDate(transaction.occurredAt), today);
+}
+
 export function transactionMatchesOccurrence(
   transaction: MatchableTransaction,
   occurrence: PlanOccurrence,
   today: string,
 ) {
-  if (!inTrackedBalance(transaction, today)) return false;
-  if (transaction.direction !== directionForKind(occurrence.kind)) return false;
-  if (transaction.amountKobo !== occurrence.amountKobo) return false;
-  return datesAlign(occurrence, utcDate(transaction.occurredAt), today);
+  return paymentFits(transaction, occurrence, today, 'new');
 }
 
 export function keepStoredMatch(
@@ -76,18 +95,13 @@ export function keepStoredMatch(
   transaction: MatchableTransaction | undefined,
   today: string,
 ) {
-  if (!transaction || !inTrackedBalance(transaction, today)) return false;
-  if (!occurrence) return true;
-  return transactionMatchesOccurrence(transaction, occurrence, today);
+  if (!transaction) return false;
+  if (!occurrence) return inTrackedBalance(transaction, today);
+  return paymentFits(transaction, occurrence, today, 'stored');
 }
 
-export function skipKey(
-  transactionId: string,
-  planEntryId: string,
-  occurrenceOn: string,
-) {
-  return `${transactionId}:${planEntryId}:${occurrenceOn}`;
-}
+const paymentKey = (transactionId: string, planEntryId: string) =>
+  `${transactionId}:${planEntryId}`;
 
 export function proposeMatches({
   occurrences,
@@ -101,9 +115,18 @@ export function proposeMatches({
   transactions: MatchableTransaction[];
   matchedTransactionIds: Set<string>;
   matchedOccurrenceKeys: Set<string>;
-  skipped: Set<string>;
+  skipped: MatchInput[];
   today: string;
 }) {
+  // A declined date stays hidden. Other dates for that payment and entry
+  // require confirmation even when only one instalment is left.
+  const skippedDates = new Map<string, Set<string>>();
+  for (const { transactionId, planEntryId, occurrenceOn } of skipped) {
+    const key = paymentKey(transactionId, planEntryId);
+    const dates = skippedDates.get(key) ?? new Set<string>();
+    dates.add(occurrenceOn);
+    skippedDates.set(key, dates);
+  }
   const openOccurrences = occurrences.filter(
     (occurrence) =>
       !matchedOccurrenceKeys.has(
@@ -118,13 +141,10 @@ export function proposeMatches({
     openTransactions
       .filter(
         (transaction) =>
-          !skipped.has(
-            skipKey(
-              transaction.id,
-              occurrence.entryId,
-              occurrence.occurrenceOn,
-            ),
-          ) && transactionMatchesOccurrence(transaction, occurrence, today),
+          !skippedDates
+            .get(paymentKey(transaction.id, occurrence.entryId))
+            ?.has(occurrence.occurrenceOn) &&
+          transactionMatchesOccurrence(transaction, occurrence, today),
       )
       .map((transaction) => ({ occurrence, transaction })),
   );
@@ -146,11 +166,7 @@ export function proposeMatches({
     ]);
   }
 
-  const auto: Array<{
-    transactionId: string;
-    planEntryId: string;
-    occurrenceOn: string;
-  }> = [];
+  const auto: MatchInput[] = [];
   const usedTransactions = new Set<string>();
   const usedOccurrences = new Set<string>();
   for (const candidate of candidates) {
@@ -165,6 +181,9 @@ export function proposeMatches({
       continue;
     }
     if (
+      !skippedDates.has(
+        paymentKey(candidate.transaction.id, candidate.occurrence.entryId),
+      ) &&
       (byOccurrence.get(occurrenceId) ?? []).length === 1 &&
       (byTransaction.get(candidate.transaction.id) ?? []).length === 1
     ) {

@@ -13,9 +13,9 @@ import {
   proposeMatches,
   transactionMatchesOccurrence,
   reservedCommitmentKobo,
-  skipKey,
   unmatchedOccurrences,
   type MatchableTransaction,
+  type MatchInput,
   type PlanMatchSuggestion,
   type PlanPaymentMatchView,
 } from './matching';
@@ -26,10 +26,6 @@ import {
   type RecurringPlanEntry,
 } from './recurrence';
 
-type MatchInput = Pick<
-  PlanMatchSuggestion,
-  'transactionId' | 'planEntryId' | 'occurrenceOn'
->;
 type Db = Prisma.TransactionClient | PrismaService;
 
 const KINDS = new Set(['income', 'essential', 'repayment', 'goal']);
@@ -102,15 +98,11 @@ export class PlanCashService {
           occurrenceKey(row.planEntryId, utcDate(row.occurrenceOn)),
         ),
       ),
-      skipped: new Set(
-        skips.map((row) =>
-          skipKey(
-            row.transactionId,
-            row.planEntryId,
-            utcDate(row.occurrenceOn),
-          ),
-        ),
-      ),
+      skipped: skips.map((row) => ({
+        transactionId: row.transactionId,
+        planEntryId: row.planEntryId,
+        occurrenceOn: utcDate(row.occurrenceOn),
+      })),
       today: todayOn,
     });
     if (proposal.auto.length) {

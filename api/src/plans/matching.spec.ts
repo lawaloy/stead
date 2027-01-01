@@ -4,7 +4,6 @@ import {
   keepStoredMatch,
   proposeMatches,
   reservedCommitmentKobo,
-  skipKey,
   transactionMatchesOccurrence,
   unmatchedOccurrences,
 } from './matching';
@@ -40,7 +39,7 @@ describe('plan payment matching', () => {
       ],
       matchedTransactionIds: new Set(),
       matchedOccurrenceKeys: new Set(),
-      skipped: new Set(),
+      skipped: [],
       today: '2027-02-16',
     });
     expect(unique.auto).toEqual([
@@ -64,7 +63,7 @@ describe('plan payment matching', () => {
       ],
       matchedTransactionIds: new Set(),
       matchedOccurrenceKeys: new Set(),
-      skipped: new Set(),
+      skipped: [],
       today: '2027-02-16',
     });
     expect(ambiguous.auto).toEqual([]);
@@ -86,7 +85,7 @@ describe('plan payment matching', () => {
         ],
         matchedTransactionIds: new Set(),
         matchedOccurrenceKeys: new Set(),
-        skipped: new Set(),
+        skipped: [],
         today: '2027-02-16',
       }),
     ).toEqual({ auto: [], suggestions: [] });
@@ -114,7 +113,13 @@ describe('plan payment matching', () => {
         ],
         matchedTransactionIds: new Set(),
         matchedOccurrenceKeys: new Set(),
-        skipped: new Set(['txn_late:loan:2027-02-16']),
+        skipped: [
+          {
+            transactionId: 'txn_late',
+            planEntryId: loan.entryId,
+            occurrenceOn: loan.occurrenceOn,
+          },
+        ],
         today: '2027-02-16',
       }),
     ).toEqual({ auto: [], suggestions: [] });
@@ -156,7 +161,7 @@ describe('plan payment matching', () => {
         transactions: [payment],
         matchedTransactionIds: new Set(['txn_1']),
         matchedOccurrenceKeys: new Set(),
-        skipped: new Set(),
+        skipped: [],
         today: '2027-02-16',
       }).auto,
     ).toEqual([]);
@@ -166,7 +171,7 @@ describe('plan payment matching', () => {
         transactions: [payment],
         matchedTransactionIds: new Set(),
         matchedOccurrenceKeys: new Set(['loan:2027-02-16']),
-        skipped: new Set(),
+        skipped: [],
         today: '2027-02-16',
       }).auto,
     ).toEqual([]);
@@ -176,7 +181,13 @@ describe('plan payment matching', () => {
         transactions: [payment],
         matchedTransactionIds: new Set(),
         matchedOccurrenceKeys: new Set(),
-        skipped: new Set([skipKey('txn_1', 'loan', '2027-02-16')]),
+        skipped: [
+          {
+            transactionId: payment.id,
+            planEntryId: loan.entryId,
+            occurrenceOn: loan.occurrenceOn,
+          },
+        ],
         today: '2027-02-16',
       }).auto,
     ).toEqual([]);
@@ -272,6 +283,78 @@ describe('plan payment matching', () => {
     ).toBe(true);
   });
 
+  it('keeps a payment covering a reduced bill without relaxing new matches or income', () => {
+    const payment = {
+      id: 'txn_1',
+      amountKobo: loan.amountKobo,
+      direction: 'out',
+      occurredAt: new Date('2027-02-16T12:00:00.000Z'),
+      transferRef: null,
+    };
+    const reduced = { ...loan, amountKobo: 4_000_000 };
+    const today = loan.occurrenceOn;
+    expect(keepStoredMatch(reduced, payment, today)).toBe(true);
+    expect(transactionMatchesOccurrence(payment, reduced, today)).toBe(false);
+    expect(
+      keepStoredMatch(
+        { ...reduced, kind: 'income' },
+        { ...payment, direction: 'in' },
+        today,
+      ),
+    ).toBe(false);
+    expect(
+      keepStoredMatch(reduced, { ...payment, direction: 'in' }, today),
+    ).toBe(false);
+    expect(
+      keepStoredMatch(reduced, { ...payment, transferRef: 'transfer' }, today),
+    ).toBe(false);
+  });
+
+  it('suggests a different instalment for a declined payment but never links it automatically', () => {
+    const nextLoan = {
+      ...loan,
+      date: '2027-03-02',
+      occurrenceOn: '2027-03-02',
+    };
+    const payment = {
+      id: 'txn_late',
+      amountKobo: loan.amountKobo,
+      direction: 'out',
+      occurredAt: new Date('2027-02-23T12:00:00.000Z'),
+      transferRef: null,
+    };
+    const options = {
+      occurrences: [loan, nextLoan],
+      transactions: [payment],
+      matchedTransactionIds: new Set<string>(),
+      matchedOccurrenceKeys: new Set<string>(),
+      skipped: [
+        {
+          transactionId: payment.id,
+          planEntryId: loan.entryId,
+          occurrenceOn: loan.occurrenceOn,
+        },
+      ],
+      today: nextLoan.occurrenceOn,
+    };
+    expect(proposeMatches(options)).toEqual({
+      auto: [],
+      suggestions: [
+        expect.objectContaining({
+          transactionId: payment.id,
+          occurrenceOn: nextLoan.occurrenceOn,
+        }),
+      ],
+    });
+    expect(
+      proposeMatches({
+        ...options,
+        occurrences: [nextLoan],
+        transactions: [{ ...payment, id: 'txn_other' }],
+      }).auto,
+    ).toHaveLength(1);
+  });
+
   it('does not auto-match a late payment to the next cycle when the prior match still occupies it', () => {
     const nextLoan: PlanOccurrence = {
       ...loan,
@@ -291,7 +374,7 @@ describe('plan payment matching', () => {
         transactions: [latePayment],
         matchedTransactionIds: new Set(),
         matchedOccurrenceKeys: new Set(),
-        skipped: new Set(),
+        skipped: [],
         today: '2027-03-02',
       }).auto,
     ).toEqual([
@@ -307,7 +390,7 @@ describe('plan payment matching', () => {
         transactions: [latePayment],
         matchedTransactionIds: new Set(['txn_late']),
         matchedOccurrenceKeys: new Set(['loan:2027-02-16']),
-        skipped: new Set(),
+        skipped: [],
         today: '2027-03-02',
       }).auto,
     ).toEqual([]);
@@ -340,7 +423,7 @@ describe('plan payment matching', () => {
       ],
       matchedTransactionIds: new Set(),
       matchedOccurrenceKeys: new Set(),
-      skipped: new Set(),
+      skipped: [],
       today: '2027-02-16',
     });
     expect(result.auto).toEqual([

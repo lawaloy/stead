@@ -399,7 +399,7 @@ describe('Saved plans (e2e)', () => {
         coverage: 'complete',
       })
       .expect(201);
-    await prisma.planPaymentMatch.create({
+    const previousMatch = await prisma.planPaymentMatch.create({
       data: {
         userId: owner.user.id,
         transactionId: (payment.body as { id: string }).id,
@@ -422,6 +422,36 @@ describe('Saved plans (e2e)', () => {
     expect(
       (plan.body as { matches: Array<{ occurrenceOn: string }> }).matches,
     ).toEqual([expect.objectContaining({ occurrenceOn: previousDue })]);
+
+    await authed(
+      'delete',
+      '/plan/matches/' + previousMatch.id,
+      owner.token,
+    ).expect(200);
+    const unlinked = await authed('get', '/plan', owner.token).expect(200);
+    const nextPair = {
+      transactionId: previousMatch.transactionId,
+      planEntryId: previousMatch.planEntryId,
+      occurrenceOn: today,
+    };
+    expect(unlinked.body).toMatchObject({
+      matches: [],
+      matchSuggestions: [nextPair],
+    });
+    const reserved = await authed(
+      'get',
+      '/dashboard/stability',
+      owner.token,
+    ).expect(200);
+    expect(reserved.body).toMatchObject({ metrics: { safeToSpendKobo: 0 } });
+    await authed('post', '/plan/matches', owner.token)
+      .send(nextPair)
+      .expect(201);
+    const confirmed = await authed('get', '/plan', owner.token).expect(200);
+    expect(confirmed.body).toMatchObject({
+      matches: [{ ...nextPair, source: 'manual' }],
+      matchSuggestions: [],
+    });
   });
 
   it('keeps a bill reserved until posting and restores it after editing either side of a match', async () => {
@@ -468,6 +498,7 @@ describe('Saved plans (e2e)', () => {
       expect((plan.body as { matches: unknown[] }).matches).toHaveLength(
         matches,
       );
+      return plan.body as { matches: { id: string }[] };
     };
     const bill = await authed('post', '/plan/entries', token)
       .send({
@@ -495,6 +526,17 @@ describe('Saved plans (e2e)', () => {
       .send({ occurredAt: today + 'T00:00:00Z' })
       .expect(200);
     await check(19_000_000);
+    const posted = await verify(10_000_000, 1);
+    await authed('patch', '/plan/entries/' + planEntryId, token)
+      .send({ dueOn: day(2), amountKobo: 4_000_000 })
+      .expect(200);
+    const rescheduled = await verify(10_000_000, 1);
+    expect(rescheduled.matches).toMatchObject([
+      { id: posted.matches[0].id, transactionId, occurrenceOn: day(2) },
+    ]);
+    await authed('patch', '/plan/entries/' + planEntryId, token)
+      .send({ dueOn: day(1), amountKobo: 5_000_000 })
+      .expect(200);
     await verify(10_000_000, 1);
     await authed('patch', '/transactions/' + transactionId, token)
       .send({ amountKobo: 1_000_000 })
