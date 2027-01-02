@@ -1,0 +1,25 @@
+appId: com.lawaloy.stead
+---
+- scrollUntilVisible:
+    element:
+      id: ${FIELD}
+    centerElement: true
+    visibilityPercentage: 100
+- tapOn:
+    id: ${FIELD}
+- runFlow:
+    file: input-text.yaml
+    env:
+      TEXT: ${VALUE}
+- assertVisible:
+    id: ${FIELD}
+    text: ${VALUE}
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # Dismiss by dragging the scroll view, away from QuickType.
+      - swipe:
+          start: 50%, 45%
+          end: 50%, 25%
+      - waitForAnimationToEnd

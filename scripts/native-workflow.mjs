@@ -141,34 +141,31 @@ export const prepareIosSimulator = async (
         Number(TOOLCHAIN.IOS_APP_PREFLIGHT_LAUNCH_TIMEOUT_MS),
       ),
     });
+  let recovered = false;
   try {
     await launchApp('app preflight launch');
   } catch (firstLaunchError) {
-    // bootstatus can report ready while SpringBoard/FBS is still unhealthy.
-    // Recreate simulator state once before Maestro so an infrastructure-only
-    // launch failure does not consume the customer-journey attempt.
+    // Both fresh and reset devices have already completed first boot. Erasing
+    // here restarts iOS data migration inside the remaining launch budget.
+    console.warn(firstLaunchError.message);
     try {
-      await simctl('recovery shutdown', ['shutdown', id]).catch(() => {});
-      await simctl('recovery state reset', ['erase', id]);
-      await simctl('recovery boot', ['boot', id]);
+      await simctl('recovery shutdown', ['shutdown', id]);
       await simctl('recovery boot readiness', ['bootstatus', id, '-b']);
+      await simctl('recovery app removal', ['uninstall', id, appId]);
       await simctl('recovery app installation', ['install', id, app]);
       await launchApp('recovery app preflight launch');
+      recovered = true;
     } catch (recoveryError) {
       throw new AggregateError(
         [firstLaunchError, recoveryError],
-        'The iOS simulator could not launch the app before Maestro, including after one erase-and-reboot recovery.',
+        `iOS preflight failed before Maestro. First launch: ${firstLaunchError.message}. Restart and reinstall: ${recoveryError.message}`,
       );
     }
-    await simctl('app preflight termination', ['terminate', id, appId]).catch(
-      () => {},
-    );
-    return { recovered: true };
   }
   await simctl('app preflight termination', ['terminate', id, appId]).catch(
     () => {},
   );
-  return { recovered: false };
+  return { recovered };
 };
 
 export const canReuseJobOwnedIosSimulator = (env = process.env, simulatorId) =>
@@ -391,6 +388,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
         platform === 'android' ? 'package' : 'bundleIdentifier'
       ];
       let iosPreparation;
+      let simulatorDeadline;
       let reuseJobOwnedSimulator = false;
       if (platform === 'android') {
         metro = logService(
@@ -470,7 +468,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
       } else {
         const id = tools.simulator.udid;
         reuseJobOwnedSimulator = consumeJobOwnedIosSimulatorReceipt(env, id);
-        const simulatorDeadline = AbortSignal.timeout(
+        simulatorDeadline = AbortSignal.timeout(
           Number(TOOLCHAIN.IOS_SIMULATOR_PREPARATION_TIMEOUT_MS),
         );
         iosPreparation = await prepareIosSimulator(
@@ -514,7 +512,12 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
             await runCommand(
               'bash',
               [join(fixtures, 'ios', 'stage.sh'), device, sourceApp, stem, ext],
-              { env, signal: options.signal },
+              {
+                env,
+                signal: AbortSignal.any(
+                  [options.signal, simulatorDeadline].filter(Boolean),
+                ),
+              },
             );
             removeStatementFixtures.push(() =>
               runCommand('xcrun', ['simctl', 'uninstall', device, sourceApp], {
@@ -617,7 +620,7 @@ const runAttempt = async (platform, options, tools, app, pool, directory) => {
           ? { androidMaestroBootstrapRecoveries: maestroRecoveries }
           : {}),
         ...(iosPreparation?.recovered
-          ? { iosSimulatorRecovery: 'erase-and-reboot-before-maestro' }
+          ? { iosSimulatorRecovery: 'restart-and-reinstall-before-maestro' }
           : {}),
         ...(platform === 'ios'
           ? {

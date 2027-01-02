@@ -7,9 +7,12 @@ env:
 - extendedWaitUntil:
     visible: '${TEST_PHONE_DISPLAY}'
     timeout: 60000
-- waitForAnimationToEnd
+# Wait for a valid request instead of comparing screenshots for animation.
+# Only the guarded iOS flow below may retry an unaccepted touch.
 - tapOn:
     id: auth-request-otp
+    enabled: true
+    retryTapIfNoChange: false
 # iOS 26 simulator: XCTest injects each tap through a fresh virtual digitizer.
 # Under load backboardd sometimes registers it twice ("unknown digitizer"),
 # drops the lift-off ("didn't see a previous touch down") and then cancels the
@@ -33,6 +36,8 @@ env:
     commands:
       - tapOn:
           id: auth-request-otp
+          enabled: true
+          retryTapIfNoChange: false
 # Keep this wait long (same as Stead Login): on slow CI macOS simulators the
 # OTP request round-trip (JS thread + local API + app retries) can exceed 60s,
 # and a timeout here cannot be recovered by tapping again.

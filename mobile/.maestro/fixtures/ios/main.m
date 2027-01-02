@@ -27,7 +27,36 @@ int main(void) {
       NSLog(@"Cannot publish %@: %@", name, error ?: writeError);
       return 1;
     }
-    NSLog(@"Published %@", name);
+    // A published file can be visible in Files before a coordinated copy
+    // completes. Exercise that path before the journey opens the picker.
+    NSURL *probe = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
+                    URLByAppendingPathComponent:name];
+    __block BOOL versionsAvailable = NO;
+    __block NSError *copyError = nil;
+    [coordinator coordinateReadingItemAtURL:target
+                                   options:NSFileCoordinatorReadingWithoutChanges
+                          writingItemAtURL:probe
+                                   options:NSFileCoordinatorWritingForReplacing
+                                     error:&error
+                                byAccessor:^(NSURL *readURL, NSURL *writeURL) {
+      // Files also requests document versions while importing into the
+      // recipient's Inbox. A byte copy alone doesn't exercise that service.
+      // A new fixture has an empty history. nil means the lookup failed.
+      NSLog(@"Checking document versions for %@", name);
+      versionsAvailable = [NSFileVersion otherVersionsOfItemAtURL:readURL] != nil;
+      if (versionsAvailable) {
+        [files copyItemAtURL:readURL toURL:writeURL error:&copyError];
+      }
+    }];
+    if (error || copyError) {
+      NSLog(@"Cannot copy %@: %@", name, error ?: copyError);
+      return 1;
+    }
+    if (!versionsAvailable) {
+      NSLog(@"Cannot read document versions for %@", name);
+      return 1;
+    }
+    NSLog(@"Published, checked document versions and copied %@", name);
   }
   return 0;
 }

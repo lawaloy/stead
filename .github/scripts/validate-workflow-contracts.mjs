@@ -225,8 +225,8 @@ assert.match(
 );
 assert.match(
   nativeArtifactCleanupWorkflow,
-  /if: github\.event\.workflow_run\.conclusion == 'cancelled'/,
-  'Native artifact cleanup must ignore non-cancelled runs.',
+  /if \(run\.conclusion !== 'cancelled'\) return;[\s\S]*github\.rest\.actions\.deleteArtifact/,
+  'Only cancelled runs can reach native artifact deletion.',
 );
 assert.doesNotMatch(
   nativeArtifactCleanupWorkflow,
@@ -353,8 +353,8 @@ assert.match(
 );
 assert.match(
   signInJourney,
-  /platform: Android[\s\S]*launchApp:\n\s+clearState: true[\s\S]*platform: iOS[\s\S]*launchApp:\n\s+clearState: false\n\s+clearKeychain: false/,
-  'The shared sign-in flow must clear Android state but preserve pre-reset iOS state after XCTest starts.',
+  /platform: Android[\s\S]*launchApp:\n\s+clearState: true[\s\S]*platform: iOS[\s\S]*launchApp:\n\s+clearState: false\n\s+clearKeychain: false\n\s+permissions: \{\}/,
+  'The shared sign-in flow must clear Android state but preserve iOS state and avoid blanket permission grants.',
 );
 assert.doesNotMatch(
   signInJourney,
@@ -366,15 +366,10 @@ assert.match(
   /native-workflow\.mjs" test --platform android --android-runner container --database-ready/,
   'CI Android journeys must reuse the local runner.',
 );
-assert.doesNotMatch(
-  criticalNativeJourney,
-  /eraseText:\s+\d+/,
-  'Native journeys must use Maestro standard field clearing instead of unexplained character counts.',
-);
 assert.equal(
   [...criticalNativeJourney.matchAll(/^- eraseText$/gm)].length,
-  4,
-  'Every deterministic native text replacement must use the same standard clear operation.',
+  2,
+  'Creating and editing an amount must use the standard clear operation.',
 );
 assert.match(
   await readFile('mobile/.maestro/fill-goal.yaml', 'utf8'),
@@ -398,6 +393,11 @@ const maestroFlows = new Map(
   ),
 );
 for (const [owner, flow] of maestroFlows) {
+  assert.doesNotMatch(
+    flow,
+    /eraseText:\s+\d+/,
+    `${owner} must clear fields without hard-coded backspace counts.`,
+  );
   for (const [, referenced] of flow.matchAll(
     /^\s*file:\s*([^\s#]+\.ya?ml)\s*$/gm,
   )) {
@@ -415,10 +415,17 @@ for (const [owner, flow] of maestroFlows) {
 }
 const pickStatement = maestroFlows.get('pick-statement.yaml');
 assert.ok(pickStatement, 'pick-statement.yaml must exist.');
+assert.equal(
+  pickStatement.match(
+    /tapOn:\s+id: '\$\{STATEMENT_STEM\}-\$\{EXT\}, \$\{EXT\}'/g,
+  )?.length,
+  1,
+  'iOS Files must select the statement once, even while a copy is pending.',
+);
 assert.match(
   pickStatement,
-  /waitForAnimationToEnd\n\s+# A tap can select the tile[\s\S]*extendedWaitUntil:\n\s+visible: Open[\s\S]*tapOn: Open[\s\S]*Re-tap statement file after a dropped iOS simulator touch[\s\S]*notVisible: Open/,
-  'iOS Files must tap Open before retrying a still-visible statement tile.',
+  /point: 50%,25%\s+retryTapIfNoChange: false[\s\S]*visible: 'Open\|\$\{PICK_RESULT\}'[\s\S]*text: Open[\s\S]*notVisible:[\s\S]*visible: '\$\{PICK_RESULT\}'/,
+  'Wait for the iOS picker to confirm or return, then verify the app result.',
 );
 assert.match(
   iosInput,
@@ -430,11 +437,29 @@ assert.doesNotMatch(
   /character-by-character|charAt/,
   'iOS journey input must not type one character per driver request.',
 );
-assert.match(
-  criticalNativeJourney,
-  /id: transaction-note\n\s+point: '95%,50%'\n\s+retryTapIfNoChange: false[\s\S]*waitForAnimationToEnd\n- eraseText/,
-  'The transaction note must settle the iOS text keyboard before clearing its bounded default value.',
+const replaceNote = maestroFlows.get('replace-transaction-note.yaml');
+assert.ok(
+  replaceNote,
+  'The shared transaction note replacement flow must exist.',
 );
+assert.match(
+  replaceNote,
+  /point: '95%,50%'\s+retryTapIfNoChange: false\s+- waitForAnimationToEnd\s+- eraseText[\s\S]*platform: iOS[\s\S]*tapOn: Note[\s\S]*assertNotVisible:[\s\S]*tapOn:\s+id: \$\{FIELD\}[\s\S]*file: input-text\.yaml/,
+  'Clear the note, dismiss the iOS keyboard, verify the empty field and refocus before typing.',
+);
+for (const [filename, field] of [
+  ['critical-native-journey.yaml', 'transaction-note'],
+  ['critical-native-journey.yaml', 'transaction-edit-note'],
+  ['plan-balances-journey.yaml', 'transaction-note'],
+]) {
+  const flow = maestroFlows.get(filename);
+  assert.ok(
+    flow.includes(
+      `file: replace-transaction-note.yaml\n    env:\n      FIELD: ${field}\n`,
+    ),
+    `${filename} must use the shared note replacement flow for ${field}.`,
+  );
+}
 assert.match(
   nativeWorkflow,
   /scripts\/native-\*\.mjs/,
@@ -454,6 +479,23 @@ assert.match(
   nativeWorkflow,
   /maestro_version=.*MAESTRO_VERSION/,
   'CI must consume the shared Maestro version pin.',
+);
+const postgresCacheKey = nativeWorkflow
+  .split('\n')
+  .find((line) => line.includes('key: postgres-source-'));
+assert.ok(postgresCacheKey, 'iOS must cache the pinned PostgreSQL build.');
+for (const pin of ['postgres_version', 'postgres_sha256']) {
+  assert.ok(nativeWorkflow.includes(`echo "${pin}=$${pin.toUpperCase()}"`));
+  assert.ok(
+    nativeWorkflow.includes(`${pin}: \${{ steps.versions.outputs.${pin} }}`),
+  );
+  assert.ok(postgresCacheKey.includes(`needs.config.outputs.${pin}`));
+}
+assert.ok(
+  postgresCacheKey.includes(
+    "hashFiles('.github/scripts/install-native-postgres.sh')",
+  ) && !postgresCacheKey.includes('ci.env'),
+  'Unrelated CI settings must not invalidate the PostgreSQL build.',
 );
 assert.match(
   codeqlWorkflow,

@@ -42,7 +42,7 @@ test('iOS preparation terminates a successful first launch so Maestro starts col
   assert.equal(commands.filter((args) => args[1] === 'erase').length, 1);
 });
 
-test('iOS preparation still terminates after erase-and-reboot recovery', async () => {
+test('iOS preparation still terminates after preflight recovery', async () => {
   let state = 'Shutdown';
   let launches = 0;
   const terminates = [];

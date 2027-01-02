@@ -8,7 +8,7 @@ export function dashboardPrisma<T extends object>(
     planEntry: { findMany: jest.fn().mockResolvedValue([]) },
     planPaymentMatch: {
       findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn(),
+      createMany: jest.fn(),
       deleteMany: jest.fn(),
     },
     planMatchSkip: { findMany: jest.fn().mockResolvedValue([]) },

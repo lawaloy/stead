@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { StableTextInput } from '../../src/components/stable-text-input';
 import { fetchAuthCountries, requestOtp } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth-state';
+import { SamplePlan } from '../../src/components/sample-plan';
 import { ScreenShell } from '../../src/components/screen-shell';
 import {
   AuthCountryIso,
@@ -30,6 +31,7 @@ const initialE2ePhone = () => {
 };
 
 export default function RequestOtpScreen() {
+  const [sample, setSample] = useState(false);
   const [phone, setPhone] = useState(initialE2ePhone);
   const [countryIso, setCountryIso] = useState<AuthCountryIso>(
     defaultAuthCountryIso,
@@ -90,6 +92,7 @@ export default function RequestOtpScreen() {
     },
   });
 
+  if (sample) return <SamplePlan onClose={() => setSample(false)} />;
   return (
     <ScreenShell title="Stead Login">
       {sessionNotice ? (
@@ -202,6 +205,14 @@ export default function RequestOtpScreen() {
           {mutation.isPending ? 'Requesting...' : 'Request OTP'}
         </Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        disabled={mutation.isPending}
+        style={styles.sample}
+        onPress={() => setSample(true)}
+      >
+        <Text style={styles.sampleLink}>Try a sample plan</Text>
+      </Pressable>
     </ScreenShell>
   );
 }
@@ -245,6 +256,8 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     backgroundColor: '#ffffff',
   },
+  sample: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  sampleLink: { color: '#124f48', fontWeight: '700' },
   button: {
     backgroundColor: '#0f6fff',
     borderRadius: 10,

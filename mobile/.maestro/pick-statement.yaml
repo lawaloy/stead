@@ -1,4 +1,6 @@
 appId: com.lawaloy.stead
+env:
+  PICK_RESULT: 'Review before importing|couldn.t be opened|Unable to read that .* file'
 ---
 - tapOn:
     id: nav-activity
@@ -84,37 +86,19 @@ appId: com.lawaloy.stead
             - extendedWaitUntil:
                 visible: 'Pilot PDF(,.*)?'
                 timeout: 30000
-      # A later pick can reopen inside Pilot CSV or Pilot PDF. The folder
-      # title matches the same text as the folder tile, and tapping that
-      # title opens Get Info instead of listing the statement.
-      - extendedWaitUntil:
-          visible:
-            id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-          timeout: 8000
-          optional: true
+      # A repeat pick may show the folder header before the file loads.
+      # Never tap that header or repeat the tap during navigation.
       - runFlow:
           when:
-            visible: Get Info
-          commands:
-            - tapOn:
-                point: 50%,78%
-            - waitForAnimationToEnd
-      - runFlow:
-          when:
+            visible: 'Pilot ${FORMAT}(?!, Actions Menu)(,.*)?'
             notVisible:
               id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           commands:
             - tapOn:
-                text: 'Pilot ${FORMAT}(,.*)?'
+                text: 'Pilot ${FORMAT}(?!, Actions Menu)(,.*)?'
                 point: 50%,25%
+                retryTapIfNoChange: false
             - waitForAnimationToEnd
-            - runFlow:
-                when:
-                  visible: Get Info
-                commands:
-                  - tapOn:
-                      point: 50%,78%
-                  - waitForAnimationToEnd
       - runFlow:
           when:
             visible: 'Speed up your typing.*'
@@ -141,69 +125,24 @@ appId: com.lawaloy.stead
           id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           enabled: true
           point: 50%,25%
-      - waitForAnimationToEnd
-      # A tap can select the tile and show Open instead of dismissing Files.
-      # Wait for that confirm control before treating a visible tile as dropped.
+          retryTapIfNoChange: false
+      # Files can keep showing the tile while it copies the document. A
+      # second tap queues a second import behind the same file claim.
       - extendedWaitUntil:
-          visible: Open
-          timeout: 8000
-          optional: true
-- runFlow:
-    when:
-      platform: iOS
-      visible: Open
-    commands:
-      - tapOn: Open
-      - waitForAnimationToEnd
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - extendedWaitUntil:
-          notVisible:
-            id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-          timeout: 8000
-          optional: true
-- runFlow:
-    label: Re-tap statement file after a dropped iOS simulator touch
-    when:
-      platform: iOS
-      visible:
-        id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-      notVisible: Open
-    commands:
-      - tapOn:
-          id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
-          enabled: true
-          point: 50%,25%
-      - waitForAnimationToEnd
-      - extendedWaitUntil:
-          visible: Open
-          timeout: 8000
-          optional: true
+          visible: 'Open|${PICK_RESULT}'
+          timeout: 60000
       - runFlow:
           when:
             visible: Open
           commands:
-            - tapOn: Open
-            - waitForAnimationToEnd
-- runFlow:
-    when:
-      platform: iOS
-      visible: Open
-    commands:
-      - tapOn: Open
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      # A successful tap alone does not prove Files returned the document.
+            - tapOn:
+                text: Open
+                retryTapIfNoChange: false
       - extendedWaitUntil:
           notVisible:
             id: '${STATEMENT_STEM}-${EXT}, ${EXT}'
           timeout: 15000
-# The picker can return a stale Files URL on a second open. Surface that
-# error so the caller can choose the statement again.
+# A failed read is handled by the caller only after the picker returns.
 - extendedWaitUntil:
-    visible: 'Review before importing|couldn.t be opened|Unable to read that .* file'
+    visible: '${PICK_RESULT}'
     timeout: 60000

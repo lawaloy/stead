@@ -34,6 +34,7 @@ describe('PlansService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     },
+    planPaymentMatch: { updateMany: jest.fn() },
     goal: { findFirst: jest.fn(), update: jest.fn() },
     $transaction: jest.fn(),
   };
@@ -318,6 +319,33 @@ describe('PlansService', () => {
       ok: true,
       id: 'match_1',
     });
+  });
+
+  it('moves only the current one-off payment link when rescheduling a bill', async () => {
+    const dueOn = new Date('2027-02-17T00:00:00.000Z');
+    prisma.planEntry.findFirst.mockResolvedValue(stored);
+    prisma.planEntry.update.mockResolvedValue({ ...stored, dueOn });
+    await service.updateEntry(stored.userId, stored.id, {
+      dueOn: '2027-02-17',
+    });
+    expect(prisma.planPaymentMatch.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: stored.userId,
+        planEntryId: stored.id,
+        occurrenceOn: stored.dueOn,
+      },
+      data: { occurrenceOn: dueOn },
+    });
+  });
+
+  it('does not move instalment links when editing a recurring schedule', async () => {
+    const recurring = { ...stored, cadence: 'biweekly' };
+    prisma.planEntry.findFirst.mockResolvedValue(recurring);
+    prisma.planEntry.update.mockResolvedValue(recurring);
+    await service.updateEntry(stored.userId, stored.id, {
+      dueOn: '2027-02-17',
+    });
+    expect(prisma.planPaymentMatch.updateMany).not.toHaveBeenCalled();
   });
 
   it('updates and deletes an owned entry', async () => {

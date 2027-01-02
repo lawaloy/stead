@@ -57,33 +57,30 @@ export function expandOccurrences(
   if (entry.cadence === 'one_off') {
     if (!withinEnd(entry.dueOn, entry.endsOn)) return occurrences;
     if (entry.dueOn < today) {
-      push(today, true, entry.dueOn);
+      if (entry.kind !== 'income') push(today, true, entry.dueOn);
       return occurrences;
     }
     if (entry.dueOn <= horizonEnd) push(entry.dueOn, false);
     return occurrences;
   }
 
+  // Keep every unpaid cost on its original occurrence key, including
+  // installments whose schedule has ended. Past pay is never assumed received.
   const first = entry.startsOn;
-  if (entry.cadence === 'biweekly') {
-    let cursor = first;
-    while (cursor < today) cursor = addUtcDays(cursor, 14);
-    while (cursor <= horizonEnd && withinEnd(cursor, entry.endsOn)) {
-      push(cursor, false);
-      cursor = addUtcDays(cursor, 14);
-    }
-    return occurrences;
-  }
-
   let step = 0;
   let cursor = first;
-  while (cursor < today) {
-    step += 1;
-    cursor = addUtcMonthsClamped(first, step);
-  }
   while (cursor <= horizonEnd && withinEnd(cursor, entry.endsOn)) {
-    push(cursor, false);
-    cursor = addUtcMonthsClamped(first, ++step);
+    const overdue = cursor < today;
+    if (!overdue || entry.kind !== 'income') {
+      push(overdue ? today : cursor, overdue, cursor);
+    }
+    if (cursor === horizonEnd || cursor === entry.endsOn) break;
+    const next =
+      entry.cadence === 'biweekly'
+        ? addUtcDays(cursor, 14)
+        : addUtcMonthsClamped(first, ++step);
+    if (next <= cursor) break;
+    cursor = next;
   }
   return occurrences;
 }
