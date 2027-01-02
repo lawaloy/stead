@@ -16,19 +16,12 @@ node "$ROOT/scripts/android-foojay.mjs"
 # organization credentials and is a later, explicit setup step.
 export SENTRY_DISABLE_AUTO_UPLOAD=true
 
-# Optional upload signing through AGP's injected signing properties, so the
-# generated Gradle project is not edited. Without a keystore the Expo template
-# signs release outputs with its debug key: installable for testing, not for
-# store upload.
+# Only staging can use the generated debug key. Keep signing secrets scoped
+# to this build step.
+node "$ROOT/scripts/release-preflight.mjs" --android
 signing_env=()
 signing="debug-key"
 if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
-  for name in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-    if [[ -z "${!name:-}" ]]; then
-      echo "::error::$name is required when ANDROID_KEYSTORE_BASE64 is set." >&2
-      exit 1
-    fi
-  done
   keystore_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/android-signing.XXXXXX")"
   trap 'rm -rf "$keystore_dir"' EXIT
   printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_dir/upload.keystore"

@@ -351,6 +351,22 @@ export class PlansService {
         where: { id: existing.planId },
         data: { updatedAt: new Date() },
       });
+      if (
+        existing.cadence === 'one_off' &&
+        input.cadence === 'one_off' &&
+        existing.dueOn.getTime() !== input.dueOn.getTime()
+      ) {
+        // Keep this bill's match identity. Reconciliation checks eligibility
+        // against the new date before counting the payment.
+        await tx.planPaymentMatch.updateMany({
+          where: {
+            userId,
+            planEntryId: existing.id,
+            occurrenceOn: existing.dueOn,
+          },
+          data: { occurrenceOn: input.dueOn },
+        });
+      }
       return tx.planEntry.update({
         where: { id: existing.id },
         data: {

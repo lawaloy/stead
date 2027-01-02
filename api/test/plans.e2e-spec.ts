@@ -399,7 +399,7 @@ describe('Saved plans (e2e)', () => {
         coverage: 'complete',
       })
       .expect(201);
-    await prisma.planPaymentMatch.create({
+    const previousMatch = await prisma.planPaymentMatch.create({
       data: {
         userId: owner.user.id,
         transactionId: (payment.body as { id: string }).id,
@@ -422,5 +422,157 @@ describe('Saved plans (e2e)', () => {
     expect(
       (plan.body as { matches: Array<{ occurrenceOn: string }> }).matches,
     ).toEqual([expect.objectContaining({ occurrenceOn: previousDue })]);
+
+    await authed(
+      'delete',
+      '/plan/matches/' + previousMatch.id,
+      owner.token,
+    ).expect(200);
+    const unlinked = await authed('get', '/plan', owner.token).expect(200);
+    const nextPair = {
+      transactionId: previousMatch.transactionId,
+      planEntryId: previousMatch.planEntryId,
+      occurrenceOn: today,
+    };
+    expect(unlinked.body).toMatchObject({
+      matches: [],
+      matchSuggestions: [nextPair],
+    });
+    const reserved = await authed(
+      'get',
+      '/dashboard/stability',
+      owner.token,
+    ).expect(200);
+    expect(reserved.body).toMatchObject({ metrics: { safeToSpendKobo: 0 } });
+    await authed('post', '/plan/matches', owner.token)
+      .send(nextPair)
+      .expect(201);
+    const confirmed = await authed('get', '/plan', owner.token).expect(200);
+    expect(confirmed.body).toMatchObject({
+      matches: [{ ...nextPair, source: 'manual' }],
+      matchSuggestions: [],
+    });
+  });
+
+  it('keeps a bill reserved until posting and restores it after editing either side of a match', async () => {
+    const { token } = await createAuthedUser();
+    const today = new Date().toISOString().slice(0, 10);
+    const day = (offset: number) => addUtcDays(today, offset);
+    await authed('post', '/goals', token)
+      .send({
+        name: 'Rent',
+        amountTotalKobo: 9_000_000,
+        dueDate: day(45) + 'T12:00:00Z',
+      })
+      .expect(201);
+    const bank = {
+      name: 'Current',
+      currency: 'NGN',
+      openingOn: day(-5),
+      openingKobo: 24_000_000,
+      closingKobo: 24_000_000,
+      checkedOn: today,
+      coverage: 'complete',
+    };
+    await authed('post', '/balances', token).send(bank).expect(201);
+    const id = (
+      (await authed('get', '/balances', token).expect(200)).body as {
+        accounts: { id: string }[];
+      }
+    ).accounts[0].id;
+    const check = async (closingKobo: number) => {
+      await authed('post', '/balances', token)
+        .send({ ...bank, id, closingKobo })
+        .expect(201);
+    };
+    const verify = async (safeToSpendKobo: number, matches: number) => {
+      // The app refreshes both resources together on focus.
+      const [dashboard, plan] = await Promise.all([
+        authed('get', '/dashboard/stability', token).expect(200),
+        authed('get', '/plan', token).expect(200),
+      ]);
+      expect(dashboard.body).toMatchObject({
+        balanceIssues: [],
+        metrics: { safeToSpendKobo },
+      });
+      expect((plan.body as { matches: unknown[] }).matches).toHaveLength(
+        matches,
+      );
+      return plan.body as { matches: { id: string }[] };
+    };
+    const bill = await authed('post', '/plan/entries', token)
+      .send({
+        name: 'Loan',
+        kind: 'repayment',
+        amountKobo: 5_000_000,
+        dueOn: day(1),
+        cadence: 'one_off',
+      })
+      .expect(201);
+    const planEntryId = (bill.body as { id: string }).id;
+    const tx = await authed('post', '/transactions', token)
+      .send({
+        direction: 'out',
+        amountKobo: 5_000_000,
+        occurredAt: day(1) + 'T00:00:00Z',
+        cashAccountId: id,
+      })
+      .expect(201);
+    const transactionId = (tx.body as { id: string }).id;
+    await verify(10_000_000, 0);
+    const pair = { transactionId, planEntryId, occurrenceOn: day(1) };
+    await authed('post', '/plan/matches', token).send(pair).expect(400);
+    await authed('patch', '/transactions/' + transactionId, token)
+      .send({ occurredAt: today + 'T00:00:00Z' })
+      .expect(200);
+    await check(19_000_000);
+    const posted = await verify(10_000_000, 1);
+    await authed('patch', '/plan/entries/' + planEntryId, token)
+      .send({ dueOn: day(2), amountKobo: 4_000_000 })
+      .expect(200);
+    const rescheduled = await verify(10_000_000, 1);
+    expect(rescheduled.matches).toMatchObject([
+      { id: posted.matches[0].id, transactionId, occurrenceOn: day(2) },
+    ]);
+    await authed('patch', '/plan/entries/' + planEntryId, token)
+      .send({ dueOn: day(1), amountKobo: 5_000_000 })
+      .expect(200);
+    await verify(10_000_000, 1);
+    await authed('patch', '/transactions/' + transactionId, token)
+      .send({ amountKobo: 1_000_000 })
+      .expect(200);
+    await check(23_000_000);
+    await verify(9_000_000, 0);
+    await authed('post', '/plan/matches', token).send(pair).expect(400);
+    await authed('patch', '/plan/entries/' + planEntryId, token)
+      .send({ amountKobo: 1_000_000 })
+      .expect(200);
+    await verify(14_000_000, 1);
+    await authed('patch', '/plan/entries/' + planEntryId, token)
+      .send({ amountKobo: 5_000_000 })
+      .expect(200);
+    await verify(9_000_000, 0);
+    await authed('post', '/plan/entries', token)
+      .send({
+        name: 'Transport',
+        kind: 'essential',
+        amountKobo: 2_000_000,
+        dueOn: day(-1),
+        startsOn: day(-1),
+        endsOn: day(-1),
+        cadence: 'monthly',
+      })
+      .expect(201);
+    await verify(7_000_000, 0);
+    await authed('post', '/transactions', token)
+      .send({
+        direction: 'out',
+        amountKobo: 2_000_000,
+        occurredAt: today + 'T12:00:00Z',
+        cashAccountId: id,
+      })
+      .expect(201);
+    await check(21_000_000);
+    await verify(7_000_000, 1);
   });
 });

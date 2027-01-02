@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { dashboardPrisma } from '../../test/support/dashboard-prisma';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
@@ -47,6 +48,38 @@ describe('DashboardService', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('reopens a rolled-back snapshot once, without retrying other errors', async () => {
+    const conflict = new Prisma.PrismaClientKnownRequestError(
+      'concurrent write',
+      { code: 'P2034', clientVersion: 'test' },
+    );
+    const expected = { ok: false, message: 'example' };
+    const transaction = jest
+      .fn()
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValueOnce(expected);
+    const dashboard = new DashboardService(
+      { $transaction: transaction } as unknown as PrismaService,
+      {} as PlanCashService,
+    );
+    await expect(dashboard.getStability('user_1')).resolves.toBe(expected);
+    expect(transaction).toHaveBeenCalledTimes(2);
+    transaction.mockReset().mockRejectedValue(conflict);
+    await expect(dashboard.getStability('user_1')).rejects.toBe(conflict);
+    expect(transaction).toHaveBeenCalledTimes(2);
+    for (const error of [
+      new Error('offline'),
+      new Prisma.PrismaClientKnownRequestError('different failure', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    ]) {
+      transaction.mockReset().mockRejectedValue(error);
+      await expect(dashboard.getStability('user_1')).rejects.toBe(error);
+      expect(transaction).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('should be defined', () => {

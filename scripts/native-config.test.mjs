@@ -493,11 +493,11 @@ test('iOS preparation recovers one failed app launch before handing the simulato
     { recovered: true },
   );
   assert.equal(launches, 2);
-  assert.equal(erases, 2);
+  assert.equal(erases, 1);
   assert.equal(installs, 2);
 });
 
-test('iOS preparation fails closed when erase-and-reboot recovery still cannot launch', async () => {
+test('iOS preparation fails closed when restart and reinstall still cannot launch', async () => {
   let state = 'Shutdown',
     launches = 0,
     erases = 0,
@@ -534,10 +534,7 @@ test('iOS preparation fails closed when erase-and-reboot recovery still cannot l
     prepareIosSimulator('test', 'mobile.app', execute, 'com.test.app'),
     (error) => {
       assert.equal(error.name, 'AggregateError');
-      assert.match(
-        error.message,
-        /including after one erase-and-reboot recovery/,
-      );
+      assert.match(error.message, /iOS preflight failed before Maestro/);
       assert.equal(error.errors.length, 2);
       assert.match(error.errors[0].message, /first launch/);
       assert.match(error.errors[1].message, /recovery launch/);
@@ -545,11 +542,11 @@ test('iOS preparation fails closed when erase-and-reboot recovery still cannot l
     },
   );
   assert.equal(launches, 2);
-  assert.equal(erases, 2);
+  assert.equal(erases, 1);
   assert.equal(installs, 2);
 });
 
-test('iOS recovery keeps the first launch failure when erase-and-reboot cannot start', async () => {
+test('iOS recovery keeps the first launch failure when the simulator cannot restart', async () => {
   let state = 'Shutdown',
     launches = 0,
     erases = 0;
@@ -568,9 +565,8 @@ test('iOS recovery keeps the first launch failure when erase-and-reboot cannot s
         },
       });
     if (args[1] === 'boot') state = 'Booted';
-    if (args[1] === 'shutdown') state = 'Shutdown';
-    if (args[1] === 'erase' && ++erases === 2)
-      throw new Error('simulator erase timed out');
+    if (args[1] === 'erase') erases++;
+    if (args[1] === 'shutdown') throw new Error('simulator shutdown timed out');
     if (args[1] === 'launch') {
       launches++;
       throw new Error('FBS refused the first launch');
@@ -581,18 +577,16 @@ test('iOS recovery keeps the first launch failure when erase-and-reboot cannot s
     prepareIosSimulator('test', 'mobile.app', execute, 'com.test.app'),
     (error) => {
       assert.equal(error.name, 'AggregateError');
-      assert.match(
-        error.message,
-        /including after one erase-and-reboot recovery/,
-      );
+      assert.match(error.message, /iOS preflight failed before Maestro/);
       assert.equal(error.errors.length, 2);
       assert.match(error.errors[0].message, /first launch/);
-      assert.match(error.errors[1].message, /erase timed out/);
+      assert.match(error.errors[1].message, /shutdown timed out/);
+      assert.match(error.message, /first launch.*shutdown timed out/s);
       return true;
     },
   );
   assert.equal(launches, 1);
-  assert.equal(erases, 2);
+  assert.equal(erases, 1);
 });
 
 test('iOS journey artifacts must carry their JavaScript bundle', () => {

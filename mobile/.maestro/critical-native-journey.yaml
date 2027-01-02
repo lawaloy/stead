@@ -59,18 +59,11 @@ env:
     timeout: 40000
     visibilityPercentage: 100
     centerElement: true
-- tapOn:
-    id: transaction-note
-    point: '95%,50%'
-    retryTapIfNoChange: false
-# Switching from the numeric pad to the text keyboard can leave XCTest
-# dispatching backspaces while iOS is still animating the new keyboard.
-- waitForAnimationToEnd
-- eraseText
 - runFlow:
-    file: input-text.yaml
+    file: replace-transaction-note.yaml
     env:
-      TEXT: Native journey income
+      FIELD: transaction-note
+      NOTE: Native journey income
 - runFlow:
     when:
       platform: iOS
@@ -232,15 +225,11 @@ env:
     visibilityPercentage: 100
     centerElement: true
 - waitForAnimationToEnd
-- tapOn:
-    id: transaction-edit-note
-    point: '95%,50%'
-    retryTapIfNoChange: false
-- eraseText
 - runFlow:
-    file: input-text.yaml
+    file: replace-transaction-note.yaml
     env:
-      TEXT: Native journey corrected income
+      FIELD: transaction-edit-note
+      NOTE: Native journey corrected income
 - runFlow:
     when:
       platform: iOS
@@ -291,6 +280,7 @@ env:
 - launchApp:
     clearState: false
     clearKeychain: false
+    permissions: {}
 - extendedWaitUntil:
     visible: You can spend today
     timeout: 240000
@@ -371,6 +361,7 @@ env:
 - launchApp:
     clearState: false
     clearKeychain: false
+    permissions: {}
 - extendedWaitUntil:
     visible: Stead Login
     timeout: 240000

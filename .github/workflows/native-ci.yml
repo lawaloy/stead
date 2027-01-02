@@ -71,6 +71,7 @@ jobs:
       ruby_version: ${{ steps.versions.outputs.ruby_version }}
       bundler_version: ${{ steps.versions.outputs.bundler_version }}
       postgres_version: ${{ steps.versions.outputs.postgres_version }}
+      postgres_sha256: ${{ steps.versions.outputs.postgres_sha256 }}
       postgres_image: ${{ steps.versions.outputs.postgres_image }}
       emulator_build: ${{ steps.versions.outputs.emulator_build }}
       image_target: ${{ steps.versions.outputs.image_target }}
@@ -152,6 +153,7 @@ jobs:
             echo "ruby_version=$RUBY_VERSION"
             echo "bundler_version=$BUNDLER_VERSION"
             echo "postgres_version=$POSTGRES_VERSION"
+            echo "postgres_sha256=$POSTGRES_SHA256"
             echo "postgres_image=$POSTGRES_IMAGE"
             echo "emulator_build=$ANDROID_EMULATOR_BUILD"
             echo "image_target=$ANDROID_IMAGE_TARGET"
@@ -488,7 +490,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .tmp/tools/postgres
-          key: postgres-source-${{ runner.os }}-${{ runner.arch }}-${{ needs.config.outputs.postgres_version }}-${{ hashFiles('.github/ci.env', '.github/scripts/install-native-postgres.sh') }}
+          key: postgres-source-${{ runner.os }}-${{ runner.arch }}-${{ needs.config.outputs.postgres_version }}-${{ needs.config.outputs.postgres_sha256 }}-${{ hashFiles('.github/scripts/install-native-postgres.sh') }}
       - name: Install pinned PostgreSQL
         run: bash .github/scripts/install-native-postgres.sh
       - name: Start isolated PostgreSQL

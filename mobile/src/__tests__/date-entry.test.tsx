@@ -3,10 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import {
   DateEntry,
   formatDateChoice,
-  shiftDateInput,
   shiftMonthInput,
 } from '../components/date-entry';
-import { todayDateInput } from '../lib/transactions';
+import { shiftDateInput, todayDateInput } from '../lib/transactions';
 import { chooseDate } from './choose-date';
 
 function Harness({ initial = '' }: { initial?: string }) {

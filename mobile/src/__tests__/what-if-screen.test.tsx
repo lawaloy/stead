@@ -5,6 +5,7 @@ import WhatIfScreen from '../../app/(app)/what-if';
 import type { DashboardStabilityResponse } from '../contracts/generated/types.gen';
 import { getDashboardStability, getPlan } from '../lib/api';
 import { queryClient } from '../lib/query-client';
+import { shiftDateInput } from '../lib/transactions';
 import { chooseDate } from './choose-date';
 
 const mockPush = jest.fn();
@@ -23,6 +24,8 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('../lib/auth-state', () => ({
   useAuth: () => ({ token: 'session-token' }),
 }));
+const today = new Date().toISOString().slice(0, 10);
+const rentDueOn = shiftDateInput(today, 1);
 const emptyPlan = {
   currency: 'NGN',
   updatedAt: null,
@@ -39,7 +42,7 @@ const emptyPlan = {
     horizonEnd: '2027-05-02',
     openingBalanceKobo: 0,
     remainingObligationKobo: 0,
-    goalDueOn: '2027-08-20',
+    goalDueOn: rentDueOn,
     occurrences: [],
     days: [],
     lowestKobo: 0,
@@ -56,16 +59,16 @@ const stability: DashboardStabilityResponse = {
   ok: true,
   balanceIssues: [],
   unassignedKobo: 45_000_000,
-  checkedThrough: new Date().toISOString().slice(0, 10),
+  checkedThrough: today,
   goal: {
     id: 'goal_1',
     name: 'Annual rent',
     amountTotalKobo: 120_000_000,
-    dueDate: '2027-08-20T12:00:00.000Z',
+    dueDate: rentDueOn + 'T12:00:00.000Z',
     monthlyIncomeKobo: null,
   },
   metrics: {
-    daysRemaining: 340,
+    daysRemaining: 1,
     remainingObligationKobo: 100_000_000,
     readinessPct: 17,
     paceRequiredMonthlyKobo: 9_000_000,
@@ -94,6 +97,18 @@ describe('what-if screen', () => {
     jest.mocked(getPlan).mockResolvedValue(emptyPlan as never);
   });
 
+  it('withholds the purchase preview when commitments cannot be loaded', async () => {
+    jest.mocked(getPlan).mockRejectedValue(new Error('offline'));
+    await renderScreen();
+    expect(
+      await screen.findByText(
+        /Could not load your saved plan/,
+        {},
+        { timeout: 3500 },
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Purchase price in naira')).toBeNull();
+  });
   it('shows the saved plan outcome before a change is tried', async () => {
     jest.mocked(getPlan).mockResolvedValue({
       ...emptyPlan,
@@ -149,7 +164,9 @@ describe('what-if screen', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent(/later date/);
     await fireEvent.changeText(screen.getByLabelText('Bill 1 name'), 'Tuition');
-    await chooseDate('Bill 1 date', '2099-01-15');
+    // Keep rent due before both paydays so only the timing of pay changes the gap.
+    const tuitionDueOn = shiftDateInput(rentDueOn, 2);
+    await chooseDate('Bill 1 date', tuitionDueOn);
     expect(screen.getByText(/₦20,000.00 short for Tuition/)).toBeOnTheScreen();
     expect(screen.getByText(/Largest gap/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Add income' }));
@@ -157,7 +174,7 @@ describe('what-if screen', () => {
       screen.getByLabelText('Income 2 amount in naira'),
       '100000',
     );
-    await chooseDate('Income 2 date', '2099-01-14');
+    await chooseDate('Income 2 date', shiftDateInput(tuitionDueOn, -1));
     expect(screen.getByText(/Everything listed still fits/)).toBeOnTheScreen();
     expect(screen.getByText(/Your saved plan is unchanged/)).toBeOnTheScreen();
     expect(
@@ -169,7 +186,7 @@ describe('what-if screen', () => {
       screen.getByText(/Reducing today’s purchase to ₦50,000.00/),
     ).toBeOnTheScreen();
     await fireEvent.changeText(price, '');
-    await chooseDate('Income 2 date', '2099-01-16');
+    await chooseDate('Income 2 date', shiftDateInput(tuitionDueOn, 1));
     expect(screen.getByText(/₦20,000.00 short for Tuition/)).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', { name: 'Adjust Tuition' }),

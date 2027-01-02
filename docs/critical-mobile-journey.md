@@ -59,8 +59,14 @@ execute both restart checks; iOS restoration has no skip or login fallback.
 Before logout, the runner supplies a synthetic debit/credit CSV in Android
 Downloads or in Files under **On My iPhone → Pilot CSV**. On iOS, separate
 simulator-only apps each publish one statement through their shared Documents
-folders, **Pilot CSV** and **Pilot PDF**. The runner checks the published bytes
-against each fixture. Maestro waits for Files to present a
+folders, **Pilot CSV** and **Pilot PDF**. Before Maestro starts, each helper
+queries the file's version history during a coordinated read. An empty
+history is valid for a new file. The runner compares the published file
+and the helper's temporary copy with the original fixture. A stalled lookup
+is bounded by the simulator preparation deadline.
+The test selects each file once and waits for the Open
+button or an app result. A visible file can still be copying into Stead.
+Maestro waits for Files to present a
 destination and the enabled file, then checks that the picker releases the
 selection before waiting for the import preview. Selecting
 just the salary raises goal progress from 0% to 10%. Picking the same file
@@ -92,6 +98,19 @@ account that still shows spending guidance and no goal, which proves the
 server removed the old account. The
 data export share sheet is not driven because system share sheets differ by OS
 version; the API e2e suite covers the export contents.
+
+After the new sign-in, [the balance recheck](../mobile/.maestro/planning-journey.yaml)
+uses a fresh account so the earlier statement imports cannot affect the
+result. It checks ₦1,400,000 against a ₦1,200,000 goal, reserves a ₦5,000
+bill, and compares a ₦200,000 purchase with the ₦195,000 limit. Posting
+the bill must pause guidance until the closing amount is confirmed at
+₦1,395,000. The payment must match once and the spending figure must
+still be ₦195,000. A failed assertion fails the journey.
+
+The iOS launches specify an empty permission map. Stead needs no location
+access for this journey. Maestro otherwise attempts to grant every permission
+before launching the app, including a simulator location request that can
+time out before sign-in. The simulator reset and cold-start checks still run.
 
 It uses visible development OTP, so it does **not** require a
 Twilio or Termii account. It requires a disposable API database schema and
@@ -157,6 +176,14 @@ upload. `native-artifact-cleanup.yml` deletes it sooner when the originating PR
 or branch has closed, been deleted, or advanced beyond the cancelled commit.
 It retains a cancelled run that still matches the current head so the app
 remains available to a rerun. A successful rerun deletes it sooner.
+
+If GitHub confirms it could not assign a hosted Mac, Native CI Follow-up
+can requeue the unstarted iOS job once for the current same-repository
+commit. This requires the explicit runner acquisition failure annotation,
+no assigned runner or steps, and no other platform failure. The follow-up
+does not retry test failures, manually cancelled runs, or stale commits.
+Native Readiness still requires iOS to pass.
+
 The iOS build embeds JavaScript so its journey runner does not install mobile
 dependencies or run Metro alongside PostgreSQL, the API, Maestro, and the
 simulator.

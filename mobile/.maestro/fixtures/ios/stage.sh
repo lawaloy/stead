@@ -54,3 +54,4 @@ xcrun simctl launch --console "$device" "$bundle_id"
 data=$(xcrun simctl get_app_container "$device" "$bundle_id" data)
 # simctl can succeed even when the helper exits unsuccessfully.
 cmp "$fixtures/statement.$ext" "$data/Documents/$name"
+cmp "$fixtures/statement.$ext" "$data/tmp/$name"
