@@ -54,8 +54,28 @@ export class AlertsScheduler implements OnModuleInit, OnModuleDestroy {
       },
       select: { userId: true },
     });
+    let firstError: unknown;
     for (const preference of preferences) {
-      await this.alerts.evaluateUser(preference.userId, now);
+      try {
+        await this.alerts.evaluateUser(preference.userId, now);
+      } catch (error: unknown) {
+        if (firstError === undefined) {
+          firstError = error;
+        } else {
+          void this.errors.capture(error, {
+            operation: 'alerts.scheduler.evaluate',
+            background: true,
+          });
+        }
+      }
+    }
+    if (firstError instanceof Error) throw firstError;
+    if (firstError !== undefined) {
+      void this.errors.capture(firstError, {
+        operation: 'alerts.scheduler.evaluate',
+        background: true,
+      });
+      throw new Error('Readiness alert evaluation failed');
     }
     return preferences.length;
   }

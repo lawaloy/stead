@@ -195,7 +195,8 @@ export class AlertsService {
               lastForecastGapOn:
                 (stateUpdate.lastForecastGapOn as Date | undefined) ?? null,
               lastForecastGapKobo:
-                (stateUpdate.lastForecastGapKobo as number | undefined) ?? null,
+                (stateUpdate.lastForecastGapKobo as
+                  number | bigint | undefined) ?? null,
               lastForecastShortfallAlertAt:
                 (stateUpdate.lastForecastShortfallAlertAt as
                   Date | undefined) ?? null,
@@ -226,7 +227,7 @@ export class AlertsService {
       { ok: true }
     >;
     state: {
-      lastForecastGapKobo: number | null;
+      lastForecastGapKobo: number | bigint | null;
       lastForecastShortfallAlertAt: Date | null;
       lastForecastRecoveryAlertAt: Date | null;
     } | null;

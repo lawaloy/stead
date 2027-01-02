@@ -298,7 +298,7 @@ model AlertState {
   lastWeeklySummaryAt  DateTime?
   lastWeeklySummaryKey String?
   lastForecastGapOn    DateTime?             @db.Date
-  lastForecastGapKobo  Int?
+  lastForecastGapKobo  BigInt?
   lastForecastShortfallAlertAt DateTime?
   lastForecastRecoveryAlertAt  DateTime?
   createdAt            DateTime              @default(now())

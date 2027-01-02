@@ -80,6 +80,48 @@ describe('AlertsScheduler', () => {
     });
   });
 
+  it('still evaluates later users when one evaluateUser throws', async () => {
+    prisma.alertPreference.findMany.mockResolvedValue([
+      { userId: 'user_overflow' },
+      { userId: 'user_ok' },
+    ]);
+    const overflow = new Error('Value out of range for the Int field');
+    alerts.evaluateUser
+      .mockRejectedValueOnce(overflow)
+      .mockResolvedValueOnce(undefined);
+
+    await expect(scheduler.run(now)).rejects.toBe(overflow);
+    expect(alerts.evaluateUser.mock.calls).toEqual([
+      ['user_overflow', now],
+      ['user_ok', now],
+    ]);
+  });
+
+  it('reports a second user failure while rethrowing the first', async () => {
+    prisma.alertPreference.findMany.mockResolvedValue([
+      { userId: 'user_a' },
+      { userId: 'user_b' },
+    ]);
+    const first = new Error('dashboard unavailable');
+    const second = new Error('invalid time zone');
+    alerts.evaluateUser
+      .mockRejectedValueOnce(first)
+      .mockRejectedValueOnce(second);
+    const capture = jest.fn();
+    scheduler = new AlertsScheduler(
+      prisma as unknown as PrismaService,
+      alerts as unknown as AlertsService,
+      metrics as never,
+      { capture } as never,
+    );
+
+    await expect(scheduler.run(now)).rejects.toBe(first);
+    expect(capture).toHaveBeenCalledWith(second, {
+      operation: 'alerts.scheduler.evaluate',
+      background: true,
+    });
+  });
+
   it('allows a later tick after an evaluation failure', async () => {
     prisma.alertPreference.findMany.mockResolvedValue([{ userId: 'user_1' }]);
     alerts.evaluateUser
